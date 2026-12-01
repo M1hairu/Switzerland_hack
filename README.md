@@ -18,7 +18,7 @@ git clone https://github.com/M1hairu/Switzerland_hack && cd Switzerland_hack
 npm ci                        # ~5 s
 npm test                      # ~1 s: all offline (sealing, binding, replay, watchtower, escape hatch, CBOM, …)
 export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
-node bin/bergwacht.mjs status                                         # ~7 s: every batch re-executed by YOUR machine
+node bin/bergwacht.mjs status                                         # ~7–15 s: every batch re-executed by YOUR machine
 node bin/bergwacht.mjs verify evidence/receipt-bergwacht-1-batch0.json      # ~2 s: VALID, 6 checks against the chain
 node bin/bergwacht.mjs check-ticket evidence/ticket-bergwacht-1-23.json     # ~3 s: one payment disclosed, all others sealed
 node bin/bergwacht.mjs check-settlement bergwacht-1 0                       # ~4 s: the EVM contract checks the anchor with pqcVerify
@@ -27,8 +27,9 @@ npm run dashboard             # http://127.0.0.1:8787 : batches, verdicts, inbox
 
 What to expect:
 
-- `status`: batches 0–6 of `bergwacht-1`, each `✓ re-executed` by your own replay from the inbox on
-  QoreChain, L2 balances, and `solvency: escrow 6.45 QOR ≥ liabilities 6.45 QOR`.
+- `status`: batches 0…N of `bergwacht-1` (the rollup is live, so N and the amounts grow), each
+  `✓ re-executed` by your own replay from the inbox on QoreChain, the L2 balances, and a line
+  `solvency: escrow X ≥ liabilities X`.
 - `verify`: the settlement receipt of batch 0 checked against the chain (anchor on chain, creator's
   ML-DSA-87 key read from the chain, signature, chain id). Change one hex digit of `stateRoot` in a
   copy of the file and it says NOT VALID.
