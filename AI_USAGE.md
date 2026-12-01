@@ -1,142 +1,210 @@
 # AI usage
 
-Bergwacht was built by a two-person student team working with an AI coding agent
-(Claude Code, Claude Opus) as the main implementer. The humans set direction, made the
-decisions, ran the testnet operations and reviewed the result; the agent did research,
-planning, code, tests and documentation. This file states how that process was organised,
-what each side did, and how the output was checked. Every claim below can be traced to the
-GitHub issues and the commit history of this repository.
+Bergwacht was built by a two-person student team for
+**Build Before Q-Day: The QoreChain Developer Fest** (Protocol Builders, and the
+**Best AI-Native Build** special award). The implementer for most of the
+repository is an AI coding agent (Claude Code, Claude Opus / Sonnet by role).
+The humans set direction, chose scope, ran every wallet and testnet action that
+needs a real key, and decided what ships. This file is the disclosure the award
+asks for: the **workflow**, the **generated work**, and the **human
+contribution**. Every number below comes from a command, a commit, an issue or
+a file in `evidence/` — not from prose alone.
 
-## The process
+The design choice that separates this entry from "we used ChatGPT a lot" is
+simple: **the process is code**. Agents cannot talk their way past it. Hooks in
+this repository refuse edits outside a taken issue's worktree, refuse ending a
+turn with a red `npm test`, and a mutation script breaks the guard nine ways to
+prove the refusals still fire. A fresh-context reviewer agent sees only the
+diff. A jury agent scores the repo from artifacts. Issues are the shared memory
+between sessions, so progress survives context compaction.
 
 ```
- research agents ──► prototype ──► parallel review round (4 agents) ──► human picks scope
+ research agents ──► prototype ──► parallel critique (4 agents) ──► humans pick scope
                                                                               │
         ┌─────────────────────────────────────────────────────────────────────┘
         ▼
-  GitHub issues with checklists ──► plan issue (order of work) ──► agent implements one
-  (#1–#7, #9–#12)                    (#8)                          issue at a time
+  GitHub issues + checklists ──► plan issue (#8) ──► builder agent (one issue /
+  worktree / branch / PR) ──► red test commit ──► code ──► mutations ──► CI
                                                                               │
         ┌─────────────────────────────────────────────────────────────────────┘
         ▼
-  offline tests + replay against the live testnet ──► human runs the demo ──► commit
+  reviewer agent (fresh context, diff only) ──► merge | rework | jury arbiter
+                                                                              │
+        ┌─────────────────────────────────────────────────────────────────────┘
+        ▼
+  offline suite + live testnet replay ──► humans check demo / video / funds
 ```
+
+## Principles
+
+1. **Humans decide; agents draft and implement.** Track, product framing, which
+   critique ideas ship, order of work, wallets, funds, organiser contact and
+   the submission form are human. Agents propose and build.
+2. **Nothing is true because an agent said it.** Chain facts are read from the
+   live testnet or from installed package source (`@qorechain/rdk`,
+   `@qorechain/sdk`). Docs numbers come from a command or from `evidence/`.
+3. **No AI in the product's verdicts.** Sealing, binding, replay, fraud proofs,
+   settlement checks and the watchtower are deterministic code. An LLM never
+   decides whether a batch is honest, whether a ticket opens, or whether an
+   anchor verifies. That keeps results reproducible and free of hallucinated
+   "security".
+4. **Secrets never enter a prompt.** Mnemonics, operator keys and `.env` stay
+   gitignored and are typed by a human into wallets and local files. Agents
+   may run commands that *use* keys the human already placed on disk; they do
+   not invent or paste them.
+5. **Every change is an issue.** One issue = one worktree = one branch = one
+   PR. This holds for a one-line doc fix. Progress notes live on the issue, not
+   in a chat log the next session cannot see.
+
+## The agent factory
+
+Three standing roles live in [`.claude/agents/`](.claude/agents/) and are
+invoked as separate sessions. They do not share memory with each other; they
+talk through the repository, the issue and the PR.
+
+| Role | Model (default) | Mandate | May write? |
+|---|---|---|---|
+| `builder` | Sonnet (Opus when the issue says complexity high) | One taken issue in its worktree: red test → code → green → mutations → PR with `Closes #N` | Yes, only inside that worktree |
+| `reviewer` | Opus | Fresh context. Sees `git diff origin/main...HEAD`, the issue and the rules. Verdict `merge` / `rework` / `reject` with `file:line`. Mode `decision` for disputed design calls | No |
+| `jury` | Opus | Scores the repo from artifacts only (mode 1); 15 hard rehearsal questions (mode 2); arbitrates after two `rework`s in a row (mode 3) | No |
+
+Independent issues run as **parallel `builder` agents**, each in its own
+worktree. Research and critique rounds (competitors, platform scouting, a
+strict juror, adjacent fields) also run as parallel agents; their output
+becomes issues, not unreviewed merges to `main`.
+
+### Mechanical gates agents cannot talk past
+
+| Gate | Where | What it does |
+|---|---|---|
+| Issue / worktree guard | `.claude/hooks/check-issue.sh` (PreToolUse) + `.githooks/pre-commit` / `pre-push` | Refuses Edit/Write and `git commit` / `git push` (including `cd … &&` and subshells) outside the worktree of an open issue assigned to the person running the agent. Fails closed on an unreadable `gh` answer. Humans get the same refusal after `npm run setup`. |
+| Green tests before stop | `.claude/hooks/check-tests.sh` (Stop) | Does not let an agent end a turn with a red `npm test`. |
+| CI | `.github/workflows/ci.yml` | Runs `npm test` on every PR and on `main`. First CI run caught a real bug: `node --test test/` fails on Node 22. |
+| Branch protection on `main` | GitHub | Changes land only through a PR with green CI; applies to admins; force-push and deletion are off. |
+| Process mutations | `bash scripts/mutations.sh` | Breaks the issue guard in 9 ways (closed issue, foreign assignee, any branch, unreadable `gh`, ignored `cd`, ignored subshell, unexpanded `~`, unchecked `git commit`, malformed input). All 9 must turn the tests red. |
+| Logic mutations | by rule on crypto / binding / arithmetic | Break the implementation in 3–5 places; every break must turn a test red. A surviving mutation is a missing test. |
+
+The PreToolUse guard covers the agent's normal tools, not every possible shell
+write (`sed -i` is not checked). That limit is stated so the claim stays
+honest.
+
+### Issues as shared memory
+
+Before compacting context or ending a session the agent leaves a structured
+note on the issue:
+
+```sh
+bash scripts/issues.sh note <N> "<done>" "<next>" "<blocker|none>"
+```
+
+Comment prefixes the team uses: `▶ taken` · `✅ done: …, PR #M` ·
+`➡ @who: …` · `⛔ blocker: …`. The board (`bash scripts/issues.sh board`) is
+the start of every session. The next agent or teammate picks up from the
+issue, not from a chat transcript.
+
+## Lifecycle
 
 ### 1. Research with dedicated agents
 
-Before any code, separate web-fetch agents read the hackathon site, the rules and categories
-of the "Build Before Q-Day" fest, the participant list, and every route to testnet funds other
-than the web faucet. The main agent read QoreChain's SDKs straight from the installed packages
-(`@qorechain/rdk` 0.9.0 type definitions and source, `@qorechain/sdk` 0.10.0) and the
-Workshop 4 rollup example. The humans chose the Protocol Builders track from that research.
+Before any product code, separate web-fetch agents read the fest site, the
+rules and categories, the participant list, and every route to testnet funds
+other than the web faucet. The main agent read QoreChain's SDKs from the
+installed packages (`@qorechain/rdk` 0.9.0 type definitions and source,
+`@qorechain/sdk` 0.10.0) and the Workshop 4 rollup example. The humans chose
+the Protocol Builders track from that research.
 
-### 2. Prototype
+### 2. Prototype worth attacking
 
-The first commits (skeleton, sealed instructions over ML-KEM-1024, a first watchtower, PQC key
-registration, the binding rules) were a working prototype to have something concrete to
-attack.
+The first commits — skeleton, sealed instructions over ML-KEM-1024, a first
+watchtower, PQC key registration, binding rules — were a working prototype so
+the critique round had something concrete to score and break.
 
-### 3. Multi-agent review round
-
-The team then ran four agents in parallel, each with its own role and brief:
+### 3. Parallel critique round (four agents)
 
 | Agent | Brief |
 |---|---|
-| Competitor analyst | Every other Protocol Builders entry: what they ship, where they are weak |
-| Platform capability scout | QoreChain features (PQC precompiles, EVM windows, KEM registry, based rollups) no one else uses |
-| Strictest juror | Score the repository as the hardest judge on the panel and list what would lose points |
+| Competitor analyst | Other Protocol Builders entries: what they ship, where they are weak |
+| Platform capability scout | QoreChain features (PQC precompiles, EVM windows, KEM registry, based rollups) unused by others |
+| Strictest juror | Score the repository as the hardest judge on the panel; list what loses points |
 | Adjacent-fields strategist | Ideas from payments compliance, market making and incident response |
 
-The juror scored the prototype 69/100 and listed concrete defects (withdrawals-root check,
-marking a batch done before it was verified, local nonce counter, no replayer tests). The
-other three produced the feature candidates: disclosure tickets for a regulator, a Q-Day
-drill, auditor key rotation, a network-wide watchtower, an EVM settlement verifier on
-`pqcVerify`, a fast exit through a liquidity provider. The humans decided which of these go in.
+The juror scored the prototype **69/100** and listed concrete defects
+(withdrawals-root check, marking a batch done before it was verified, local
+nonce counter, no replayer tests). The other three produced feature
+candidates: disclosure tickets for a regulator, a Q-Day drill, auditor key
+rotation, a network-wide watchtower, an EVM settlement verifier on
+`pqcVerify`, a fast exit through a liquidity provider. **The humans decided
+which of these go in.**
 
 ### 4. Issue-driven implementation
 
-The decisions became GitHub issues, each with a checklist of acceptance items:
+Decisions became GitHub issues with acceptance checklists:
 
-- #1 fixes from the juror review, item by item
-- #2–#6, #9–#12 one feature each (shared rollup mode, Q-Day switch, disclosure ticket,
-  crypto-agility drill, network watchtower, Solidity settlement verifier, fast exit,
-  network health board, payment lifecycle)
-- #7 the submission checklist against the deadline
-- #8 the plan: the order of work and the blockers on the human side
+- #1 — juror fixes, item by item
+- #2–#6, #9–#12 — one feature each (shared rollup, Q-Day switch, disclosure
+  ticket, crypto-agility drill, network watchtower, Solidity settlement
+  verifier, fast exit, network health board, payment lifecycle)
+- #7 — submission checklist against the deadline
+- #8 — the plan: order of work and human-side blockers
 
-The agent then worked through the plan one issue at a time, each landing as its own commit
-("Binding hardened…", "Replay-based watchtower…", "BergwachtSettlement…", "Fast exit through
-an LP…", "Network board…"). The threat model and README were updated in the same pass so the
-documents state what the code does, not what was planned.
+Later issues (#13 onwards) encode the factory itself and the product work that
+followed it. The threat model and README are updated in the same PR as the
+code, so the documents state what the code does, not what was planned.
 
-### 5. Verification on every step
+### 5. Verification that does not depend on the agent's word
 
-The agent was not trusted on its own word; each step had to pass checks that do not depend on
-the agent:
+- **`npm test`**: offline suite (`node --test test/*.test.mjs`), including
+  adversarial cases (front-running, replayed and re-paired posts, tampering,
+  outsiders trying to open a sealed instruction, identical state roots with
+  and without sealed posts). Count as of this file: run `npm test` and read
+  the `ℹ tests` line (221 when this rewrite was written).
+- **Live testnet**: the watchtower re-executes other teams' based qledger
+  rollups and must reproduce the chain's roots byte for byte. Snapshot in
+  [`evidence/network-board.json`](evidence/network-board.json) (height
+  11106105): 12 rollups with batches, **363** batches verified, **0** fraud.
+- **Measure, then redesign**: the first envelope design put an ML-DSA-44
+  signature inside and came out at 10.2 KB, over the 6 KiB inbox limit. The
+  agent measured it, reported it and replaced it with the two-message binding.
+- **Source over marketing docs**: threat-model claims about the envelope
+  format were checked against the RDK's `sealEnvelope` source.
+- **Humans** checked live testnet runs before they went into the video.
 
-- `npm test`: 132 offline tests as of this PR (`npm test | grep tests`), including adversarial ones (front-running, replayed and
-  re-paired posts, tampering, outsiders trying to open a sealed instruction, identical state
-  roots with and without sealed posts).
-- Live testnet: the watchtower re-executes other teams' rollups and must reproduce the chain's
-  roots byte for byte. On the last run it re-executed 13 rollups, 363 batches, 0 mismatches.
-- Measurements over assumptions: when the first design (an ML-DSA-44 signature inside the
-  envelope) came out at 10.2 KB, over the 6 KiB inbox limit, the agent measured it, reported
-  it and replaced it with the two-message binding.
-- Source over documentation: the threat model's claims about the envelope format were checked
-  against the RDK's `sealEnvelope` source.
-- The humans checked the live testnet runs before they went into the video.
+### 6. Enforced workflow from #13: issue → worktree → red test → PR → reviewer
 
-### 6. Workflow from #13 on: issue → worktree → red test → PR → reviewer agent
+From #13 on, the project runs the workflow the team uses at every hackathon.
+The rules are in [`CLAUDE.md`](CLAUDE.md). Parts marked *enforced* are checked
+by code in this repository; the rest is followed by rule and visible in GitHub
+history.
 
-From #13 on, the project runs the workflow our team uses at every hackathon. The rules are in
-`CLAUDE.md`; the parts below marked *enforced* are checked by code in the repository, the rest
-is followed by rule and visible in the GitHub history.
-
-- **No work without a taken issue** (*enforced*). `scripts/issues.sh take <N>` assigns the
-  issue and opens a dedicated git worktree on branch `worktree-<N>-<topic>`. A Claude Code
-  PreToolUse hook (`.claude/hooks/check-issue.sh`) refuses Edit/Write tool calls, and
-  `git commit` / `git push` in shell commands (including `cd … &&` and subshells), outside the
-  worktree of an open issue assigned to the person running the agent; it fails closed on
-  unreadable input. Git hooks in `.githooks/` refuse commits and pushes for humans the same way, once enabled
-  with `npm run setup`.
-  It guards the agent's normal tools, not every possible shell write (`sed -i` is not checked).
-- **Test first, visible in history** (by rule). Each issue lands as a `test(#N): … — red` commit
-  followed by the code that turns it green. #13 itself: `fb75929` holds 10 tests of which 9
-  failed before any implementation existed; one more test came with the code. The reviewer
-  agent's findings on PR #14 came back the same way: 3 red tests first (`150d20e`), then the fix.
-- **Mutation pass** (reproducible): `bash scripts/mutations.sh` breaks the guard in 9 ways
-  (closed issue, foreign assignee, any branch, unreadable gh answer, ignored `cd`, ignored
-  subshell, unexpanded `~`, unchecked `git commit`, malformed input) and checks that the tests turn red; all 9
-  are caught.
-- **Green tests** (*enforced*). A Stop hook (`.claude/hooks/check-tests.sh`) does not let the
-  agent end a turn with red `npm test`; CI (`.github/workflows/ci.yml`) runs `npm test` on
-  every PR and on `main`. CI caught a real bug on its first run: `node --test test/` fails on
-  Node 22.
-- **`main` is protected** (*enforced*, GitHub branch protection): changes land only
-  through a pull request with green CI, the rule applies to admins too, force-push and deletion
-  are off.
-- **Three agent roles** in `.claude/agents/`: `builder` (one issue in its worktree, parallel
-  across independent issues), `reviewer` (fresh context, sees only the diff and the issue,
-  verdict with file:line; PRs are merged on its `merge` verdict, by rule), `jury` (the
-  strictest Protocol Builders judge, scores the repo from artifacts and arbitrates disputed
-  reviews). On PR #14 the reviewer returned `rework` with 2 blocking and 8 non-blocking
-  findings. The 2 blocking and 6 of the 8 non-blocking ones
-  were fixed in the same PR; 2 were declined, with the reasons in a PR comment. Round 2 left one
+- **No work without a taken issue** (*enforced*).
+  `bash scripts/issues.sh take <N> [topic]` assigns the issue, comments
+  `▶ taken`, and opens `.claude/worktrees/<N>-<topic>` on branch
+  `worktree-<N>-<topic>`. The main checkout stays on `main` and is not edited.
+- **Test first, visible in history** (by rule). Each issue lands as a
+  `test(#N): … — red` commit, then the code that turns it green. #13 itself:
+  `fb75929` holds 10 tests of which 9 failed before any implementation
+  existed. Reviewer findings on PR #14 came back the same way: 3 red tests
+  first (`150d20e`), then the fix.
+- **Mutations** — process guard via `scripts/mutations.sh` (9/9 killed); logic
+  mutations on sealing, binding, watchtower and settlement as above.
+- **Three agent roles** — `builder` / `reviewer` / `jury` as in the table.
+  On PR #14 the reviewer returned `rework` with 2 blocking and 8 non-blocking
+  findings. The 2 blocking and 6 of the 8 non-blocking ones were fixed in the
+  same PR; 2 were declined, with reasons in a PR comment. Round 2 left one
   wording issue, fixed before merge.
-- **Issues are the agents' shared memory**: progress notes (`done / next / blocker`) before a
-  context compaction or the end of a session, so the next agent or teammate picks up from the
-  issue, not from a chat log.
-- **Issue audit.** After the switch, an agent checked every checklist item of #1–#12 against
-  the code, tests and `evidence/`. Only verified items are ticked (the reviewer of PR #19
-  caught one partial item ticked by mistake, now unticked); every issue with a checklist (#8 is
-  the plan, without one) has a comment with file:line proof and the commits that implemented it. Items that are not done stay open
-  rather than being closed as done, and the two defects the audit found became #16 and #17.
+- **Issue audit.** After the switch, an agent checked every checklist item of
+  #1–#12 against the code, tests and `evidence/`. Only verified items stay
+  ticked (the reviewer of PR #19 caught one partial item ticked by mistake,
+  now unticked). Every issue with a checklist has a comment with `file:line`
+  proof and the commits that implemented it. Incomplete items stay open. Two
+  defects the audit found became #16 and #17.
 
-### 7. Reviews that caught real bugs
+### 7. Reviews that caught real product bugs
 
-These product bugs were found or confirmed by a review agent before merge (one, #28, came from the
-issue audit). The commits are cited as they are, so `git show` can check every row. Where a red
-test sits inside a merge commit, or a fix has no test, the row says so.
+These were found or confirmed by a review agent before merge (one, #28, came
+from the issue audit). Commits are cited so `git show` can check every row.
+Where a red test sits inside a merge commit, or a fix has no test, the row
+says so.
 
 | PR | What was caught | Commits |
 |---|---|---|
@@ -146,28 +214,102 @@ test sits inside a merge commit, or a fix has no test, the row says so.
 | #25 | The CBOM guard was turned into an allowlist, so ML-KEM-512 cannot sit next to the listed ML-KEM-1024 unnoticed. The review also corrected the NIST security levels for AES-256 (1 → 5) and HKDF (2 → 5) | allowlist guard and its tests `b714f89`; `cbom.json` fixes `69d051d`, `768ea3f` |
 | #28 | `settle` attested batches that were not final, contrary to THREAT_MODEL T16. The issue audit found it; the reviewer confirmed the guard against the live status strings | red `7af6931` (module missing) → fix `d658d71` |
 
-## What the AI did
+## Generated work
 
-- Research: rules, competitors, platform capabilities, SDK source.
-- Found the property the design rests on by reading `executeQledger`: qledger-v1 execution
-  skips any inbox post that is not a well-formed L2 transaction, so sealed instructions share
-  the inbox without changing the state root or breaking fraud proofs.
-- Found that the RDK's generic `transitionRootValidator` flags honest qledger-v1 batches as
-  invalid on the testnet, confirmed that a local `executeQledger` replay matches the chain's
-  roots on live rollups, and built the watchtower on that replay instead.
-- Wrote the code (`bin/`, `src/`, `web/`, `contracts/`), the tests, the README, the threat
-  model, the issues and the plan.
+Almost all of the repository was produced by agents under the workflow above
+and accepted through the gates:
 
-## What the humans did
+- **Runtime**: `bin/bergwacht.mjs`, `src/` (sealing, binding, replay,
+  watchtower, settlement, compliance / Travel Rule, fast exit, solvency,
+  network board), `web/` dashboard, `contracts/` (BergwachtSettlement and
+  related), `config/`, `redteam/`
+- **Tests**: `test/*.test.mjs` — the offline suite run by `npm test` and by CI
+- **Process machinery**: `scripts/issues.sh`, `scripts/mutations.sh`,
+  `.claude/hooks/`, `.claude/agents/`, `.githooks/`, CI workflow, issue and PR
+  templates, [`CLAUDE.md`](CLAUDE.md)
+- **Security and disclosure docs**: [`THREAT_MODEL.md`](THREAT_MODEL.md), this
+  file, README paths a judge can run, CycloneDX CBOM (`cbom.json`) with a
+  guard test
+- **Evidence**: `evidence/` receipts, tickets, fraud-drill outputs,
+  `ONCHAIN.md` with explorer links
+- **Issues and the plan**: the GitHub issues themselves (#1–#12 and the
+  factory / product issues that followed), including the critique-round
+  backlog
 
-- Chose the hackathon, the track and the goal; decided which ideas from the review round go in
-  and in what order.
-- Registration, team, wallets, testnet funding and contact with the organisers.
-- Checked the live testnet runs, reviewed the design, the product framing and the video.
+Agents also found design-critical facts by reading code, not by guessing:
+
+- From `executeQledger`: qledger-v1 execution skips any inbox post that is not
+  a well-formed L2 transaction, so sealed instructions share the inbox without
+  changing the state root or breaking fraud proofs — the property the product
+  rests on.
+- The RDK's generic `transitionRootValidator` flags honest qledger-v1 batches
+  as invalid on the testnet; a local `executeQledger` replay matches the
+  chain's roots on live rollups. The watchtower is built on that replay.
+
+## Human contribution
+
+| Area | Humans | Agents |
+|---|---|---|
+| Scope | Chose the fest, the Protocol Builders track, the Bergwacht framing; decided which critique ideas ship and in what order; descoped items with reasons when the deadline forced it | Proposed options, scored the prototype, drafted the plan issue |
+| Process | Insisted the factory be *enforced* (hooks, worktrees, reviewer-before-merge), not aspirational | Implemented `issues.sh`, hooks, agents, mutations, CI |
+| Product code | Reviewed design and framing; refused merges on `rework` | Wrote the implementation, tests and docs |
+| Testnet | Registration, team, wallets, funding, faucet / faucet alternatives, contact with organisers; every action that needs a real key | Drove scripts against keys the humans already placed; diagnosed chain behaviour from live reads |
+| Demo / submission | What goes in the video and the submission form; checked live runs before recording | Drafted scripts, README judge path, evidence packaging |
+| Judgement calls | Anything about money, public wording in the team's name, mainnet, or access not yet given | Escalate and stop |
+
+## Where the AI was wrong (and how it was caught)
+
+Recorded because this is the useful part of an AI-native disclosure:
+
+- **Oversized first design.** ML-DSA-44 inside the envelope → 10.2 KB >
+  6 KiB inbox limit. Caught by measurement before relying on it; replaced by
+  two-message binding.
+- **Trusting the generic RDK validator.** It marked honest qledger-v1 batches
+  invalid. Caught by replaying live rollups; watchtower switched to
+  `executeQledger` replay.
+- **Claiming an ML-DSA-87 anchor on take-over batches.** On chain the anchor is
+  null in `"auto"` mode when the sender is not the creator (PR #27 / T18).
+  Caught by the reviewer against live chain state.
+- **Cache that hid a second rejection.** Builder argued it "only saves
+  fetches"; reviewer refused after checking index reuse on testnet (PR #33).
+- **Partial checklist item marked done.** Issue audit / PR #19 reviewer;
+  unticked; defects became #16 and #17.
+- **CBOM security levels.** AES-256 and HKDF levels in `cbom.json` were wrong
+  until the review on PR #25.
+- **Early process debt.** Before #13, tests were written alongside code in the
+  same commit and the agent committed to `main` once checks passed. The git
+  history shows the switch; the enforced workflow applies from #13 on.
+
+## Tools
+
+| Tool | Role |
+|---|---|
+| Claude Code (Anthropic) — Opus / Sonnet by agent role | Research, design drafts, implementation, tests, docs, critique rounds, reviewer and jury sessions |
+| GitHub Issues + `scripts/issues.sh` | Task queue, assignment, worktree open, progress notes |
+| Claude Code hooks + git hooks | Enforce worktree and green tests |
+| GitHub Actions CI | Re-run `npm test` on every PR / `main` |
+| QoreChain diana testnet + installed `@qorechain/*` packages | Ground truth for chain behaviour and SDK APIs |
+| `evidence/` + README judge path | Numbers a juror can re-run without trusting chat |
 
 ## What we did not do
 
-- Before #13 (the first night of the hackathon), tests were written alongside the code in the
-  same commit, not strictly test-first, and the agent committed to `main` without pull
-  requests once the checks above passed. The enforced workflow in section 6 applies from #13
-  on; the git history shows where the switch happened.
+- Put an LLM inside the watchtower, the seal/open path, or settlement
+  verification.
+- Trust agent-written numbers in the README without a command or an
+  `evidence/` file.
+- Skip the reviewer on "small" PRs after #13.
+- Pretend the first night was already test-first with protected `main` — it
+  was not; see the history around #13.
+
+## How to check this file
+
+```sh
+npm test                          # offline suite; read ℹ tests / pass / fail
+bash scripts/mutations.sh         # 9/9 process mutations killed
+git log --oneline --grep='test(#' # red-test commits visible in history
+gh pr view 14                     # first reviewer rework round
+ls .claude/agents .claude/hooks .githooks
+```
+
+If a claim in this file cannot be shown by one of those, it does not belong
+here.
