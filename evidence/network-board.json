@@ -1,0 +1,193 @@
+{
+  "at": "2026-12-01T20:10:36.650Z",
+  "height": 11106105,
+  "rows": [
+    {
+      "rollup": "augury-oracle",
+      "posts": 249,
+      "lag": 249,
+      "batches": 0,
+      "verified": 0,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": null,
+      "ok": true
+    },
+    {
+      "rollup": "cloister",
+      "note": "not based (zk/private): skipped"
+    },
+    {
+      "rollup": "cloister-dev-5",
+      "note": "not based (zk/private): skipped"
+    },
+    {
+      "rollup": "coherence-diana",
+      "posts": 67,
+      "lag": 0,
+      "batches": 5,
+      "verified": 5,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 3227,
+      "ok": true
+    },
+    {
+      "rollup": "exit-kit-diana",
+      "posts": 2,
+      "lag": 0,
+      "batches": 2,
+      "verified": 2,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 213360,
+      "ok": true
+    },
+    {
+      "rollup": "lazarus-1",
+      "posts": 4457,
+      "lag": 330,
+      "batches": 123,
+      "verified": 123,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 6178,
+      "ok": true
+    },
+    {
+      "rollup": "ledgerpump",
+      "posts": 28,
+      "lag": 0,
+      "batches": 5,
+      "verified": 5,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 482514,
+      "ok": true
+    },
+    {
+      "rollup": "qday-w4-zvtdw",
+      "posts": 8,
+      "lag": 3,
+      "batches": 1,
+      "verified": 1,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 252590,
+      "ok": true
+    },
+    {
+      "rollup": "qorva-l2",
+      "posts": 8,
+      "lag": 3,
+      "batches": 1,
+      "verified": 1,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 65767,
+      "ok": true
+    },
+    {
+      "rollup": "quill-ledger-1",
+      "posts": 21,
+      "lag": 1,
+      "batches": 4,
+      "verified": 4,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 11405,
+      "ok": true
+    },
+    {
+      "rollup": "rdk-v328-e2e-mwd5v89d",
+      "posts": 18,
+      "lag": 0,
+      "note": "history pruned by the node: cannot re-execute from genesis"
+    },
+    {
+      "rollup": "sdiqt-1",
+      "posts": 109,
+      "lag": 1,
+      "batches": 23,
+      "verified": 23,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 221680,
+      "ok": true
+    },
+    {
+      "rollup": "sealed-scouts-1",
+      "posts": 36017,
+      "lag": 15,
+      "note": ">6000 posts: skipped (use --max-posts)"
+    },
+    {
+      "rollup": "setoff-1",
+      "posts": 3226,
+      "lag": 34,
+      "batches": 143,
+      "verified": 143,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 1192,
+      "ok": true
+    },
+    {
+      "rollup": "skyproof-1",
+      "posts": 257,
+      "lag": 0,
+      "batches": 40,
+      "verified": 40,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 140628,
+      "ok": true
+    },
+    {
+      "rollup": "tree-rings",
+      "posts": 131,
+      "lag": 14,
+      "batches": 14,
+      "verified": 14,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 369323,
+      "ok": true
+    },
+    {
+      "rollup": "veil-pay-1",
+      "posts": 21,
+      "lag": 0,
+      "note": "history pruned by the node: cannot re-execute from genesis"
+    },
+    {
+      "rollup": "veilbooks-rail",
+      "posts": 4,
+      "lag": 0,
+      "batches": 2,
+      "verified": 2,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 263933,
+      "ok": true
+    },
+    {
+      "rollup": "vigil-1",
+      "posts": 52,
+      "lag": 0,
+      "note": "history pruned by the node: cannot re-execute from genesis"
+    },
+    {
+      "rollup": "vigil-pay-1",
+      "posts": 74,
+      "lag": 0,
+      "note": "history pruned by the node: cannot re-execute from genesis"
+    },
+    {
+      "rollup": "wicketgate-pay",
+      "posts": 703,
+      "lag": 0,
+      "note": "history pruned by the node: cannot re-execute from genesis"
+    }
+  ]
+}
