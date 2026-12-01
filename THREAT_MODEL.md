@@ -14,7 +14,7 @@ This document lists what we protect, against whom, how, and what we do **not** p
 | Users' L2 balances | the rollup state, committed by each batch's state root |
 | Funds in the rollup escrow on QoreChain | the `rdk` module, paid out only against a final batch's withdrawals root |
 | The operator's stake (10,000 QOR) and submitter bond (1,000 QOR) | the `rdk` module |
-| Payment instructions (ref, memo, counterparty details) | sealed posts in the rollup inbox |
+| Payment instructions (ref, memo, Travel Rule originator/beneficiary: names, country, LEI, wallet addresses) | sealed posts in the rollup inbox |
 | Settlement receipts | JSON files handed to third parties (exchanges, auditors, other chains) |
 | Keys | `~/.config/bergwacht/*.json`, mode 0600, testnet only |
 
@@ -252,6 +252,40 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   yet (latest anchored height 2)". A watchtower batch therefore settles on QoreChain (fraud
   window, then final) but has no ML-DSA-87 anchor, so no settlement receipt and no EVM
   attestation until the creator's next anchored batch covers the same state.
+
+### T19. Travel Rule data: who reads it, and what it proves
+
+- **What is sealed, to whom:** for `bergwacht pay`, the instruction carries the FATF Travel Rule
+  record in IVMS101 shape (`src/compliance.mjs`): originator and beneficiary name (natural person:
+  family/given name, country of residence; legal person: legal name, LEI, country of
+  registration) and both wallet addresses. It is sealed with ML-KEM-1024 to exactly the three
+  envelope members — payer, payee, auditor — like the memo. The public sees only that a ~5.4–5.7 KB
+  sealed post exists; a disclosure ticket (T13) reveals the Travel Rule record of that one payment
+  to whoever holds the ticket. `exit` and `fastexit` carry no Travel Rule record (own-account
+  withdrawal; the LP gets its "pay me here" instruction as before).
+- **Mitigation for false or malformed data:** the checks are **sender-side** first: before
+  anything is sent, the LEI must pass ISO 17442, an RF reference ISO 11649 (check digits 02–98),
+  and every field has a sealed-byte limit and no control characters, so our client cannot push the
+  post past the 6 KiB inbox limit (worst case 6,122 / 6,144 bytes, tested). A payer may use
+  another client, so **`bergwacht audit` re-validates** every opened record with the same rules
+  (`checkTravelRule`) and prints `TR INVALID: …` for one that fails; it flags a record whose
+  originator wallet is not the wallet that hybrid-signed the post; and it replaces control
+  characters (C0, DEL, C1) in all sealed text before printing, so a memo cannot drive the
+  auditor's terminal. The camt.054 export carries names only from a record that passed
+  re-validation, otherwise `NOTPROVIDED`; it never fills names from the auditor's local profiles.
+- **Export:** `bergwacht audit --iso20022` writes names, wallet addresses, refs and memos in clear
+  (camt.054 XML) to `evidence/` or stdout. That file leaves the sealed world: it is for the auditor's
+  own systems, like a decrypted bank statement. User text is XML-escaped so a hostile memo or
+  name cannot inject elements into it (tested).
+- **Residual:** names are what the payer's profile says. Nothing checks them against an identity
+  (no KYC, no VASP-to-VASP exchange such as TRISA/TRP), and a payer can lie about the beneficiary's
+  name; the payee and the auditor can see the lie but the chain cannot. Compact keys and a size
+  limit mean long legal names (> 50 bytes) do not fit. Profiles in the repo are fictional.
+  The record has IVMS101 shape but is **not a complete IVMS101 Travel Rule dataset**: a
+  natural-person originator has no geographic address, national ID, customer ID or date and place
+  of birth (IVMS101 requires one of them), and a legal person may come without an LEI. A real
+  VASP would have to add them, which a 3-recipient post at 6 KiB has no room for.
+  The payee learns the payer's name, which a plain on-chain transfer would not tell it.
 
 ## Out of scope
 

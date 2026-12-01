@@ -7,7 +7,7 @@
 // Testnet only. Built on @qorechain/rdk; the rollup lifecycle follows QoreChain's Workshop 4
 // example (github.com/qorechain/build-before-qday, Apache-2.0).
 
-import { writeFileSync, mkdirSync } from "node:fs";
+import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -27,6 +27,7 @@ import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watc
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
+import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { takeOverDecision } from "../src/escape.mjs";
 import { assertFinal } from "../src/settle.mjs";
@@ -38,13 +39,29 @@ import { settler, saveSettler, registerPqc, openWindow, windowStatus, walletFor,
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
-const MAX_MEMO = 280;
 const addr = (role) => loadAccount(role).address;
 const toUqor = (q) => {
   const v = Math.round(Number(q) * 1e6);
   if (!Number.isFinite(v) || v <= 0) throw new Error(`bad amount: ${q}`);
   return v;
 };
+
+/**
+ * Travel Rule profiles per role (fictional): $BERGWACHT_DIR/profiles.json if present, else the
+ * repo's config/travel-rule-profiles.json. A role without a profile pays without Travel Rule data.
+ */
+function profiles() {
+  const own = path.join(DIR, "profiles.json");
+  const file = existsSync(own) ? own : path.join(ROOT, "config", "travel-rule-profiles.json");
+  return existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+}
+
+/** The sealed Travel Rule record for a payment between two roles, or undefined without profiles. */
+function travelRuleFor(from, to) {
+  const p = profiles();
+  if (!p[from] || !p[to]) return undefined;
+  return travelRule({ originator: { ...p[from], account: addr(from) }, beneficiary: { ...p[to], account: addr(to) } });
+}
 
 function flags(args) {
   const out = { _: [] };
@@ -104,6 +121,95 @@ async function postPair(from, id, post, txBytes, what) {
   console.log(c.d(`      one tx, two posts: sealed instruction (${post.length} B, ML-KEM-1024) + L2 tx ${short(bytesToHex(l2TxHash(txBytes)))} (ML-DSA-44)`));
   log({ kind: "tx", what: stripAnsi(what), height: res.height, hash: res.transactionHash });
   return res;
+}
+
+/** The auditor's reconciliation rows for inbox posts from+1..to (printed), and optional camt.054. */
+async function auditRows(fromArg, toArg, xmlOut) {
+  const id = rollupId();
+  const inbox = await rest.getInbox(id);
+  const from = Number(fromArg ?? sinceSeq());
+  const to = Number(toArg ?? inbox.headSequence);
+  // execution context always from where our accounts start; only the requested range is shown
+  const all = await entriesBetween(id, Math.min(from, sinceSeq()), to);
+  const shown = (x) => all[x.i].seq > from;
+  const ctx = rangeContext(id, all);
+  const ctxAll = pairInstructions(all, ctx);
+  // lifecycle: posted → in batch → final → withdrawn. Withdrawal indices from our own replay are
+  // exact only when it starts at the rollup's first post (our own rollup).
+  const batches = await allBatches(id);
+  const paidOut = await withdrawnIndices(rest, id).catch((e) => {
+    console.log(c.d(`  (withdrawals query failed, paid-out exits show as final: ${e.message.slice(0, 80)})`));
+    return new Set();
+  });
+  const fromStart = Math.min(from, sinceSeq()) === 0;
+  const stage = (i) => paymentStage({ seq: all[i].seq, batches, withdrawal: fromStart ? ctx.withdrawalOf[i] : undefined, withdrawn: paidOut });
+  const stageOf = (i) => {
+    const s = stage(i);
+    const label = s.stage === "in batch" ? `in batch ${s.batch}` : s.stage === "posted" ? "posted" : `${s.stage} (batch ${s.batch})`;
+    const col = s.stage === "posted" ? c.d : s.stage === "in batch" ? c.y : c.g;
+    return col(label.padEnd(20)) + (s.rejected.length ? c.d(` survived rejected batch ${s.rejected.join(", ")}`) : "");
+  };
+  const entries = all;
+  const pairs = ctxAll.pairs.filter(shown), unbound = ctxAll.unbound.filter(shown), bareTxs = ctxAll.bareTxs.filter(shown);
+  const me = addr("auditor");
+  const ring = kemKeyring("auditor");
+  console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));
+  const rows = [];
+  for (const p of pairs) {
+    let line;
+    try {
+      let r, lastErr, keyNo = 0;
+      for (const [k, kp] of ring.entries()) {
+        try { r = openInstruction({ chainId: CHAIN, rollupId: id, post: p.post, member: me, decapsulationKey: kp.secretKey, txBytes: p.txBytes }); keyNo = k; break; } catch (e) { lastErr = e; }
+      }
+      if (!r) throw lastErr;
+      if (keyNo > 0) r.body.memo = `${r.body.memo ?? ""} [opened with rotated-out key #${keyNo}]`.trim();
+      const ok = r.valid ? c.g("reconciled") : c.r(`MISMATCH ${JSON.stringify(r.checks)}`);
+      const payee = USERS.includes(r.body.payee) ? r.body.payee : short(r.body.payee);
+      // Travel Rule: re-validated here (the payer's client may not be ours), and the sealed
+      // originator wallet must be the wallet that signed the post. Sealed text is printed with
+      // control characters replaced, so a memo cannot drive the terminal.
+      const tr = r.body.tr;
+      let trNote = "";
+      if (tr !== undefined) {
+        const errs = checkTravelRule(tr);
+        trNote = errs.length
+          ? `  ${c.r(`TR INVALID: ${printable(errs.join("; ")).slice(0, 120)}`)}`
+          : `  ${c.d(`TR ${printable(partyName(tr.o))} → ${printable(partyName(tr.b))}`)}${tr.o.a === p.poster ? "" : c.r(" (TR originator wallet ≠ poster)")}`;
+      }
+      const rf = rfValid(r.body.ref) ? c.d(" RF✓") : "";
+      line = `  #${String(entries[p.i].seq).padStart(3)}  ${printable(r.body.payer).padEnd(4)} → ${printable(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(printable(r.body.ref).padEnd(14))}${rf} ${r.body.memo ? `"${printable(r.body.memo)}"` : ""}${trNote}  ${ok}  ${stageOf(p.i + 1)}`;
+      rows.push({ seq: entries[p.i].seq, ...r.body, valid: r.valid, stage: stage(p.i + 1).stage });
+    } catch (e) {
+      line = `  #${String(entries[p.i].seq).padStart(3)}  ${c.r("cannot open")}: ${e.message.slice(0, 80)}`;
+    }
+    console.log(line);
+  }
+  for (const u of unbound) console.log(`  #${String(entries[u.i].seq).padStart(3)}  ${c.y("sealed post not bound")}: ${u.reason}`);
+  for (const b of bareTxs) console.log(`  #${String(entries[b.i].seq).padStart(3)}  ${c.y("L2 tx with no sealed instruction")} from ${short(b.poster)}`);
+  console.log(c.d(`  ${pairs.length} sealed payments, ${unbound.length} unbound posts, ${bareTxs.length} bare L2 txs`));
+  log({ kind: "audit", pairs: pairs.length, unbound: unbound.length, bare: bareTxs.length, reconciled: rows.filter((r) => r.valid).length });
+  if (xmlOut) writeCamt054(id, rows, xmlOut);
+  return rows;
+}
+
+/** camt.054 for the reconciled rows: one notification per user account, written to evidence/ or stdout. */
+function writeCamt054(id, rows, out) {
+  const createdAt = new Date().toISOString().replace(/\.\d+Z$/, "Z");
+  // payer is a user role; payee is a user role (transfer) or a qor1 address (exit, fast exit).
+  // Names come only from the sealed Travel Rule record (camtEntry); accounts are wallet addresses.
+  const accountOf = (who) => (USERS.includes(who) ? addr(who) : who);
+  const ok = rows.filter((r) => r.valid);
+  const notifications = USERS.filter(hasAccount).map((u) => ({
+    id: `${id}-${u}`.slice(0, 35), account: addr(u),
+    entries: ok.filter((r) => r.payer === u || r.payee === u).map((r) => camtEntry(r, accountOf)),
+  }));
+  const xml = camt054({ msgId: `BW-${id}-${Date.now().toString(36)}`.slice(0, 35), createdAt, notifications });
+  if (out === "-") { process.stdout.write(xml); return; }
+  const file = typeof out === "string" ? path.resolve(out) : path.join(EVIDENCE, `camt054-${id}.xml`);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, xml);
+  console.log(c.d(`  ISO 20022 camt.054: ${ok.length} reconciled payments, ${notifications.length} account notifications → ${file.startsWith(ROOT) ? path.relative(ROOT, file) : file}`));
 }
 
 // Solvency invariant (#21). `quiet`: the watch loop prints only when the line changes.
@@ -248,9 +354,11 @@ const cmds = {
   async pay(...args) {
     const f = flags(args);
     const [from, to, amount] = f._;
-    if (!USERS.includes(from) || !USERS.includes(to) || !amount) throw new Error('usage: bergwacht pay <from> <to> <QOR> --ref INV-1 --memo "…"');
-    const memo = String(f.memo ?? "");
-    if (Buffer.byteLength(memo) > MAX_MEMO) throw new Error(`memo is limited to ${MAX_MEMO} bytes (the inbox takes 6 KiB per post)`);
+    if (!USERS.includes(from) || !USERS.includes(to) || !amount) throw new Error('usage: bergwacht pay <from> <to> <QOR> --ref RF18539007547034 --memo "…"');
+    // checked before any key is read or anything is sent
+    const ref = checkRef(f.ref === true ? "" : f.ref);
+    const memo = checkMemo(f.memo === true ? "" : f.memo);
+    const tr = travelRuleFor(from, to);
     const id = rollupId();
     const nonce = await nonceOf(from);
     const l2 = signQledgerTx({ chainId: CHAIN, rollupId: id, ...l2Keys(from), nonce, to: l2Keys(to).accountId, amount: toUqor(amount) });
@@ -262,8 +370,16 @@ const cmds = {
       recipients[2] = { member: addr("auditor"), encapsulationKey: old.publicKey };
       console.log(c.y("  (simulating a payer that cached the auditor's OLD key)"));
     }
-    const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref: String(f.ref ?? ""), memo, payer: from, payee: to } });
-    await postPair(from, id, post, txBytes, `${from} pays ${to} ${amount} QOR  ${c.cy(`[sealed: ${f.ref ?? "no ref"}]`)}`);
+    const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref, memo, payer: from, payee: to, ...(tr && { tr }) } });
+    const trNote = tr ? `, Travel Rule ${partyName(tr.o)} → ${partyName(tr.b)}` : "";
+    await postPair(from, id, post, txBytes, `${from} pays ${to} ${amount} QOR  ${c.cy(`[sealed: ${ref || "no ref"}${trNote}]`)}`);
+  },
+
+  // ISO 11649 RF creditor reference from an invoice number (offline).
+  async rf(invoice) {
+    if (!invoice) throw new Error("usage: bergwacht rf <invoice-number>");
+    const ref = rfMake(invoice);
+    console.log(`${ref}   ${c.d(`print form: ${rfFormat(ref)}`)}`);
   },
 
   // A user asks to leave the rollup: an L2 withdrawal to its own qor1 address, with a sealed reason.
@@ -271,14 +387,15 @@ const cmds = {
     const f = flags(args);
     const [user, amount] = f._;
     if (!USERS.includes(user) || !amount) throw new Error('usage: bergwacht exit <user> <QOR> --ref W-1 --memo "…"');
-    if (Buffer.byteLength(String(f.memo ?? "")) > MAX_MEMO) throw new Error(`memo is limited to ${MAX_MEMO} bytes`);
+    const ref = checkRef(f.ref === true ? "" : f.ref);
+    const memo = checkMemo(f.memo === true ? "" : f.memo);
     const id = rollupId();
     const nonce = await nonceOf(user);
     const l2 = signQledgerTx({ chainId: CHAIN, rollupId: id, ...l2Keys(user), nonce, recipient: addr(user), amount: toUqor(amount) });
     const txBytes = encodeQledgerTx(l2);
     const recipients = await recipientsFromChain(rest, [addr(user), addr("auditor")]);
-    const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref: String(f.ref ?? ""), memo: String(f.memo ?? ""), payer: user, payee: addr(user) } });
-    await postPair(user, id, post, txBytes, `${user} withdraws ${amount} QOR to QoreChain  ${c.cy(`[sealed: ${f.ref ?? "no ref"}]`)}`);
+    const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref, memo, payer: user, payee: addr(user) } });
+    await postPair(user, id, post, txBytes, `${user} withdraws ${amount} QOR to QoreChain  ${c.cy(`[sealed: ${ref || "no ref"}]`)}`);
   },
 
   // Fast exit: the user withdraws to the liquidity provider (our watcher) and seals "pay me here".
@@ -485,59 +602,16 @@ const cmds = {
 
   // ---------- confidentiality ----------
   // The auditor opens every sealed instruction in the inbox and reconciles it with its L2 tx.
-  async audit(fromArg, toArg) {
-    const id = rollupId();
-    const inbox = await rest.getInbox(id);
-    const from = Number(fromArg ?? sinceSeq());
-    const to = Number(toArg ?? inbox.headSequence);
-    // execution context always from where our accounts start; only the requested range is shown
-    const all = await entriesBetween(id, Math.min(from, sinceSeq()), to);
-    const shown = (x) => all[x.i].seq > from;
-    const ctx = rangeContext(id, all);
-    const ctxAll = pairInstructions(all, ctx);
-    // lifecycle: posted → in batch → final → withdrawn. Withdrawal indices from our own replay are
-    // exact only when it starts at the rollup's first post (our own rollup).
-    const batches = await allBatches(id);
-    const paidOut = await withdrawnIndices(rest, id).catch((e) => {
-      console.log(c.d(`  (withdrawals query failed, paid-out exits show as final: ${e.message.slice(0, 80)})`));
-      return new Set();
-    });
-    const fromStart = Math.min(from, sinceSeq()) === 0;
-    const stageOf = (i) => {
-      const s = paymentStage({ seq: all[i].seq, batches, withdrawal: fromStart ? ctx.withdrawalOf[i] : undefined, withdrawn: paidOut });
-      const label = s.stage === "in batch" ? `in batch ${s.batch}` : s.stage === "posted" ? "posted" : `${s.stage} (batch ${s.batch})`;
-      const col = s.stage === "posted" ? c.d : s.stage === "in batch" ? c.y : c.g;
-      return col(label.padEnd(20)) + (s.rejected.length ? c.d(` survived rejected batch ${s.rejected.join(", ")}`) : "");
-    };
-    const entries = all;
-    const pairs = ctxAll.pairs.filter(shown), unbound = ctxAll.unbound.filter(shown), bareTxs = ctxAll.bareTxs.filter(shown);
-    const me = addr("auditor");
-    const ring = kemKeyring("auditor");
-    console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));
-    const rows = [];
-    for (const p of pairs) {
-      let line;
-      try {
-        let r, lastErr, keyNo = 0;
-        for (const [k, kp] of ring.entries()) {
-          try { r = openInstruction({ chainId: CHAIN, rollupId: id, post: p.post, member: me, decapsulationKey: kp.secretKey, txBytes: p.txBytes }); keyNo = k; break; } catch (e) { lastErr = e; }
-        }
-        if (!r) throw lastErr;
-        if (keyNo > 0) r.body.memo = `${r.body.memo ?? ""} [opened with rotated-out key #${keyNo}]`.trim();
-        const ok = r.valid ? c.g("reconciled") : c.r(`MISMATCH ${JSON.stringify(r.checks)}`);
-        const payee = USERS.includes(r.body.payee) ? r.body.payee : short(r.body.payee);
-        line = `  #${String(entries[p.i].seq).padStart(3)}  ${String(r.body.payer).padEnd(4)} → ${String(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(String(r.body.ref).padEnd(14))} ${r.body.memo ? `"${r.body.memo}"` : ""}  ${ok}  ${stageOf(p.i + 1)}`;
-        rows.push({ seq: entries[p.i].seq, ...r.body, valid: r.valid });
-      } catch (e) {
-        line = `  #${String(entries[p.i].seq).padStart(3)}  ${c.r("cannot open")}: ${e.message.slice(0, 80)}`;
-      }
-      console.log(line);
+  // --iso20022 [file|-]: the same rows as an ISO 20022 camt.054 notification per user account.
+  async audit(...args) {
+    const { range: [fromArg, toArg], iso: xmlOut } = auditArgs(args);
+    const say = console.log;
+    if (xmlOut === "-") console.log = (...a) => console.error(...a); // stdout carries the XML only
+    try {
+      return await auditRows(fromArg, toArg, xmlOut);
+    } finally {
+      console.log = say;
     }
-    for (const u of unbound) console.log(`  #${String(entries[u.i].seq).padStart(3)}  ${c.y("sealed post not bound")}: ${u.reason}`);
-    for (const b of bareTxs) console.log(`  #${String(entries[b.i].seq).padStart(3)}  ${c.y("L2 tx with no sealed instruction")} from ${short(b.poster)}`);
-    console.log(c.d(`  ${pairs.length} sealed payments, ${unbound.length} unbound posts, ${bareTxs.length} bare L2 txs`));
-    log({ kind: "audit", pairs: pairs.length, unbound: unbound.length, bare: bareTxs.length, reconciled: rows.filter((r) => r.valid).length });
-    return rows;
   },
 
   // What the public sees: the same inbox, read without any key.
@@ -979,7 +1053,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
   async demo() {
     const id = rollupId();
     console.log(c.b(`\n▸ 1. Ana pays Ben for an invoice; the details are sealed to Ana, Ben and the auditor`));
-    await cmds.pay("ana", "ben", "0.75", "--ref", "INV-2026-0042", "--memo", "12 wheels Gruyere AOP, net 30, IBAN CH93 0076 2011 6238 5295 7");
+    await cmds.pay("ana", "ben", "0.75", "--ref", "RF73INV20260042", "--memo", "12 wheels Gruyere AOP, net 30, IBAN CH93 0076 2011 6238 5295 7");
     console.log(c.b(`\n▸ 2. Ben leaves the rollup with part of it`));
     await cmds.exit("ben", "0.25", "--ref", "W-0007", "--memo", "payroll top-up");
     console.log(c.b(`\n▸ 3. What the public sees`));
@@ -1007,7 +1081,9 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     create [id]                  create the rollup (optimistic, qledger-v1, based) and bond
     deposit <user> <QOR>         credit a user's L2 account
     pay <from> <to> <QOR> --ref R --memo M
-                                 L2 transfer + sealed instruction, one hybrid-signed tx
+                                 L2 transfer + sealed instruction (ref, memo, Travel Rule
+                                 IVMS101), one hybrid-signed tx; an RF ref must pass mod 97
+    rf <invoice>                 ISO 11649 RF creditor reference for an invoice number
     fastexit <user> <QOR>        withdraw to the LP with a sealed "pay me here"; lp pays at once
     lp                           LP: pay valid fast exits now, ML-DSA-87 receipt, collect later
     exit <user> <QOR> --ref R    L2 withdrawal to the user's qor1 address + sealed instruction
@@ -1018,7 +1094,8 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     verify <receipt.json>        verify a receipt against the chain
   confidentiality
     peek                         the inbox as the public sees it
-    audit                        the auditor opens and reconciles every sealed instruction
+    audit [--iso20022 [file|-]]  the auditor opens and reconciles every sealed instruction;
+                                 --iso20022 writes camt.054 XML (evidence/ or stdout with -)
   watchtower
     watch [--once]               re-execute every batch, prove fraud, check sealed coverage
     board [--max-posts N]        re-execute every based rollup on the testnet (evidence/network-board.json)
