@@ -79,6 +79,12 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 21:17 | open scoped EVM window (only 0x6feb4dbd8862cf19fae74cd4c77598631e243dea, 2 txs) | [1047323EA3…](https://explore.qore.network/qorechain-diana/tx/1047323EA3D37F90388F6713C1326941A360863E7E8B8297261BEE9CDE1AAAE8) |
 | 2026-12-01 21:17 | EVM: attest bergwacht-1 batch 0 (gas 750000) | `0x6b222060fcf08d70…` |
 | 2026-12-01 21:17 | EVM: proveBalance ben ≥ 1000000 (gas 750000) | `0xa63bcba353bd8b38…` |
+| 2026-12-01 21:37 | operator → watcher 1,010 QOR (submitter bond for the escape hatch) | [E7EEB1DAFF…](https://explore.qore.network/qorechain-diana/tx/E7EEB1DAFF4948419B248459BD98871D0C30EE89AC4EB0FA4F299E68E84CEE2A) |
+| 2026-12-01 21:38 | ana pays ben 0.01 QOR  [sealed: INV-2026-0045] | [BF375341EB…](https://explore.qore.network/qorechain-diana/tx/BF375341EBAE8802DA3C701C6C5688A1026BDACF12118D2363F678AADFD290F6) |
+| 2026-12-01 21:38 | watcher bonds as a second submitter (1,000 QOR) | [723E923774…](https://explore.qore.network/qorechain-diana/tx/723E9237740CCAE25A85B87C5DE4CDCBEABE56AD5AD1B19CAA2F5578604A2449) |
+| 2026-12-01 21:38 | watcher submits honest batch 3 (not the rollup creator) | [1031FDA907…](https://explore.qore.network/qorechain-diana/tx/1031FDA90703C581D0110E7383C5107F01C49E3DDA3AB7CCD2DD1F4250BAC498) |
+| 2026-12-01 21:39 | ana pays ben 0.02 QOR  [sealed: INV-2026-0046] | [95E8A20492…](https://explore.qore.network/qorechain-diana/tx/95E8A20492B20D82CD6B4E5B810878FBBBF5E62B4A31ACDC83541587498FAAA1) |
+| 2026-12-01 21:40 | watchtower submits batch 4: 2 posts from its own replay, anchor signed with ML-DSA-87 | [24269A4E07…](https://explore.qore.network/qorechain-diana/tx/24269A4E0724250D45F03F40F67AADC0EC5806D0F802B55E5F39DD0EBFDBC517) |
 
 ## Verify yourself
 

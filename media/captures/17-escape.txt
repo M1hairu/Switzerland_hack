@@ -1,0 +1,10 @@
+[1mwatchtower qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x on bergwacht-1[0m[2m  (independent re-execution every 3s; Ctrl-C to stop)[0m
+    [32m1/1 of our payments sealed and bound, 1 open to the auditor's current key[0m
+  batch 3: 2 posts re-executed, root a0643525…b268c844 [32mmatches[0m[36m  (2 of ours)[0m
+    [32m1/1 of our payments sealed and bound, 1 open to the auditor's current key[0m
+[2m  escape hatch: operator has 27 more blocks[0m
+[33m  escape hatch: posts #19..#20 unbatched for 30 blocks (limit 30): the watchtower batches instead of the operator[0m
+  [32mok[0m  watchtower submits batch 4: 2 posts from its own replay, anchor signed with ML-DSA-87  [2mblock 11109975  https://explore.qore.network/qorechain-diana/tx/24269A4E0724250D45F03F40F67AADC0EC5806D0F802B55E5F39DD0EBFDBC517[0m
+  batch 4: 2 posts re-executed, root d4d9e8a9…0a90841c [32mmatches[0m[36m  (2 of ours)[0m
+    [32m1/1 of our payments sealed and bound, 1 open to the auditor's current key[0m
+[2m  escape hatch: nothing pending[0m

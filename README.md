@@ -26,6 +26,9 @@ Two things the live run showed:
   submitter bond (1,000 QOR each time). Our own watchtower re-executed both and reached the same
   verdict, with a fraud proof that checks locally. The next honest batch re-included the rolled-back
   payments and settled normally.
+- **The operator is not needed for liveness.** We stopped the operator; after 30 blocks the
+  watchtower bonded itself as a second submitter and posted the next batch from its own replay
+  (`bw watch --takeover`, batches 3 and 4, THREAT_MODEL T18).
 - **The chain's batch listing hides rejected batches**, so a watchtower that only lists batches
   never sees one somebody else already proved wrong. Ours fills the gaps (`allBatches` in
   [`src/watchtower.mjs`](src/watchtower.mjs)), and keys verdicts by `index@height`, because the
@@ -143,6 +146,7 @@ bw audit                                   # what the auditor sees, reconciled, 
                                            #   posted → in batch → final → withdrawn (src/lifecycle.mjs)
 bw batch                                   # settle on QoreChain (anchor signed with ML-DSA-87)
 bw cheat                                   # a wrong root: watched, proved, rejected, bond slashed
+bw watch --takeover 120                    # escape hatch: if posts wait 120 blocks, the watchtower bonds and batches itself
 
 # after the 1-hour challenge window:
 bw withdraw                                # Merkle proofs, each from the recipient's own wallet; a second try is refused
@@ -176,6 +180,7 @@ src/watchtower.mjs    independent re-execution and fraud proofs
 src/inbox.mjs         reading the based inbox back from QoreChain
 src/lib.mjs           accounts, hybrid-signing RDK clients, state, event log
 src/wallet.mjs        multi-message hybrid transactions (the atomic pair), bank sends
+src/escape.mjs        escape hatch: when the watchtower takes over batching
 src/lifecycle.mjs     payment stages: posted → in batch → final → withdrawn
 src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
 src/disclose.mjs      disclosure tickets: make and check against the chain
@@ -186,7 +191,7 @@ src/server.mjs        local dashboard API (127.0.0.1 only)
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
 test/                 node:test suite (offline)
 evidence/             settlement receipts anyone can verify
-THREAT_MODEL.md       assets, actors, 16 threats, residual risks
+THREAT_MODEL.md       assets, actors, 18 threats, residual risks
 ```
 
 ## Honest limits
