@@ -122,6 +122,11 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   her own instruction. Her pair fails rule 7; Ana's later pair fails rule 6. The money moves exactly
   as Ana signed, nobody's annotation is accepted, and the watchtower reports a payment with no valid
   instruction. Ana re-posts her instruction for the record.
+- **The BWSI version byte is not AEAD-bound.** Rewriting a v2 post as v1 yields a plaintext that
+  does not parse (the 2420-byte signature comes first), so the post fails to open (`not valid JSON`;
+  version byte written at `src/sealed.mjs:97`, plaintext split in `splitPlaintext`, `src/sealed.mjs:125`,
+  surfaced as `openError` at `src/server.mjs:166`). A v1 post is only as authentic as its pairing
+  (same linked wallet, executed tx), and only the payer can produce that.
 - **Before this design:** an earlier version checked only rules 1–4; a reviewer showed that a
   replayed copy let anyone attach an annotation. That is fixed and covered by tests.
 
