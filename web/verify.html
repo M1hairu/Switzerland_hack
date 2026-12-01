@@ -1,0 +1,339 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bergwacht · verify a receipt or a ticket</title>
+<meta name="description" content="Check a Bergwacht settlement receipt or disclosure ticket against QoreChain, in your browser.">
+<style>
+  :root {
+    --bg: #070910; --ink: #e9e6df; --mute: #8f8c86; --line: rgba(255,255,255,.14);
+    --field: rgba(4,6,12,.6); --gold: #E8B04B; --coral: #ef6f5e;
+    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, Consolas, monospace;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+  * { box-sizing: border-box; border-radius: 0; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--ink); background: var(--bg); font: 15px/1.5 var(--sans); }
+  main { max-width: 980px; margin: 0 auto; padding: 40px 20px 64px; }
+  a { color: var(--ink); text-decoration-color: var(--line); text-underline-offset: 3px; }
+  a:hover { text-decoration-color: var(--ink); }
+  h1 { font: 400 30px/1.2 var(--serif); margin: 0 0 6px; letter-spacing: .005em; }
+  h2 { font: italic 400 18px/1.3 var(--serif); margin: 0 0 12px; color: var(--ink); }
+  p { margin: 0 0 10px; }
+  .lede { color: var(--mute); max-width: 72ch; }
+  .label { font-family: var(--serif); font-style: italic; color: var(--mute); }
+  .mono, code { font-family: var(--mono); font-size: 13px; }
+  code { color: var(--ink); }
+  section { border-top: 1px solid var(--line); padding: 22px 0; }
+  section:first-of-type { margin-top: 26px; }
+  button, select, input[type=text] {
+    font: 14px var(--sans); color: var(--ink); background: var(--field);
+    border: 1px solid var(--line); padding: 7px 12px;
+  }
+  button { cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--ink); }
+  button:disabled { color: var(--mute); cursor: default; }
+  input[type=text] { font-family: var(--mono); font-size: 13px; width: 100%; }
+  .drop {
+    display: block; border: 1px dashed var(--line); background: var(--field);
+    padding: 28px 20px; text-align: center; cursor: pointer;
+  }
+  .drop.over { border-color: var(--gold); border-style: solid; }
+  .drop input { display: block; margin: 10px auto 0; color: var(--mute); font-size: 13px; }
+  .drop input::file-selector-button { font: 13px var(--sans); color: var(--ink); background: var(--field); border: 1px solid var(--line); padding: 5px 10px; margin-right: 10px; cursor: pointer; }
+  .ours { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; align-items: center; }
+  .ours button { font-family: var(--mono); font-size: 12.5px; padding: 5px 10px; }
+  .ours .label { margin-right: 4px; }
+  .note { color: var(--mute); font-size: 13px; margin-top: 10px; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; color: var(--mute); font-family: var(--serif); font-style: italic; }
+  .grid { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; align-items: center; margin-top: 12px; }
+  .verdict { display: flex; align-items: baseline; gap: 18px; flex-wrap: wrap; }
+  .big { font: 600 34px/1 var(--sans); letter-spacing: .06em; }
+  .valid { color: var(--gold); }
+  .bad { color: var(--coral); }
+  .skip { color: var(--mute); }
+  .fields { display: grid; grid-template-columns: 150px 1fr; gap: 6px 14px; margin: 16px 0 4px; }
+  .fields .mono { word-break: break-all; background: var(--field); border: 1px solid var(--line); padding: 4px 8px; }
+  .flipped { color: var(--coral); text-decoration: underline; text-underline-offset: 3px; }
+  table { width: 100%; border-collapse: collapse; }
+  td, th { border-top: 1px solid var(--line); padding: 9px 10px 9px 0; text-align: left; vertical-align: top; }
+  th { font: italic 400 13px var(--serif); color: var(--mute); }
+  td.st { width: 128px; font: 600 12.5px var(--sans); letter-spacing: .08em; white-space: nowrap; }
+  td .key { display: block; font-family: var(--mono); font-size: 12px; color: var(--mute); }
+  td .what { font-family: var(--serif); font-style: italic; font-size: 15.5px; }
+  .reads td { font-size: 12.5px; padding: 5px 10px 5px 0; }
+  .reads td.path { font-family: var(--mono); word-break: break-all; color: var(--mute); }
+  .warn { border: 1px solid var(--coral); border-radius: 4px; padding: 8px 12px; margin: 0 0 14px; color: var(--coral); font-size: 13.5px; }
+  .warn p { margin: 2px 0; }
+  .reason { border-left: 1px solid var(--coral); padding: 2px 0 2px 12px; margin-top: 14px; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
+  .disclosed { margin-top: 18px; }
+  .hidden { display: none; }
+  .busy { color: var(--mute); font-family: var(--serif); font-style: italic; }
+  footer { border-top: 1px solid var(--line); padding-top: 18px; color: var(--mute); font-size: 13px; }
+  @media (max-width: 640px) {
+    .grid, .fields { grid-template-columns: 1fr; }
+    td.st { width: 96px; }
+    .big { font-size: 28px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Verify a Bergwacht receipt or ticket</h1>
+  <p class="lede">Drop a settlement receipt (<code>receipt-*.json</code>) or a disclosure ticket (<code>ticket-*.json</code>).
+    Your browser reads QoreChain itself and runs the same checks as <code>bergwacht verify</code> and
+    <code>bergwacht check-ticket</code>: nothing in the file is trusted, and nothing is asked of our server.</p>
+
+  <section>
+    <label class="drop" id="drop">
+      <span class="label">Drop a JSON file here, or choose one</span>
+      <input type="file" id="pick" accept=".json,application/json">
+    </label>
+    <div class="ours" id="ours">
+      <span class="label">or one of ours:</span>
+      <button type="button" data-file="receipt-bergwacht-1-batch0.json">receipt-bergwacht-1-batch0.json</button>
+      <button type="button" data-file="ticket-bergwacht-1-23.json">ticket-bergwacht-1-23.json</button>
+      <button type="button" data-file="receipt-setoff-1-batch142.json">receipt-setoff-1-batch142.json</button>
+      <button type="button" data-file="ticket-setoff-1-3217.json">ticket-setoff-1-3217.json</button>
+      <button type="button" data-file="ticket-setoff-1-3217-tampered.json">ticket-setoff-1-3217-tampered.json</button>
+    </div>
+    <p class="note">setoff-1 is a busy shared rollup (3,200+ posts). A ticket reads only its two posts by
+      inbox sequence; if a node does not answer that query, the page falls back to reading every post of
+      the rollup, which takes minutes. The <code>-tampered</code> ticket is our negative control: one hex
+      digit of its key differs.</p>
+    <details id="cfg">
+      <summary>Endpoints</summary>
+      <div class="grid">
+        <span class="label">QoreChain REST</span><input type="text" id="rest" spellcheck="false">
+        <span class="label">same-origin proxy</span><input type="text" id="proxy" spellcheck="false">
+        <span class="label">route</span>
+        <select id="mode">
+          <option value="auto">direct; proxy only if the browser is refused (CORS / network)</option>
+          <option value="direct">direct only</option>
+          <option value="proxy">proxy only</option>
+        </select>
+      </div>
+      <p class="note">Also as URL parameters: <code>?file=</code>, <code>?rest=</code>, <code>?proxy=</code>, <code>?mode=</code>.
+        The proxy is the dashboard's read-only pass-through to the same endpoint; with it the reads still
+        come back to your browser, but you trust our host to forward them unchanged.</p>
+    </details>
+  </section>
+
+  <section id="out" class="hidden" aria-live="polite">
+    <div id="warn" class="warn hidden" role="alert"></div>
+    <div class="verdict">
+      <span class="big" id="verdict"></span>
+      <span id="title" class="label"></span>
+    </div>
+    <div class="fields" id="fields"></div>
+    <div class="actions">
+      <button type="button" id="flip">Flip one bit and re-check</button>
+      <button type="button" id="restore" class="hidden">Restore the original file</button>
+      <span id="busy" class="busy"></span>
+    </div>
+    <div id="reason" class="reason hidden"></div>
+    <h2 style="margin-top:22px">Checks</h2>
+    <table id="checks"><tbody></tbody></table>
+    <div id="disclosed" class="disclosed hidden"></div>
+  </section>
+
+  <section id="readsec" class="hidden">
+    <h2>What this page read, and how</h2>
+    <p id="readsum" class="note"></p>
+    <table class="reads" id="reads"><thead><tr><th>route</th><th>status</th><th>ms</th><th>request</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <footer>
+    The checks run in <a href="verify/verify.js">verify/verify.js</a>, a bundle of
+    <a href="https://github.com/M1hairu/Switzerland_hack/blob/main/src/verify-core.mjs">src/verify-core.mjs</a>
+    with the RDK's <code>verifySettlementReceipt</code> and our <code>checkTicket</code>, built by
+    <code>scripts/build-web.mjs</code>; the repository's tests check the bundle against the CLI.
+    Same result from a terminal: <code>node bin/bergwacht.mjs verify &lt;receipt&gt;</code>,
+    <code>node bin/bergwacht.mjs check-ticket &lt;ticket&gt;</code>.
+  </footer>
+</main>
+
+<script type="module">
+import { verifyFile, flipOneDigit, kindOf, endpointWarnings, DEFAULT_REST, DEFAULT_PROXY_REST } from "./verify/verify.js";
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+$("rest").value = params.get("rest") ?? DEFAULT_REST;
+$("proxy").value = params.get("proxy") ?? DEFAULT_PROXY_REST;
+if (["auto", "direct", "proxy"].includes(params.get("mode"))) $("mode").value = params.get("mode");
+if (params.has("rest") || params.has("proxy") || params.has("mode")) $("cfg").open = true;
+
+// Our evidence files: same-origin first, then the public GitHub copy. The file is not trusted
+// either way: every check is against the chain.
+const EVIDENCE_BASES = [params.get("evidence"), "evidence/", "../evidence/", "https://raw.githubusercontent.com/M1hairu/Switzerland_hack/main/evidence/"].filter(Boolean);
+
+let original = null, current = null, flip = null, running = false;
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const STATUS = { valid: ["VALID", "valid"], "not-valid": ["NOT VALID", "bad"], "not-checked": ["NOT CHECKED", "skip"] };
+const qor = (u) => `${(Number(u) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 })} QOR`;
+
+function hashCell(value, flippedAt) {
+  const v = String(value ?? "");
+  if (flippedAt === undefined) return esc(v);
+  return `${esc(v.slice(0, flippedAt))}<span class="flipped" title="changed">${esc(v[flippedAt])}</span>${esc(v.slice(flippedAt + 1))}`;
+}
+
+function showFields(file) {
+  const k = kindOf(file);
+  const rows = k === "receipt"
+    ? [["rollup", file.rollupId], ["batch", file.batchIndex], ["stateRoot", file.stateRoot, true], ["batchStateRoot", file.batchStateRoot, true], ["creator", file.creator], ["anchored at block", file.mainChainHeight]]
+    : [["rollup", file.rollupId], ["inbox post", `#${file.seq}`], ["postSha256", file.postSha256, true], ["contentKey", file.contentKey, true], ["l2Tx", file.l2Tx, true], ["issuer", file.issuer]];
+  $("fields").innerHTML = rows.map(([name, v, mono]) => {
+    const at = flip && flip.field === name ? flip.index : undefined;
+    return `<span class="label">${esc(name)}</span><span class="${mono ? "mono" : ""}">${hashCell(v, at)}</span>`;
+  }).join("");
+}
+
+function currentWarnings() {
+  return endpointWarnings({ rest: $("rest").value, proxyRest: $("proxy").value, mode: $("mode").value });
+}
+
+function showWarnings() {
+  const w = currentWarnings();
+  const box = $("warn");
+  box.replaceChildren(...w.map((t) => { const p = document.createElement("p"); p.textContent = t; return p; }));
+  box.classList.toggle("hidden", w.length === 0);
+  const sum = $("readsum");
+  const old = $("readwarn");
+  if (old) old.remove();
+  if (w.length) {
+    const s = document.createElement("strong");
+    s.id = "readwarn"; s.className = "bad";
+    s.textContent = `Non-default endpoint: ${w.join(" ")} `;
+    sum.prepend(s);
+  }
+}
+for (const id of ["rest", "proxy", "mode"]) { $(id).addEventListener("input", showWarnings); $(id).addEventListener("change", showWarnings); }
+showWarnings();
+
+function showReads(reads) {
+  const answered = reads.filter((r) => r.status !== 0);
+  const viaProxy = answered.filter((r) => r.route === "proxy").length;
+  const host = (() => { try { return new URL($("rest").value).host; } catch { return $("rest").value; } })();
+  const refused = reads.filter((r) => r.status === 0 && r.route === "direct").length;
+  const proxied = `through the same-origin proxy ${$("proxy").value}`;
+  $("readsum").textContent = (viaProxy === 0
+    ? `${answered.length} reads, all direct from this browser to ${host}.`
+    : viaProxy === answered.length
+      ? `${answered.length} reads, all ${proxied}.`
+      : `${answered.length} reads: ${answered.length - viaProxy} direct to ${host}, ${viaProxy} ${proxied}.`) +
+    (refused ? ` ${host} refused this browser ${refused === 1 ? "once" : `${refused} times`} (CORS or network), so the page switched to the proxy.` : "");
+  $("reads").tBodies[0].innerHTML = reads.map((r) =>
+    `<tr><td>${esc(r.route)}</td><td class="${r.status === 200 ? "" : r.status === 0 ? "bad" : "skip"}">${r.status === 0 ? `refused: ${esc(r.error)}` : r.status}</td><td>${r.ms}</td><td class="path">${esc(decodeURIComponent(r.path))}</td></tr>`).join("");
+  $("readsec").classList.remove("hidden");
+  showWarnings();
+}
+
+function showResult(r) {
+  const [word, cls] = r.valid ? ["VALID", "valid"] : ["NOT VALID", "bad"];
+  $("verdict").textContent = word;
+  $("verdict").className = `big ${cls}`;
+  $("title").textContent = `${r.kind === "receipt" ? "settlement receipt" : "disclosure ticket"} · ${r.title}${flip ? ` · one bit of ${flip.field} flipped (${flip.before} → ${flip.after})` : ""}`;
+  $("checks").tBodies[0].innerHTML = r.rows.map((row) => {
+    const [w, c] = STATUS[row.status];
+    return `<tr><td class="st ${c}">${w}</td><td><span class="what">${esc(row.label)}</span><span class="key">${esc(row.key)}</span></td></tr>`;
+  }).join("");
+  const why = r.reason ?? r.error;
+  $("reason").classList.toggle("hidden", !why || r.valid);
+  $("reason").innerHTML = why ? `<span class="label">why:</span> ${esc(why)}` : "";
+  const d = $("disclosed");
+  if (r.kind === "ticket" && r.body) {
+    d.innerHTML = `<h2>Disclosed: this one payment, nothing else</h2><div class="fields">` +
+      [["reference", r.body.ref || "none"], ["payer → payee", `${r.body.payer ?? "?"} → ${r.body.payee ?? "?"}`], ["amount", `${qor(r.body.amount)} (${r.body.kind})`],
+       ["memo", r.body.memo || ""], ["sealed to", (r.recipients ?? []).join(", ")]]
+        .map(([k, v]) => `<span class="label">${esc(k)}</span><span>${esc(v)}</span>`).join("") + `</div>`;
+    d.classList.remove("hidden");
+  } else d.classList.add("hidden");
+  showReads(r.reads);
+}
+
+async function run(file) {
+  if (running) return;
+  running = true;
+  current = file;
+  $("out").classList.remove("hidden");
+  showFields(file);
+  $("verdict").textContent = "…"; $("verdict").className = "big skip";
+  $("checks").tBodies[0].innerHTML = "";
+  $("reason").classList.add("hidden");
+  $("disclosed").classList.add("hidden");
+  $("busy").textContent = "reading QoreChain…";
+  $("flip").disabled = true;
+  try {
+    const r = await verifyFile(file, {
+      rest: $("rest").value.trim(), proxyRest: $("proxy").value.trim(), mode: $("mode").value,
+      onProgress: (msg) => { $("busy").textContent = msg; },
+    });
+    showResult(r);
+    $("busy").textContent = "";
+  } catch (e) {
+    $("verdict").textContent = "NOT VALID"; $("verdict").className = "big bad";
+    $("reason").classList.remove("hidden");
+    $("reason").innerHTML = `<span class="label">why:</span> ${esc(e.message)}`;
+    $("busy").textContent = "";
+  } finally {
+    running = false;
+    $("flip").disabled = !kindOf(original) || Boolean(flip);
+    $("restore").classList.toggle("hidden", !flip);
+  }
+}
+
+function load(json, name) {
+  if (!kindOf(json)) {
+    $("out").classList.remove("hidden");
+    $("fields").innerHTML = ""; $("checks").tBodies[0].innerHTML = "";
+    $("verdict").textContent = "NOT VALID"; $("verdict").className = "big bad";
+    $("title").textContent = name ?? "";
+    $("reason").classList.remove("hidden");
+    $("reason").innerHTML = `<span class="label">why:</span> this file is neither a settlement receipt nor a disclosure ticket`;
+    $("flip").disabled = true;
+    return;
+  }
+  original = json; flip = null;
+  run(json);
+}
+
+async function fetchEvidence(name) {
+  const tries = /^[\w.-]+\.json$/.test(name) ? EVIDENCE_BASES.map((b) => b + name) : [name];
+  for (const url of tries) {
+    try {
+      const res = await fetch(url, { cache: "no-store" });
+      if (res.ok) return await res.json();
+    } catch { /* next */ }
+  }
+  throw new Error(`could not load ${name}`);
+}
+
+async function loadNamed(name) {
+  try { load(await fetchEvidence(name), name); } catch (e) { $("busy").textContent = e.message; $("out").classList.remove("hidden"); }
+}
+
+$("flip").addEventListener("click", () => {
+  if (!original || running) return;
+  flip = flipOneDigit(original);
+  run(flip.file);
+});
+$("restore").addEventListener("click", () => { if (!original || running) return; flip = null; run(original); });
+for (const b of document.querySelectorAll("#ours button")) b.addEventListener("click", () => loadNamed(b.dataset.file));
+
+const readFile = async (f) => { try { load(JSON.parse(await f.text()), f.name); } catch (e) { load({}, `${f.name}: ${e.message}`); } };
+$("pick").addEventListener("change", (e) => { if (e.target.files[0]) readFile(e.target.files[0]); });
+const drop = $("drop");
+for (const ev of ["dragenter", "dragover"]) drop.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add("over"); });
+for (const ev of ["dragleave", "drop"]) drop.addEventListener(ev, () => drop.classList.remove("over"));
+drop.addEventListener("drop", (e) => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f) readFile(f); });
+
+if (params.get("file")) loadNamed(params.get("file"));
+</script>
+</body>
+</html>

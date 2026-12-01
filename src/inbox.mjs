@@ -8,14 +8,9 @@
 
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import {
-  EMPTY_INBOX_ACC, encodeQledgerDeposit, qledgerAccumulate, postedDataHash, isRestNotFound,
-  QLEDGER_DEPOSIT_POSTER_PREFIX, bytesToHex, hexToBytes, base64ToBytes,
-} from "@qorechain/rdk";
+import { bytesToHex, hexToBytes } from "@qorechain/rdk";
 import { CHAIN, DIR, rest, ensureDir } from "./lib.mjs";
-import { recoverPayloadByHash } from "./inbox-hash.mjs";
-
-const attrs = (ev) => Object.fromEntries((ev.attributes ?? []).map((a) => [a.key, a.value]));
+import { postsFromTx, depositsFromTx, txHeight, checkedRange, accAt as accAtOn } from "./inbox-read.mjs";
 
 class InboxIndex {
   constructor(rollupId) {
@@ -53,38 +48,12 @@ class InboxIndex {
     const opts = { pageLimit: 100, maxPages: 500 };
     let top = this.maxHeight;
     for (const tx of await rest.searchTxs(`rdk_data_posted.rollup_id='${id}'${since}`, opts)) {
-      const height = BigInt(String(tx.height ?? "0"));
-      const txHash = String(tx.hash ?? tx.txhash ?? tx.transactionHash ?? "");
-      const msgs = (tx.tx?.body?.messages ?? []).filter((m) => m["@type"] === "/qorechain.rdk.v1.MsgPostRollupData");
-      for (const ev of tx.events ?? []) {
-        if (ev.type !== "rdk_data_posted") continue;
-        const a = attrs(ev);
-        if (a.rollup_id !== id) continue;
-        const seq = Number(a.sequence ?? 0);
-        const m = msgs.find((x) => bytesToHex(postedDataHash(base64ToBytes(String(x.data ?? "")))) === a.data_hash && String(x.poster) === a.poster);
-        let payload;
-        if (m) payload = base64ToBytes(String(m.data));
-        else {
-          // Wrapped / nested post: recover by the hash the chain already committed to.
-          payload = recoverPayloadByHash(tx, a.data_hash);
-          if (!payload) continue; // accumulator check below catches anything still missing
-        }
-        this.bySeq.set(seq, { seq, height, poster: a.poster, payload, txHash: txHash || undefined });
-      }
-      if (Number(height) > top) top = Number(height);
+      for (const e of postsFromTx(tx, id)) this.bySeq.set(e.seq, e);
+      if (Number(txHeight(tx)) > top) top = Number(txHeight(tx));
     }
     for (const tx of await rest.searchTxs(`rdk_rollup_deposit.rollup_id='${id}'${since}`, opts)) {
-      const height = BigInt(String(tx.height ?? "0"));
-      const txHash = String(tx.hash ?? tx.txhash ?? tx.transactionHash ?? "");
-      for (const ev of tx.events ?? []) {
-        if (ev.type !== "rdk_rollup_deposit") continue;
-        const a = attrs(ev);
-        if (a.rollup_id !== id) continue;
-        const seq = Number(a.sequence ?? 0);
-        const amount = BigInt(String(a.amount ?? "0").replace(/uqor$/, ""));
-        this.bySeq.set(seq, { seq, height, poster: QLEDGER_DEPOSIT_POSTER_PREFIX + a.depositor, payload: encodeQledgerDeposit(hexToBytes(a.account), amount), txHash: txHash || undefined });
-      }
-      if (Number(height) > top) top = Number(height);
+      for (const e of depositsFromTx(tx, id)) this.bySeq.set(e.seq, e);
+      if (Number(txHeight(tx)) > top) top = Number(txHeight(tx));
     }
     this.maxHeight = top;
     this.save();
@@ -96,25 +65,7 @@ class InboxIndex {
     if (to <= from) return [];
     const missing = () => { for (let s = from + 1; s <= to; s++) if (!this.bySeq.has(s)) return true; return false; };
     if (missing()) await this.refresh();
-    const entries = [];
-    for (let s = from + 1; s <= to; s++) {
-      const e = this.bySeq.get(s);
-      if (!e) throw new Error(`inbox entry ${s} of ${this.rollupId} was not found in the node's transaction index`);
-      entries.push(e);
-    }
-    const accFrom = await accAt(this.rollupId, from);
-    const got = bytesToHex(qledgerAccumulate({ chainId: CHAIN, rollupId: this.rollupId, from: BigInt(from), accFrom, entries }));
-    let want;
-    try {
-      want = (await rest.getPostedData(this.rollupId, to)).inboxAcc;
-    } catch (err) {
-      if (!isRestNotFound(err)) throw err;
-      const inbox = await rest.getInbox(this.rollupId);
-      if (Number(inbox.headSequence) === to) want = inbox.headAcc;
-    }
-    if (!want) throw new Error(`the chain no longer holds the accumulator at ${to}`);
-    if (want.replace(/^0x/, "").toLowerCase() !== got) throw new Error(`entries for ${this.rollupId} ${from + 1}..${to} do not match the chain's inbox accumulator`);
-    return entries;
+    return checkedRange({ rest, chainId: CHAIN, rollupId: this.rollupId, from, to, bySeq: this.bySeq });
   }
 }
 
@@ -126,9 +77,7 @@ const index = (id) => {
 
 /** The inbox accumulator right after post `seq` (0 = before any post). */
 export async function accAt(rollupId, seq) {
-  if (Number(seq) === 0) return EMPTY_INBOX_ACC;
-  const p = await rest.getPostedData(rollupId, seq);
-  return p.inboxAcc;
+  return accAtOn(rest, rollupId, seq);
 }
 
 /** Entries `from + 1 .. to`, each tagged with its inbox sequence, verified against the chain. */
