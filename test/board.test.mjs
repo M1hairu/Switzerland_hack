@@ -96,3 +96,25 @@ test("qdayView: an event without results or balance flag claims nothing", () => 
   assert.equal(v.balanceUntouched, false);
   assert.equal(qdayView({ kind: "qday", results: [{ what: "w", refused: true }], balanceUntouched: "yes" }).balanceUntouched, false);
 });
+
+test("boardView totals split the rows: re-executed, pruned, skipped, seen", () => {
+  const t = boardView(raw).totals;
+  assert.equal(t.rollups, 5);
+  assert.equal(t.reexecuted, 2);
+  assert.equal(t.pruned, 1);
+  assert.equal(t.skipped, 2);
+  assert.equal(t.reexecuted + t.pruned + t.skipped, t.rollups);
+});
+
+test("the real snapshot: 13 re-executed of 21 seen, 5 pruned, 3 skipped", async () => {
+  const { readFileSync } = await import("node:fs");
+  const t = boardView(JSON.parse(readFileSync(new URL("../evidence/network-board.json", import.meta.url), "utf8"))).totals;
+  assert.deepEqual([t.rollups, t.reexecuted, t.pruned, t.skipped], [21, 13, 5, 3]);
+});
+
+test("a re-executed rollup with 0 batches is flagged noBatches, one with batches is not", () => {
+  const v = boardView({ rows: [{ rollup: "q", posts: 249, lag: 249, batches: 0, verified: 0, fraud: 0, ok: true }, { rollup: "r", batches: 3, verified: 3, fraud: 0, ok: true }] });
+  assert.equal(v.rows[0].noBatches, true);
+  assert.equal(v.rows[0].state, "verified");
+  assert.equal(v.rows[1].noBatches, false);
+});
