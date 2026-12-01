@@ -23,6 +23,10 @@
     "@noble/hashes": "^2.4.0",
     "@noble/post-quantum": "^0.6.1",
     "@qorechain/rdk": "0.9.0",
-    "@qorechain/sdk": "^0.10.0"
+    "@qorechain/sdk": "^0.10.0",
+    "viem": "^2.58.8"
+  },
+  "devDependencies": {
+    "solc": "^0.8.28"
   }
 }

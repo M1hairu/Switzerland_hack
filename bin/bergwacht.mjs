@@ -27,6 +27,8 @@ import { Replayer, isFinal, isRejected, batchKey } from "../src/watchtower.mjs";
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
+import { qorToEvm } from "@qorechain/sdk";
+import { settler, saveSettler, registerPqc, openWindow, windowStatus, walletFor, publicClient, ARTIFACT } from "../src/evm.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -546,6 +548,96 @@ const cmds = {
     log({ kind: "qday", results, balanceUntouched: before === after });
   },
 
+  // ---------- EVM: BergwachtSettlement ----------
+  // Fund the unified EVM account, register its ML-DSA-87 key (proof of possession), show its window.
+  async "evm-setup"(amount = "10") {
+    const acc = await settler();
+    console.log(c.b(`EVM settler ${acc.evm}  (${acc.cosmos})`));
+    const have = BigInt(await rest.getBalance(acc.cosmos).catch(() => "0"));
+    if (have < 3_000_000n) {
+      const w = await wallet("operator");
+      const res = await w.bankSend(acc.cosmos, [{ denom: "uqor", amount: String(toUqor(amount)) }], { fee: "auto" });
+      console.log(`  ${c.g("ok")}  operator → settler ${amount} QOR  ${c.d(EXPLORER + res.transactionHash)}`);
+      await waitBlocks(2);
+    } else console.log(`  balance ${qor(have)}`);
+    const h = await registerPqc(acc);
+    console.log(h ? `  ${c.g("ok")}  ML-DSA-87 key registered with proof of possession  ${c.d(EXPLORER + h)}` : "  ML-DSA-87 key already registered");
+    const w = await windowStatus(acc);
+    console.log(`  EVM window: ${w.found ? (w.live ? c.g("live") : "closed") : "none"}`);
+  },
+
+  // Deploy through a short window opened by a hybrid-signed native tx.
+  async deploy() {
+    const acc = await settler();
+    if (acc.contract) { console.log(`already deployed: ${acc.contract}`); return; }
+    const art = ARTIFACT();
+    const h = await openWindow(acc, { blocks: 300, maxTxs: 1, maxValueUqor: 800_000 });
+    console.log(`  ${c.g("ok")}  EVM window opened (300 blocks, 1 tx, 0.8 QOR incl. fees), hybrid-signed  ${c.d(EXPLORER + h)}`);
+    await waitBlocks(3);
+    const wc = walletFor(acc);
+    const hash = await wc.deployContract({ abi: art.abi, bytecode: art.bytecode, args: [CHAIN] });
+    const rc = await publicClient.waitForTransactionReceipt({ hash });
+    if (rc.status !== "success") throw new Error(`deploy reverted: ${hash}`);
+    saveSettler({ contract: rc.contractAddress, deployTx: hash });
+    console.log(`  ${c.g("ok")}  BergwachtSettlement deployed at ${c.b(rc.contractAddress)}  ${c.d(`evm tx ${hash}`)}`);
+    log({ kind: "evm", what: "deploy BergwachtSettlement", hash, contract: rc.contractAddress });
+  },
+
+  // Attest the anchor of a batch on the EVM: pqcKeyStatus + pqcVerify inside the contract.
+  async settle(batchArg) {
+    const id = rollupId();
+    const acc = await settler();
+    if (!acc.contract) throw new Error("deploy first: bergwacht deploy");
+    const art = ARTIFACT();
+    const bi = Number(batchArg ?? (await ourLastFinalBatch(id)));
+    const r = await buildSettlementReceipt(rdk, id, bi);
+    const creatorEvm = qorToEvm(r.creator);
+    const args = [creatorEvm, r.layerId, BigInt(r.layerHeight), `0x${r.stateRoot}`, `0x${r.validatorSetHash ?? ""}`, BigInt(r.transactionCount), `0x${r.pqcSignature}`];
+    // dry run first: the contract checks the ML-DSA-87 signature in an eth_call, for free
+    await publicClient.simulateContract({ address: acc.contract, abi: art.abi, functionName: "attest", args, account: acc.evm });
+    console.log(`  ${c.g("✓")} eth_call: the contract accepts batch ${bi}'s anchor (ML-DSA-87 via pqcVerify, key via pqcKeyStatus)`);
+    const forged = [...args]; forged[3] = `0x${r.stateRoot.slice(0, -1)}${r.stateRoot.endsWith("0") ? "1" : "0"}`;
+    try { await publicClient.simulateContract({ address: acc.contract, abi: art.abi, functionName: "attest", args: forged, account: acc.evm }); console.log(c.r("  forged root accepted (should not happen)")); }
+    catch (e) { console.log(`  ${c.g("✓")} the same anchor with one hex digit of the root changed: ${c.g("REVERTED")} (${e.shortMessage ?? "BadAnchorSignature"})`); }
+    const h = await openWindow(acc, { blocks: 300, maxTxs: 2, maxValueUqor: 1_600_000, allowedTargets: [acc.contract] });
+    console.log(`  ${c.g("ok")}  scoped EVM window: only ${short(acc.contract)}, 2 txs  ${c.d(EXPLORER + h)}`);
+    await waitBlocks(3);
+    const hash = await walletFor(acc).writeContract({ address: acc.contract, abi: art.abi, functionName: "attest", args, gas: 1_500_000n });
+    const rc = await publicClient.waitForTransactionReceipt({ hash });
+    if (rc.status !== "success") throw new Error(`attest reverted: ${hash}`);
+    console.log(`  ${c.g("ok")}  ${id} batch ${bi} settled on the EVM: root ${short(r.stateRoot)}  ${c.d(`evm tx ${hash}, gas ${rc.gasUsed}`)}`);
+    log({ kind: "evm", what: `attest ${id} batch ${bi}`, hash, gas: String(rc.gasUsed) });
+    state.evmSettled = { batch: bi, creator: creatorEvm, layerId: r.layerId, root: r.stateRoot };
+    save();
+  },
+
+  // Prove an L2 balance to the contract: a qledger-v1 witness against the attested root.
+  async prove(user = "ben", atLeastArg) {
+    const id = rollupId();
+    const acc = await settler();
+    if (!acc.contract || !state.evmSettled) throw new Error("run  bergwacht deploy  and  bergwacht settle  first");
+    const art = ARTIFACT();
+    const { batch, creator, layerId, root } = state.evmSettled;
+    const tip = await replayer(id).sync();
+    const ledger = tip.ledgerAt.get(batch);
+    if (!ledger) throw new Error(`no replayed state for batch ${batch}`);
+    if (bytesToHex(ledger.root()) !== root.toLowerCase()) throw new Error("our replayed root differs from the attested one");
+    const k = l2Keys(user);
+    const w = ledger.witness(k.accountId);
+    const atLeast = BigInt(atLeastArg ? toUqor(atLeastArg) : w.balance);
+    const args = [creator, layerId, BigInt(batch), `0x${bytesToHex(w.id)}`, w.balance, w.nonce, `0x${bytesToHex(w.bitmap)}`, w.siblings.map((x) => `0x${bytesToHex(x)}`), atLeast];
+    const calc = await publicClient.readContract({ address: acc.contract, abi: art.abi, functionName: "accountRoot", args: [args[3], w.balance, w.nonce, args[6], args[7]] });
+    console.log(`  contract recomputes the state root from ${user}'s witness (${w.siblings.length} siblings, SHA-256 depth 256): ${calc.slice(2) === root.toLowerCase() ? c.g("matches the attested root") : c.r("MISMATCH")}`);
+    const bad = [...args]; bad[4] = w.balance + 1_000_000n;
+    try { await publicClient.simulateContract({ address: acc.contract, abi: art.abi, functionName: "proveBalance", args: bad, account: acc.evm }); console.log(c.r("  inflated balance accepted (should not happen)")); }
+    catch { console.log(`  ${c.g("✓")} claiming 1 QOR more than ${user} has: ${c.g("REVERTED")}`); }
+    const hash = await walletFor(acc).writeContract({ address: acc.contract, abi: art.abi, functionName: "proveBalance", args, gas: 1_500_000n });
+    const rc = await publicClient.waitForTransactionReceipt({ hash });
+    if (rc.status !== "success") throw new Error(`proveBalance reverted: ${hash}`);
+    console.log(`  ${c.g("ok")}  proven on the EVM: ${user} held ${qor(w.balance)} (≥ ${qor(atLeast)}) in ${id} batch ${batch}  ${c.d(`evm tx ${hash}, gas ${rc.gasUsed}`)}`);
+    log({ kind: "evm", what: `proveBalance ${user} ≥ ${atLeast}`, hash, gas: String(rc.gasUsed) });
+  },
+
   // ---------- watchtower ----------
   // Runs all day as the watcher account: for every new batch it (1) re-executes the inbox with the
   // chain's own rule and challenges a wrong root with a fraud proof, and (2) checks that every L2
@@ -671,6 +763,11 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     disclose <seq> [--as role]   ticket opening ONE payment for a regulator (evidence/ticket-*.json)
     check-ticket <file>          anyone checks a ticket against QoreChain
     rotate [auditor]             crypto-agility drill: rotate the ML-KEM-1024 key on chain
+  evm (BergwachtSettlement)
+    evm-setup [QOR]              fund the unified EVM account, register its ML-DSA-87 key
+    deploy                       deploy the contract through a hybrid-opened EVM window
+    settle [batch]               attest a batch anchor on the EVM (pqcVerify + pqcKeyStatus)
+    prove <user> [atLeast]       prove an L2 balance against the attested root (SHA-256 witness)
   q-day
     qday                         Mallory holds Ana's classical key: every attempt is refused
   shared rollup

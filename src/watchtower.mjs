@@ -81,6 +81,8 @@ export class Replayer {
     let canAdvance = true;
     const withdrawals = { ...this.final.withdrawals };
     const ourBatches = [...(this.final.ourBatches ?? [])];
+    const ledgerAt = new Map(); // batchIndex → state after it (this sync's non-final batches + the final one)
+    if (this.final.batchIndex !== undefined) ledgerAt.set(this.final.batchIndex, ledger);
     const pending = [];
     for (const b of batches) {
       if (b.submittedAt <= this.final.lastSubmittedAt) continue;
@@ -97,12 +99,13 @@ export class Replayer {
       this.verdicts.set(key, { ...v, status: b.status });
       if (v.valid) {
         ledger = v.ledger; links = v.links; inboxEnd = b.inboxEnd;
+        ledgerAt.set(b.batchIndex, ledger);
         if (v.withdrawals.length) withdrawals[b.batchIndex] = wJson(v.withdrawals);
         if (v.entries.some((e) => this.ours.has(e.poster.replace(/^deposit:/, "")))) {
           ourBatches.push({ index: b.batchIndex, submittedAt: b.submittedAt, final: isFinal(b.status) });
         }
         if (canAdvance && isFinal(b.status)) {
-          this.final = { lastSubmittedAt: b.submittedAt, inboxEnd: b.inboxEnd, ledger: ledgerToJson(ledger), links: [...links], withdrawals, ourBatches: ourBatches.filter((o) => o.final) };
+          this.final = { batchIndex: b.batchIndex, lastSubmittedAt: b.submittedAt, inboxEnd: b.inboxEnd, ledger: ledgerToJson(ledger), links: [...links], withdrawals, ourBatches: ourBatches.filter((o) => o.final) };
         } else {
           canAdvance = false;
           pending.push(b.batchIndex);
@@ -113,7 +116,7 @@ export class Replayer {
       if (onBatch && (fresh || prevStatus !== b.status)) await onBatch(b, this.verdicts.get(key), fresh);
     }
     this.save();
-    this.tip = { ledger, links, inboxEnd, withdrawals, pending, ourBatches };
+    this.tip = { ledger, links, inboxEnd, withdrawals, pending, ourBatches, ledgerAt };
     return this.tip;
   }
 
