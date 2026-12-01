@@ -128,12 +128,13 @@
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
+/* log-formatter:start */
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const q = (u) => (Number(u) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 6 });
 const short = (h, a = 8, b = 6) => (h && h.length > a + b + 1 ? `${h.slice(0, a)}…${h.slice(-b)}` : h ?? "");
 const cls = (s) => { s = String(s).toUpperCase(); return s.includes("FINAL") ? "ok" : s.includes("REJECT") || s.includes("CHALLENG") ? "bad" : "warn"; };
 const nice = (s) => String(s).replace(/^(BATCH_STATUS_|ROLLUP_STATUS_|SETTLEMENT_MODE_)/, "").toLowerCase();
-let view = "public", explorer = "";
+let explorer = "";
 
 function evText(e) {
   switch (e.kind) {
@@ -155,6 +156,8 @@ function evText(e) {
     default: return esc(JSON.stringify(e));
   }
 }
+/* log-formatter:end */
+let view = "public";
 
 async function loadOverview() {
   const o = await (await fetch("/api/overview")).json();
