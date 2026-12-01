@@ -27,7 +27,8 @@ import { Replayer, isFinal, isRejected, batchKey } from "../src/watchtower.mjs";
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
-import { qorToEvm } from "@qorechain/sdk";
+import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
+import { pqcKeypairFromEnv } from "@qorechain/rdk";
 import { settler, saveSettler, registerPqc, openWindow, windowStatus, walletFor, publicClient, ARTIFACT } from "../src/evm.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -134,7 +135,7 @@ const cmds = {
 
   // Each party publishes its ML-KEM-1024 key in QoreChain's KEM registry (the public phone book).
   async keys() {
-    for (const role of ["auditor", ...USERS]) {
+    for (const role of ["auditor", "watcher", ...USERS]) {
       const local = kemKeys(role);
       const on = await rest.getKemKey(addr(role)).catch(() => undefined);
       const fp = bytesToHex(kemKeyFingerprint(local.publicKey)).slice(0, 16);
@@ -260,6 +261,67 @@ const cmds = {
     const recipients = await recipientsFromChain(rest, [addr(user), addr("auditor")]);
     const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref: String(f.ref ?? ""), memo: String(f.memo ?? ""), payer: user, payee: addr(user) } });
     await postPair(user, id, post, txBytes, `${user} withdraws ${amount} QOR to QoreChain  ${c.cy(`[sealed: ${f.ref ?? "no ref"}]`)}`);
+  },
+
+  // Fast exit: the user withdraws to the liquidity provider (our watcher) and seals "pay me here".
+  // The LP pays at once after checking, in its own replay, that the withdrawal executes; it
+  // collects the withdrawal itself after the challenge window. No waiting for the user.
+  async fastexit(...args) {
+    const f = flags(args);
+    const [user, amount] = f._;
+    if (!USERS.includes(user) || !amount) throw new Error("usage: bergwacht fastexit <user> <QOR> [--fee-bps 50]");
+    const id = rollupId();
+    const lp = "watcher";
+    const nonce = await nonceOf(user);
+    const l2 = signQledgerTx({ chainId: CHAIN, rollupId: id, ...l2Keys(user), nonce, recipient: addr(lp), amount: toUqor(amount) });
+    const txBytes = encodeQledgerTx(l2);
+    const recipients = await recipientsFromChain(rest, [addr(user), addr(lp), addr("auditor")]);
+    const feeBps = Number(f["fee-bps"] ?? 50);
+    const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref: `FX-${Date.now().toString(36)}`, memo: "fast exit", payer: user, payee: addr(lp), fastExit: { payTo: addr(user), feeBps } } });
+    await postPair(user, id, post, txBytes, `${user} fast-exits ${amount} QOR through the LP ${c.cy(`[sealed: pay ${short(addr(user))}, fee ${feeBps / 100}%]`)}`);
+    console.log(c.d("  next: bergwacht lp  (the LP pays now, collects after the window)"));
+  },
+
+  // The LP side: pay every valid fast exit sealed to us, once; give the user an ML-DSA-87 receipt.
+  async lp() {
+    const id = rollupId();
+    const lp = "watcher";
+    const me = addr(lp);
+    const pv = await replayer(id).preview();
+    const { pairs } = pairInstructions(pv.entries, { executed: pv.executed, links: pv.links });
+    state.lpPaid ??= {};
+    const ring = kemKeyring(lp);
+    let paid = 0;
+    for (const p of pairs) {
+      if (!p.post.members.includes(me)) continue;
+      const key = bytesToHex(p.post.txHash);
+      if (state.lpPaid[key]) continue;
+      let o;
+      for (const kp of ring) { try { o = openInstruction({ chainId: CHAIN, rollupId: id, post: p.post, member: me, decapsulationKey: kp.secretKey, txBytes: p.txBytes }); break; } catch { /* next key */ } }
+      if (!o?.valid || !o.body.fastExit) continue;
+      const tx = decodeQledgerTx(p.txBytes);
+      if (tx.recipient !== me) { console.log(c.y(`  #${pv.entries[p.i].seq}: withdrawal is not to the LP: skip`)); continue; }
+      const w = pv.withdrawals.find((x) => x.recipient === me && x.amount === tx.amount && !Object.values(state.lpPaid).some((q) => q.index === String(x.index)));
+      if (!w) { console.log(c.y(`  #${pv.entries[p.i].seq}: no matching withdrawal in our replay yet`)); continue; }
+      const pay = (tx.amount * BigInt(10_000 - Number(o.body.fastExit.feeBps ?? 50))) / 10_000n;
+      const wl = await wallet(lp);
+      const res = await wl.bankSend(o.body.fastExit.payTo, [{ denom: "uqor", amount: String(pay) }], { fee: "auto" });
+      // ML-DSA-87 receipt from the LP: what was paid against which withdrawal
+      const pqc = await pqcKeypairFromEnv(rdk, me, { QORE_MNEMONIC: loadAccount(lp).mnemonic });
+      const receipt = { type: "bergwacht-fast-exit", chainId: CHAIN, rollupId: id, inboxSeq: pv.entries[p.i + 1].seq, l2Tx: key, withdrawalIndex: String(w.index), amount: String(tx.amount), paid: String(pay), payTo: o.body.fastExit.payTo, lp: me, payTx: res.transactionHash };
+      const msg = new TextEncoder().encode(JSON.stringify(receipt));
+      const sig = pqcSign(pqc.keypair.secretKey, msg);
+      const ok = pqcVerify(pqc.keypair.publicKey, msg, sig);
+      mkdirSync(EVIDENCE, { recursive: true });
+      writeFileSync(path.join(EVIDENCE, `fastexit-${id}-${receipt.inboxSeq}.json`), JSON.stringify({ receipt, mldsa87: bytesToHex(sig), lpPublicKey: bytesToHex(pqc.keypair.publicKey) }, null, 2));
+      state.lpPaid[key] = { index: String(w.index), amount: String(tx.amount), paid: String(pay), payTx: res.transactionHash };
+      save();
+      console.log(`  ${c.g("ok")}  LP paid ${qor(pay)} to ${short(o.body.fastExit.payTo)} now (withdrawal #${w.index} of ${qor(tx.amount)} pending)  ${c.d(EXPLORER + res.transactionHash)}`);
+      console.log(c.d(`      ML-DSA-87 receipt from the LP ${ok ? "verifies" : "FAILS"}; LP collects #${w.index} with  bergwacht withdraw  after the window`));
+      log({ kind: "tx", what: `LP pays fast exit ${qor(pay)} (withdrawal #${w.index})`, hash: res.transactionHash });
+      paid++;
+    }
+    if (!paid) console.log(c.d("  no fast exits to pay"));
   },
 
   // ---------- sequencing and settlement ----------
@@ -643,6 +705,43 @@ const cmds = {
     log({ kind: "evm", what: `proveBalance ${user} ≥ ${atLeast}`, hash, gas: String(rc.gasUsed) });
   },
 
+  // Network health board: re-execute every active based qledger-v1 rollup on the testnet.
+  async board(...args) {
+    const f = flags(args);
+    const maxPosts = Number(f["max-posts"] ?? 6000);
+    const tip = await rest.getLatestHeight();
+    const all = (await rest.listRollups()).filter((r) => String(r.status).toUpperCase().includes("ACTIVE"));
+    const rows = [];
+    console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes each one`));
+    for (const r of all) {
+      const row = { rollup: r.rollupId };
+      try {
+        const inbox = await rest.getInbox(r.rollupId).catch(() => null);
+        if (!inbox || inbox.sequencing !== "based") { row.note = "not based (zk/private): skipped"; rows.push(row); continue; }
+        row.posts = inbox.headSequence; row.lag = inbox.headSequence - inbox.consumedSequence;
+        if (inbox.headSequence > maxPosts) { row.note = `>${maxPosts} posts: skipped (use --max-posts)`; rows.push(row); continue; }
+        const rp = new Replayer(r.rollupId);
+        let verified = 0, fraud = 0, rejected = 0;
+        await rp.sync({ onBatch: (b, v, fresh) => { if (!fresh) return; if (v.rejected) rejected++; else if (v.valid) verified++; else fraud++; } });
+        const bs = await rest.listBatches(r.rollupId);
+        const last = bs.reduce((m, b) => Math.max(m, b.submittedAt), 0);
+        Object.assign(row, { batches: bs.length, verified: verified + (rp.final.lastSubmittedAt >= 0 ? 0 : 0), fraud, rejected, lastBatchAgo: last ? tip - last : null, ok: fraud === 0 });
+        // batches already in the persisted final snapshot were verified in an earlier run
+        row.verified = bs.filter((b) => !isRejected(b.status)).length - fraud;
+      } catch (e) {
+        row.note = /no longer holds/.test(e.message) ? "history pruned by the node: cannot re-execute from genesis" : e.message.slice(0, 80);
+      }
+      rows.push(row);
+      const st = row.note ? c.d(row.note) : row.fraud ? c.r(`${row.fraud} FRAUD`) : c.g(`${row.verified} batches re-executed, all roots match`);
+      console.log(`  ${r.rollupId.padEnd(24)} ${String(row.posts ?? "").padStart(6)} posts  lag ${String(row.lag ?? "").padStart(4)}  ${st}`);
+    }
+    mkdirSync(EVIDENCE, { recursive: true });
+    writeFileSync(path.join(EVIDENCE, "network-board.json"), JSON.stringify({ at: new Date().toISOString(), height: tip, rows }, null, 2));
+    const checked = rows.filter((x) => x.verified !== undefined);
+    console.log(c.d(`  ${checked.length} rollups re-executed, ${checked.reduce((n, x) => n + x.verified, 0)} batches verified, ${checked.reduce((n, x) => n + (x.fraud ?? 0), 0)} fraudulent; saved evidence/network-board.json`));
+    log({ kind: "board", rollups: checked.length, batches: checked.reduce((n, x) => n + x.verified, 0), fraud: checked.reduce((n, x) => n + (x.fraud ?? 0), 0) });
+  },
+
   // Write evidence/ONCHAIN.md from the event log: every transaction this machine sent, with links.
   async evidence() {
     const { readFileSync, existsSync } = await import("node:fs");
@@ -800,6 +899,8 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     deposit <user> <QOR>         credit a user's L2 account
     pay <from> <to> <QOR> --ref R --memo M
                                  L2 transfer + sealed instruction, one hybrid-signed tx
+    fastexit <user> <QOR>        withdraw to the LP with a sealed "pay me here"; lp pays at once
+    lp                           LP: pay valid fast exits now, ML-DSA-87 receipt, collect later
     exit <user> <QOR> --ref R    L2 withdrawal to the user's qor1 address + sealed instruction
     batch                        re-execute the inbox, submit the next batch (ML-DSA-87 anchor)
     status                       rollup, bond, inbox, batches, L2 balances
@@ -811,6 +912,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     audit                        the auditor opens and reconciles every sealed instruction
   watchtower
     watch [--once]               re-execute every batch, prove fraud, check sealed coverage
+    board [--max-posts N]        re-execute every based rollup on the testnet (evidence/network-board.json)
     cheat                        the operator publishes a batch with a wrong state root
     disclose <seq> [--as role]   ticket opening ONE payment for a regulator (evidence/ticket-*.json)
     check-ticket <file>          anyone checks a ticket against QoreChain

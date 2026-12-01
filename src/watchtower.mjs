@@ -131,7 +131,7 @@ export class Replayer {
     const ledger = tip.ledger.clone();
     const links = new Map(tip.links);
     const r = replayDetailed(this.env, ledger, entries, links);
-    return { ledger, links, entries, executed: r.executed, head: inbox.headSequence };
+    return { ledger, links, entries, executed: r.executed, withdrawals: r.withdrawals, head: inbox.headSequence };
   }
 }
 

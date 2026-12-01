@@ -44,7 +44,13 @@ export function hasAccount(role) {
 
 export function loadAccount(role) {
   if (!hasAccount(role)) throw new Error(`no ${role} account yet: run  bergwacht init`);
-  return JSON.parse(readFileSync(file(role), "utf8"));
+  const a = JSON.parse(readFileSync(file(role), "utf8"));
+  if (!a.kemSeed) {
+    // accounts created by older tooling: give them an ML-KEM-1024 seed once
+    a.kemSeed = bytesToHex(Random.getBytes(64));
+    writeFileSync(file(role), JSON.stringify(a, null, 2), { mode: 0o600 });
+  }
+  return a;
 }
 
 export async function createAccount(role) {

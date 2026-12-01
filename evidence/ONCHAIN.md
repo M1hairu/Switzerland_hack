@@ -42,6 +42,9 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 20:50 | EVM settler registers its ML-DSA-87 key (proof of possession) | [FDE04B6B8C…](https://explore.qore.network/qorechain-diana/tx/FDE04B6B8C2E1F6F8F3DE9689F81BE1B4E33E23C72B11275811C583C64F7EAA6) |
 | 2026-12-01 20:51 | open EVM window for the deploy (hybrid-signed, 1 tx) | [D60158B42D…](https://explore.qore.network/qorechain-diana/tx/D60158B42D1D52A24CAB2922863AC8DED09FCD749D96E420E37D3129E7058984) |
 | 2026-12-01 20:56 | open scoped EVM window (only 0x6feb4dbd…, 2 txs) | [418236A333…](https://explore.qore.network/qorechain-diana/tx/418236A333B7D7A7A3EC4AD9FA28EE0C0E9D9B37371AB39D7F2642B284D74337) |
+| 2026-12-01 20:07 | watcher: register ML-KEM-1024 key fp 50b8fcd6f5e44792… | [5765876FC8…](https://explore.qore.network/qorechain-diana/tx/5765876FC812E01FE69DF99A0D08A148032FE54BCCCFC0126DD4B1FB55397DA3) |
+| 2026-12-01 20:07 | ana fast-exits 0.3 QOR through the LP [sealed: pay qor16tgt…6yq9953q, fee 0.5%] | [92EC6D862C…](https://explore.qore.network/qorechain-diana/tx/92EC6D862C8ECCF87431C9F750870178AE2092B65EF98DAA84469F03E7648B6F) |
+| 2026-12-01 20:07 | LP pays fast exit 0.2985 QOR (withdrawal #114) | [485C06FEA6…](https://explore.qore.network/qorechain-diana/tx/485C06FEA6E8756B664BB0B25584D5D11DF3E52EA72693A0466965EBCB598FD4) |
 
 ## Verify yourself
 
