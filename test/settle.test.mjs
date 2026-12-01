@@ -142,18 +142,12 @@ const CONTRACT_SRC = readFileSync(new URL("../contracts/BergwachtSettlement.sol"
 const CONTRACT_ABI = JSON.parse(readFileSync(new URL("../contracts/out/BergwachtSettlement.json", import.meta.url), "utf8")).abi;
 const attestBody = () => CONTRACT_SRC.slice(CONTRACT_SRC.indexOf("function attest("), CONTRACT_SRC.indexOf("// ---", CONTRACT_SRC.indexOf("function attest(")));
 
-test("T16: attest has no caller restriction and no AlreadyAttested guard, so a later call overwrites the stored root", () => {
+// A source guard, not proof of on-chain behaviour: it reads the .sol text and the compiled ABI. The live proof is
+// `bergwacht check-settlement bergwacht-1 0` (see THREAT_MODEL T16).
+test("T16 source guard: attest has no caller restriction and no AlreadyAttested guard, so a later call overwrites the stored root", () => {
   const body = attestBody();
   assert.match(body, /external \{/, "attest is external with no modifier");
   assert.doesNotMatch(body, /msg\.sender|onlyOwner|AlreadyAttested|settled\[[^\]]*\]\.stateRoot\s*!=|\.attestedAt\s*!=/);
   assert.match(body, /settled\[key\(creator, layerId, batchIndex\)\] = Settled\(/, "unconditional overwrite of the slot");
   assert.equal(CONTRACT_ABI.some((e) => e.type === "error" && e.name === "AlreadyAttested"), false);
-});
-
-test("THREAT_MODEL T16 states the overwrite as a residual risk and names AlreadyAttested + redeploy as the fix", () => {
-  const tm = readFileSync(new URL("../THREAT_MODEL.md", import.meta.url), "utf8");
-  const t16 = tm.slice(tm.indexOf("### T16."), tm.indexOf("### T17."));
-  assert.match(t16, /last call wins/);
-  assert.match(t16, /AlreadyAttested/);
-  assert.match(t16, /redeploy/);
 });

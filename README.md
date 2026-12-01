@@ -218,7 +218,7 @@ bw rotate auditor                          # new ML-KEM-1024 key on chain; old p
 bw pay ana ben 0.05 --ref X --stale-auditor   # the watchtower flags it STALE
 bw qday                                    # a stolen secp256k1 key moves nothing
 
-bw board                                   # ~9 min; re-execute every based rollup on the testnet (read-only; the committed
+bw board                                   # ~9 min (measured 530 s); re-execute every based rollup on the testnet (read-only; the committed
                                            #   evidence/network-board.json lists other teams' rollups as net-NN)
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```

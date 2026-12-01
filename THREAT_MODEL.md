@@ -230,11 +230,14 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   account balances, not withdrawals.
 - **Residual (overwrite):** `attest` is open to anyone and the last call wins: it writes
   `settled[creator, layerId, batchIndex]` unconditionally. A validly signed anchor for a root that
-  the chain later rejected, at a reused batch index, can overwrite an honest stored root. Pinned
-  as current behaviour in `test/settle.test.mjs`. Fix: an `AlreadyAttested` revert when the slot
-  is already filled. That changes the contract, so it needs a redeploy; not done, nothing was
-  deployed for this. Until then read the root with `check-settlement` (it compares the stored
-  root with the chain's).
+  the chain later rejected, at a reused batch index, can overwrite an honest stored root. Live
+  evidence, read-only: `BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1 node bin/bergwacht.mjs check-settlement bergwacht-1 0`
+  replays the real anchor into the already-filled slot and the deployed contract accepts it
+  (`✓ accepted: the contract takes the real anchor (ML-DSA-87 via pqcVerify)`), so there is no
+  `AlreadyAttested` on chain. `test/settle.test.mjs` adds a source guard (the .sol text and the
+  compiled ABI have no such guard); it is not proof of on-chain behaviour. Fix: an `AlreadyAttested`
+  revert when the slot is already filled. That changes the contract, so it needs a redeploy; not
+  done, nothing was deployed for this.
 
 ### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
 
