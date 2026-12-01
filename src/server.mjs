@@ -12,7 +12,7 @@ import {
   CHAIN, EXPLORER, rest, ROLES, USERS, hasAccount, loadAccount, kemKeys, kemKeyring, l2Keys, l2Owner, state, rollupId,
   LOG_FILE, bytesToHex,
 } from "./lib.mjs";
-import { Replayer } from "./watchtower.mjs";
+import { Replayer, isRejected } from "./watchtower.mjs";
 import { replayDetailed, isLinkPost, QledgerLedger } from "./replay.mjs";
 import { parseInstructionPost, openInstruction, pairInstructions, l2TxHash } from "./sealed.mjs";
 import { entriesBetween } from "./inbox.mjs";
@@ -29,6 +29,38 @@ const replayer = (id) => {
   return replayers.get(id);
 };
 
+/**
+ * One shared, awaited sync per replayer for the dashboard: concurrent requests join the sync in
+ * flight (no duplicates), and a failed or stuck sync still answers with the last-known verdicts
+ * plus `syncError`, so the page never hangs.
+ */
+export function verdictView(rep, { timeoutMs = 30000 } = {}) {
+  let inflight = null;
+  const run = () => {
+    let timer;
+    const timeout = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`sync timed out after ${timeoutMs}ms`)), timeoutMs); });
+    return Promise.race([rep.sync(), timeout]).then(() => null, (e) => String(e.message ?? e)).finally(() => clearTimeout(timer));
+  };
+  return async () => {
+    inflight ??= run().finally(() => { inflight = null; });
+    const syncError = await inflight;
+    return { verdicts: rep.verdicts, final: rep.final, ready: Boolean(rep.tip), syncError };
+  };
+}
+/**
+ * Verified flag for one listed batch. A fresh verdict wins. Otherwise a non-rejected batch at or
+ * before the saved snapshot counts as verified "by snapshot": the snapshot only advances past a
+ * batch our replay matched (watchtower.mjs, `canAdvance`), so it was checked in an earlier session.
+ */
+export function batchVerified(b, { verdicts, final }) {
+  const v = verdicts.get(`${b.batchIndex}@${b.submittedAt}`);
+  if (v) return v.rejected || v.valid === undefined ? { verified: null, verifiedBy: null } : { verified: v.valid, verifiedBy: "replay" };
+  if (!isRejected(b.status) && b.submittedAt <= final.lastSubmittedAt) return { verified: true, verifiedBy: "snapshot" };
+  return { verified: null, verifiedBy: null };
+}
+const views = new Map();
+const viewOf = (id) => { if (!views.has(id)) views.set(id, verdictView(replayer(id))); return views.get(id); };
+
 function readEvents(n = 60) {
   if (!existsSync(LOG_FILE())) return [];
   const lines = readFileSync(LOG_FILE(), "utf8").trim().split("\n").filter(Boolean);
@@ -44,6 +76,10 @@ async function overview() {
   const id = rollupId();
   const [r, params, inbox, batches] = await Promise.all([rest.getRollup(id), rest.getParams(), rest.getInbox(id), rest.listBatches(id)]);
   const bond = await rest.getSubmitterBond(id, r.creator).catch(() => ({ amount: "0", pending: 0 }));
+  const view = await viewOf(id)();
+  const { syncError } = view;
+  // No state to build on and the sync failed or timed out: preview() would queue behind it. Answer now.
+  if (!view.ready) throw Object.assign(new Error(`replay not ready: ${syncError ?? "no state yet"}`), { status: 503, syncError });
   const pv = await replayer(id).preview();
   const accounts = USERS.filter(hasAccount).map((u) => {
     const k = l2Keys(u);
@@ -69,10 +105,9 @@ async function overview() {
     bond, inbox: { head: inbox.headSequence, consumed: inbox.consumedSequence },
     shared: Boolean(state.shared), sinceSeq: sinceSeq(),
     batches: batches.filter((b) => b.inboxEnd > sinceSeq()).sort((x, y) => x.submittedAt - y.submittedAt).slice(-30).map((b) => {
-      const v = replayer(id).verdicts.get(`${b.batchIndex}@${b.submittedAt}`);
-      return { index: b.batchIndex, status: b.status, root: b.stateRoot, posts: b.txCount, submittedAt: b.submittedAt, finalizedAt: b.finalizedAt, inboxStart: b.inboxStart, inboxEnd: b.inboxEnd, verified: v ? (v.rejected ? null : v.valid) : null };
+      return { index: b.batchIndex, status: b.status, root: b.stateRoot, posts: b.txCount, submittedAt: b.submittedAt, finalizedAt: b.finalizedAt, inboxStart: b.inboxStart, inboxEnd: b.inboxEnd, ...batchVerified(b, view) };
     }),
-    accounts, parties, events: readEvents(),
+    syncError, accounts, parties, events: readEvents(),
   };
 }
 
@@ -128,7 +163,7 @@ const json = (res, code, body) => {
   res.end(JSON.stringify(body, (_, v) => (typeof v === "bigint" ? v.toString() : v)));
 };
 
-http.createServer(async (req, res) => {
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   try {
     if (url.pathname === "/api/overview") return json(res, 200, await overview());
@@ -139,6 +174,6 @@ http.createServer(async (req, res) => {
     }
     res.writeHead(404).end("not found");
   } catch (e) {
-    json(res, 500, { error: e.message });
+    json(res, e.status ?? 500, { error: e.message, syncError: e.syncError });
   }
 }).listen(PORT, "127.0.0.1", () => console.log(`Bergwacht dashboard: http://127.0.0.1:${PORT}`));
