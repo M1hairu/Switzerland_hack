@@ -78,3 +78,22 @@ test("no link → instruction does not bind", () => {
   assert.equal(r.pairs.length, 0);
   assert.match(r.unbound[0].reason, /linked/);
 });
+
+test("same L1 tx: instruction and payment in different L1 transactions do not bind", () => {
+  const t0 = pay(0, 500_000);
+  const entries = [dep(ana, 3_000_000), link(ana, W.ana),
+    { poster: W.ana, payload: seal(t0, "INV-1"), txHash: "L1-AAA" }, { poster: W.ana, payload: t0, txHash: "L1-BBB" }];
+  const r = run(entries);
+  assert.equal(r.pairs.length, 0);
+  assert.equal(r.unbound.length, 1);
+  assert.match(r.unbound[0].reason, /another L1 transaction/);
+});
+
+test("same L1 tx: both entries in one L1 transaction bind with sameL1Tx", () => {
+  const t0 = pay(0, 500_000);
+  const r = run([dep(ana, 3_000_000), link(ana, W.ana),
+    { poster: W.ana, payload: seal(t0, "INV-1"), txHash: "L1-AAA" }, { poster: W.ana, payload: t0, txHash: "L1-AAA" }]);
+  assert.equal(r.pairs.length, 1); assert.equal(r.unbound.length, 0);
+  assert.equal(r.pairs[0].sameL1Tx, true);
+  assert.equal(r.pairs[0].l1Tx, "L1-AAA");
+});
