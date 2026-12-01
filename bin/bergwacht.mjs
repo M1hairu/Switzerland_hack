@@ -30,8 +30,8 @@ import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
-import { compareBoard, formatCompare } from "../src/board-compare.mjs";
-const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only)";
+import { compareBoard, formatCompare, boardRoot, boardStatus } from "../src/board-compare.mjs";
+const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
 import { takeOverDecision } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
@@ -869,13 +869,13 @@ const cmds = {
         Object.assign(row, { batches: bs.length, verified: verified + (rp.final.lastSubmittedAt >= 0 ? 0 : 0), fraud, rejected, lastBatchAgo: last ? tip - last : null, ok: fraud === 0 });
         // batches already in the persisted final snapshot were verified in an earlier run
         row.verified = bs.filter((b) => !isRejected(b.status)).length - fraud;
-        if (bs.length > 0 && rp.final.batchIndex !== undefined) { row.rootBatch = rp.final.batchIndex; row.stateRoot = idHash(JSON.stringify(rp.final.ledger)); }
+        Object.assign(row, boardRoot(bs, rp.final.batchIndex)); // the chain's own root for that batch; verified batches matched it
       } catch (e) {
         // never let an error message carry the rollup id into the committed evidence
         row.note = /no longer holds/.test(e.message) ? "history pruned by the node: cannot re-execute from genesis" : e.message.split(r.rollupId).join("<rollup>").slice(0, 80);
       }
       rows.push(row);
-      const st = row.note ? c.d(row.note) : row.fraud ? c.r(`${row.fraud} FRAUD`) : !row.batches ? c.d("0 batches: nothing to verify") : c.g(`${row.verified} batches re-executed, all roots match`);
+      const txt = boardStatus(row), st = row.fraud ? c.r(txt) : row.batches && !row.note ? c.g(txt) : c.d(txt);
       console.log(`  ${r.rollupId.padEnd(24)} ${String(row.posts ?? "").padStart(6)} posts  lag ${String(row.lag ?? "").padStart(4)}  ${st}`);
     }
     if (f.compare) {

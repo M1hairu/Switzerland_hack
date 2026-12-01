@@ -47,3 +47,17 @@ export function formatCompare(r) {
   lines.push(`  ${r.verifiedRows} rows verified with batches; ${r.noBatches} with 0 batches (nothing to verify)`);
   return lines.join("\n");
 }
+
+/** The chain's own stateRoot for batch `index` (lowercase hex), so anyone can check it against REST. */
+export function boardRoot(batches, index) {
+  const b = index === undefined ? undefined : (batches ?? []).find((x) => x.batchIndex === index);
+  return b?.stateRoot ? { rootBatch: index, stateRoot: String(b.stateRoot).toLowerCase() } : {};
+}
+
+/** Plain status text for one board row (the CLI colours it). */
+export function boardStatus(row) {
+  if (row.note) return row.note;
+  if (row.fraud) return `${row.fraud} FRAUD`;
+  if (!row.batches) return "0 batches: nothing to verify";
+  return `${row.verified} batches re-executed, all roots match`;
+}
