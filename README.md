@@ -73,6 +73,23 @@ commits to the sealed post, so the chain keeps it available and ordered next to 
 | ML-KEM data protection | [`src/sealed.mjs`](src/sealed.mjs): ML-KEM-1024 sealed instructions in the inbox, keys from the on-chain registry |
 | Threat model | [`THREAT_MODEL.md`](THREAT_MODEL.md) |
 
+## What is new compared with QoreChain's Workshop 4
+
+Workshop 4 shows the rollup lifecycle (create, batch, withdraw, receipt, one fraud). Bergwacht keeps
+that lifecycle and adds:
+
+| Bergwacht | Workshop 4 |
+|---|---|
+| Sealed payment instructions in the inbox (ML-KEM-1024 to payer, payee, auditor), keys from the on-chain KEM registry | plain L2 transfers only |
+| Binding rules: atomic [instruction, tx] pair + wallet↔L2 **link posts** (ML-DSA-44) + executed-only; replay and front-running tested | — |
+| Watchtower with its **own replay** (persisted, incremental), both roots checked, proof checked locally before challenging; runs on any based rollup | one manual replay of one batch |
+| Inbox index that reads each post once and checks every range against the chain's accumulator (minutes → seconds on busy rollups) | `fetchQledgerEntries` re-downloads the whole inbox per call |
+| **Disclosure ticket**: open ONE payment for a regulator, verified against the chain, no key handed over | — |
+| **Crypto-agility drill**: rotate the auditor's ML-KEM key; watchtower flags payments sealed to the retired key | — |
+| **Q-Day drill**: a stolen secp256k1 key gets nothing (chain refuses classical-only txs) | — |
+| Runs on our own rollup **or as an app layer on any based qledger-v1 rollup** (`bw use <id>`) | own rollup |
+| Dashboard: the same inbox in public view and auditor view | CLI only |
+
 ## Run it
 
 Requirements: Node.js 20+, test QOR (the operator needs ~12,100: rollup stake 10,000, submitter
