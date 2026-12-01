@@ -139,7 +139,8 @@ bw pay ana ben 0.75 --ref INV-2026-0042 --memo "12 wheels Gruyere AOP, net 30"
 bw exit ben 0.25 --ref W-0007 --memo "payroll top-up"
 bw fastexit ana 0.3 && bw lp               # LP pays now, collects after the window
 bw peek                                    # what the public sees
-bw audit                                   # what the auditor sees, reconciled
+bw audit                                   # what the auditor sees, reconciled, with each payment's stage:
+                                           #   posted → in batch → final → withdrawn (src/lifecycle.mjs)
 bw batch                                   # settle on QoreChain (anchor signed with ML-DSA-87)
 bw cheat                                   # a wrong root: watched, proved, rejected, bond slashed
 
@@ -175,6 +176,7 @@ src/watchtower.mjs    independent re-execution and fraud proofs
 src/inbox.mjs         reading the based inbox back from QoreChain
 src/lib.mjs           accounts, hybrid-signing RDK clients, state, event log
 src/wallet.mjs        multi-message hybrid transactions (the atomic pair), bank sends
+src/lifecycle.mjs     payment stages: posted → in batch → final → withdrawn
 src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
 src/disclose.mjs      disclosure tickets: make and check against the chain
 src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
