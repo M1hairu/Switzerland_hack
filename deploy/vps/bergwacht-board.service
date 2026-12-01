@@ -1,0 +1,12 @@
+[Unit]
+Description=Bergwacht network board: re-execute every based rollup on the testnet (~9 min)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/bergwacht
+# Its own key-less directory: the per-rollup replay snapshots it keeps never race the dashboard's.
+Environment=NODE_ENV=production BERGWACHT_DIR=%h/.local/share/bergwacht-site/board
+ExecStart=/usr/bin/bash %h/apps/bergwacht/deploy/vps/board.sh
+TimeoutStartSec=28min
+Nice=10
+MemoryMax=1500M
