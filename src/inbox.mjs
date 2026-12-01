@@ -13,6 +13,7 @@ import {
   QLEDGER_DEPOSIT_POSTER_PREFIX, bytesToHex, hexToBytes, base64ToBytes,
 } from "@qorechain/rdk";
 import { CHAIN, DIR, rest, ensureDir } from "./lib.mjs";
+import { recoverPayloadByHash } from "./inbox-hash.mjs";
 
 const attrs = (ev) => Object.fromEntries((ev.attributes ?? []).map((a) => [a.key, a.value]));
 
@@ -26,14 +27,22 @@ class InboxIndex {
       try {
         const j = JSON.parse(readFileSync(this.file, "utf8"));
         this.maxHeight = j.maxHeight;
-        for (const [seq, height, poster, hex] of j.entries) this.bySeq.set(seq, { seq, height: BigInt(height), poster, payload: hexToBytes(hex) });
+        for (const row of j.entries) {
+          // [seq, height, poster, hex] or [seq, height, poster, hex, txHash]
+          const [seq, height, poster, hex, txHash] = row;
+          this.bySeq.set(seq, { seq, height: BigInt(height), poster, payload: hexToBytes(hex), txHash: txHash || undefined });
+        }
       } catch { /* rebuild */ }
     }
   }
 
   save() {
     ensureDir();
-    const entries = [...this.bySeq.values()].map((e) => [e.seq, String(e.height), e.poster, bytesToHex(e.payload)]);
+    const entries = [...this.bySeq.values()].map((e) => {
+      const row = [e.seq, String(e.height), e.poster, bytesToHex(e.payload)];
+      if (e.txHash) row.push(e.txHash);
+      return row;
+    });
     writeFileSync(this.file, JSON.stringify({ maxHeight: this.maxHeight, entries }), { mode: 0o600 });
   }
 
@@ -45,6 +54,7 @@ class InboxIndex {
     let top = this.maxHeight;
     for (const tx of await rest.searchTxs(`rdk_data_posted.rollup_id='${id}'${since}`, opts)) {
       const height = BigInt(String(tx.height ?? "0"));
+      const txHash = String(tx.hash ?? tx.txhash ?? tx.transactionHash ?? "");
       const msgs = (tx.tx?.body?.messages ?? []).filter((m) => m["@type"] === "/qorechain.rdk.v1.MsgPostRollupData");
       for (const ev of tx.events ?? []) {
         if (ev.type !== "rdk_data_posted") continue;
@@ -52,20 +62,27 @@ class InboxIndex {
         if (a.rollup_id !== id) continue;
         const seq = Number(a.sequence ?? 0);
         const m = msgs.find((x) => bytesToHex(postedDataHash(base64ToBytes(String(x.data ?? "")))) === a.data_hash && String(x.poster) === a.poster);
-        if (!m) continue; // left out; the accumulator check below catches anything missing
-        this.bySeq.set(seq, { seq, height, poster: a.poster, payload: base64ToBytes(String(m.data)) });
+        let payload;
+        if (m) payload = base64ToBytes(String(m.data));
+        else {
+          // Wrapped / nested post: recover by the hash the chain already committed to.
+          payload = recoverPayloadByHash(tx, a.data_hash);
+          if (!payload) continue; // accumulator check below catches anything still missing
+        }
+        this.bySeq.set(seq, { seq, height, poster: a.poster, payload, txHash: txHash || undefined });
       }
       if (Number(height) > top) top = Number(height);
     }
     for (const tx of await rest.searchTxs(`rdk_rollup_deposit.rollup_id='${id}'${since}`, opts)) {
       const height = BigInt(String(tx.height ?? "0"));
+      const txHash = String(tx.hash ?? tx.txhash ?? tx.transactionHash ?? "");
       for (const ev of tx.events ?? []) {
         if (ev.type !== "rdk_rollup_deposit") continue;
         const a = attrs(ev);
         if (a.rollup_id !== id) continue;
         const seq = Number(a.sequence ?? 0);
         const amount = BigInt(String(a.amount ?? "0").replace(/uqor$/, ""));
-        this.bySeq.set(seq, { seq, height, poster: QLEDGER_DEPOSIT_POSTER_PREFIX + a.depositor, payload: encodeQledgerDeposit(hexToBytes(a.account), amount) });
+        this.bySeq.set(seq, { seq, height, poster: QLEDGER_DEPOSIT_POSTER_PREFIX + a.depositor, payload: encodeQledgerDeposit(hexToBytes(a.account), amount), txHash: txHash || undefined });
       }
       if (Number(height) > top) top = Number(height);
     }

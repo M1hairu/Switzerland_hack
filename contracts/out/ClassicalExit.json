@@ -1,0 +1,196 @@
+{
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "address[]",
+          "name": "watchers",
+          "type": "address[]"
+        }
+      ],
+      "stateMutability": "payable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "NotWatcher",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "Paid",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "TransferFailed",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "bytes32",
+          "name": "id",
+          "type": "bytes32"
+        },
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "payout",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "uint256",
+          "name": "amount",
+          "type": "uint256"
+        }
+      ],
+      "name": "ClassicalFronted",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "rollupKey",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "batchIndex",
+          "type": "uint64"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "stateRoot",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "withdrawalIndex",
+          "type": "uint64"
+        },
+        {
+          "internalType": "address",
+          "name": "payout",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "amountWei",
+          "type": "uint256"
+        }
+      ],
+      "name": "digest",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "rollupKey",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "batchIndex",
+          "type": "uint64"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "stateRoot",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint64",
+          "name": "withdrawalIndex",
+          "type": "uint64"
+        },
+        {
+          "internalType": "address payable",
+          "name": "payout",
+          "type": "address"
+        },
+        {
+          "internalType": "uint256",
+          "name": "amountWei",
+          "type": "uint256"
+        },
+        {
+          "internalType": "uint8",
+          "name": "v",
+          "type": "uint8"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "r",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "s",
+          "type": "bytes32"
+        }
+      ],
+      "name": "front",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "isWatcher",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "name": "paid",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "stateMutability": "payable",
+      "type": "receive"
+    }
+  ],
+  "bytecode": "0x608060405261056d8038038061001481610102565b9283398101906020818303126100ea578051906001600160401b0382116100ea570181601f820112156100ea578051916001600160401b0383116100ee578260051b91602080610065818601610102565b8096815201938201019182116100ea57602001915b8183106100ca57835f5b81518110156100bb57600190818060a01b0360208260051b85010151165f525f60205260405f208260ff1982541617905501610084565b60405161044590816101288239f35b82516001600160a01b03811681036100ea5781526020928301920161007a565b5f80fd5b634e487b7160e01b5f52604160045260245ffd5b6040519190601f01601f191682016001600160401b038111838210176100ee5760405256fe6080604052600436101561001a575b3615610018575f80fd5b005b5f3560e01c806382efcf711461011157806383047b7f146100bd57806384785ecd1461007d5763add89bb20361000e5734610079576020366003190112610079576004355f526001602052602060ff60405f2054166040519015158152f35b5f80fd5b34610079576020366003190112610079576004356001600160a01b03811690819003610079575f525f602052602060ff60405f2054166040519015158152f35b346100795760c0366003190112610079576100d66102f5565b6100de61030c565b608435916001600160a01b0383168303610079576020926101099260a4359260443590600435610345565b604051908152f35b34610079576101203660031901126100795760043561012e6102f5565b6044359161013a61030c565b916084359360018060a01b0385168095036100795760a4359360c43560ff8116809103610079575f6080602092610175898b87898b8d610345565b906040519182528482015260e435604082015261010435606082015282805260015afa156102ea575f516001600160a01b031680159081156102d3575b506102c45767ffffffffffffffff918260405194602086019687521660408501526060840152166080820152608081526101ed60a082610323565b51902090815f52600160205260ff60405f2054166102b657815f52600160205260405f20600160ff198254161790555f80808084875af13d156102b1573d67ffffffffffffffff811161029d5760405190610252601f8201601f191660200183610323565b81525f60203d92013e5b1561028e5760207fef8c7b55b40b5d63e4389148a22b322c08df5df9548b2ad9197f22cd420a993791604051908152a3005b6312171d8360e31b5f5260045ffd5b634e487b7160e01b5f52604160045260245ffd5b61025c565b6269d8a760e71b5f5260045ffd5b634691de6f60e11b5f5260045ffd5b90505f525f60205260ff60405f20541615876101b2565b6040513d5f823e3d90fd5b6024359067ffffffffffffffff8216820361007957565b6064359067ffffffffffffffff8216820361007957565b90601f8019910116810190811067ffffffffffffffff82111761029d57604052565b949267ffffffffffffffff919492826040519660208801987ffdf7264189b90191536845d78266fd54d9ef91298e911c9f7f2e7a1a2c4172728a524660408a01523060608a015260808901521660a087015260c08601521660e084015260018060a01b031661010083015261012082015261012081526103c761014082610323565b51902060405160208101917f19457468657265756d205369676e6564204d6573736167653a0a3332000000008352603c820152603c8152610409605c82610323565b5190209056fea26469706673582212206161c9a986827084ebebd78e7d01c72ddc3345335ec4f76934b5e2fedd389bb464736f6c634300081c0033",
+  "compiler": "0.8.28+commit.7893614a.Emscripten.clang"
+}

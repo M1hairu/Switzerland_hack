@@ -27,9 +27,23 @@ test("seal → open by every recipient, binding checks pass", () => {
   for (const n of ["ana", "ben", "auditor"]) {
     const r = openInstruction({ chainId, rollupId, post, member: people[n].member, decapsulationKey: people[n].secretKey, txBytes });
     assert.equal(r.valid, true, JSON.stringify(r.checks));
+    assert.equal(r.signed, false);
     assert.equal(r.body.ref, body.ref);
     assert.equal(r.body.amount, "500000");
   }
+});
+
+test("v2 signed seal → one recipient; payerSig checks against L2 public key", () => {
+  const one = [{ member: people.ben.member, encapsulationKey: people.ben.publicKey }];
+  const post = sealInstruction({ chainId, rollupId, txBytes, body, recipients: one, signer: ana });
+  assert.ok(post.length <= 6144, `signed post is ${post.length} bytes`);
+  console.log(`    signed post: ${post.length} bytes for 1 recipient`);
+  assert.equal(parseInstructionPost(post).signed, true);
+  const r = openInstruction({ chainId, rollupId, post, member: people.ben.member, decapsulationKey: people.ben.secretKey, txBytes });
+  assert.equal(r.signed, true);
+  assert.equal(r.valid, true, JSON.stringify(r.checks));
+  assert.equal(r.checks.payerSig, true);
+  assert.throws(() => sealInstruction({ chainId, rollupId, txBytes, body, recipients: recipients.slice(0, 2), signer: ana }));
 });
 
 test("an outsider cannot open it", () => {

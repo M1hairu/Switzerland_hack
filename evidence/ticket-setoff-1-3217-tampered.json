@@ -1,0 +1,13 @@
+{
+  "type": "bergwacht-disclosure-ticket",
+  "v": 1,
+  "chainId": "qorechain-diana",
+  "rollupId": "setoff-1",
+  "seq": 3217,
+  "postSha256": "60616e07f9f0a0f46630b31cdc39a2a8962af5bcee62d8c286eed0cbabc5b8b3",
+  "l2Tx": "46184590e179211ec33d0bc87a7866cc1acab146236aeb72393ebc52ec5e27b3",
+  "contentKey": "06d6c61fac18f82f37d3b2d874db92f7ed0186384ed74e508d424114be2af758",
+  "issuer": "qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4",
+  "note": "TAMPERED negative control",
+  "issuedAt": "2026-12-01T20:08:58.423Z"
+}
