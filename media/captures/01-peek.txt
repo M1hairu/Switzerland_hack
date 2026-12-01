@@ -1,0 +1,12 @@
+$ bergwacht peek
+[1mpublic view of setoff-1: what anyone reading QoreChain sees[0m
+  #3213  link: wallet qor16tgt…6yq9953q ↔ an L2 account (ML-DSA-44)
+  #3214  link: wallet qor1l9f6…rk8q5lq4 ↔ an L2 account (ML-DSA-44)
+  #3215  deposit from qor1mluu…qn7laxrx
+  #3216  deposit from qor1mluu…qn7laxrx
+  #3217  [36msealed instruction[0m  5499 B, ML-KEM-1024 to 3 keys, for L2 tx 46184590…ec5e27b3  [2m1d5efeb0cd099316715210fd562c20c4ea5381a1957e1b60[0m
+  #3218  L2 tx 46184590…ec5e27b3  0.75 QOR → L2 29ac223a…a6a18457  nonce 0
+  #3219  [36msealed instruction[0m  3769 B, ML-KEM-1024 to 2 keys, for L2 tx 6c1ef253…81546d40  [2mb0d466b796550aaa680f2d58568009b96d40b0f7c9e33e69[0m
+  #3220  L2 tx 6c1ef253…81546d40  0.25 QOR → withdraw qor1l9f6…rk8q5lq4  nonce 0
+  #3221  [36msealed instruction[0m  5539 B, ML-KEM-1024 to 3 keys, for L2 tx b25c11d1…3d98c5dc  [2m8fc968fb838ad687104aed568da3d8a0071f280c57a3ec25[0m
+  #3222  L2 tx b25c11d1…3d98c5dc  0.3 QOR → withdraw qor1ydnc…s5h85h3x  nonce 1

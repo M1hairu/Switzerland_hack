@@ -17,7 +17,7 @@ export const rdk = createRdkClient({ network: "testnet" });
 export const rest = new RestClient(rdk.network.endpoints.rest);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-const tty = process.stdout.isTTY && !process.env.NO_COLOR;
+const tty = (process.stdout.isTTY || Boolean(process.env.FORCE_COLOR)) && !process.env.NO_COLOR;
 const paint = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
 export const c = { b: paint(1), g: paint(32), r: paint(31), y: paint(33), d: paint(2), cy: paint(36) };
 export const short = (h) => (h && h.length > 20 ? `${h.slice(0, 8)}…${h.slice(-8)}` : h);

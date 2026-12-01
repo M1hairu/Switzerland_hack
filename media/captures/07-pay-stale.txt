@@ -1,0 +1,4 @@
+$ bergwacht pay ben ana 0.1 --ref INV-2026-0051 --memo consulting, Dec --stale-auditor
+[33m  (simulating a payer that cached the auditor's OLD key)[0m
+  [32mok[0m  ben pays ana 0.1 QOR  [36m[sealed: INV-2026-0051][0m  [2mblock 11106245  https://explore.qore.network/qorechain-diana/tx/FD6FE6855501BBB63349B6A51BAA13D94607AA755DC2E3C3A0ED3D8F41926E9A[0m
+[2m      one tx, two posts: sealed instruction (5452 B, ML-KEM-1024) + L2 tx 05185286…694944e8 (ML-DSA-44)[0m

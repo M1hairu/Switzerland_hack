@@ -45,6 +45,10 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 20:07 | watcher: register ML-KEM-1024 key fp 50b8fcd6f5e44792… | [5765876FC8…](https://explore.qore.network/qorechain-diana/tx/5765876FC812E01FE69DF99A0D08A148032FE54BCCCFC0126DD4B1FB55397DA3) |
 | 2026-12-01 20:07 | ana fast-exits 0.3 QOR through the LP [sealed: pay qor16tgt…6yq9953q, fee 0.5%] | [92EC6D862C…](https://explore.qore.network/qorechain-diana/tx/92EC6D862C8ECCF87431C9F750870178AE2092B65EF98DAA84469F03E7648B6F) |
 | 2026-12-01 20:07 | LP pays fast exit 0.2985 QOR (withdrawal #114) | [485C06FEA6…](https://explore.qore.network/qorechain-diana/tx/485C06FEA6E8756B664BB0B25584D5D11DF3E52EA72693A0466965EBCB598FD4) |
+| 2026-12-01 20:09 | Q-Day drill: drain Ana's wallet: send 2 QOR to Mallory: refused; post to the rollup inbox as Ana (setoff-1): refused; balance untouched: true | – |
+| 2026-12-01 20:09 | auditor: ML-KEM-1024 key rotated  e1f2c7d8538e… → 11dc87817d22… | [3447194398…](https://explore.qore.network/qorechain-diana/tx/3447194398A4AE01D245A0B2F99E44B3FACB0470D153D991A741DC03B9BEDC32) |
+| 2026-12-01 20:09 | ben pays ana 0.1 QOR  [sealed: INV-2026-0051] | [FD6FE68555…](https://explore.qore.network/qorechain-diana/tx/FD6FE6855501BBB63349B6A51BAA13D94607AA755DC2E3C3A0ED3D8F41926E9A) |
+| 2026-12-01 20:09 | ben pays ana 0.1 QOR  [sealed: INV-2026-0052] | [39B36A7942…](https://explore.qore.network/qorechain-diana/tx/39B36A794290593D4BE2052B605C47880FFA11CCF92FE840363D15314E855ED6) |
 
 ## Verify yourself
 

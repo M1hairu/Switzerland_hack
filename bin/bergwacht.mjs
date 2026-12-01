@@ -471,8 +471,12 @@ const cmds = {
     const inbox = await rest.getInbox(id);
     const from = Number(fromArg ?? sinceSeq());
     const to = Number(toArg ?? inbox.headSequence);
-    const entries = await entriesBetween(id, from, to);
-    const { pairs, unbound, bareTxs } = pairInstructions(entries, rangeContext(id, entries));
+    // execution context always from where our accounts start; only the requested range is shown
+    const all = await entriesBetween(id, Math.min(from, sinceSeq()), to);
+    const shown = (x) => all[x.i].seq > from;
+    const ctxAll = pairInstructions(all, rangeContext(id, all));
+    const entries = all;
+    const pairs = ctxAll.pairs.filter(shown), unbound = ctxAll.unbound.filter(shown), bareTxs = ctxAll.bareTxs.filter(shown);
     const me = addr("auditor");
     const ring = kemKeyring("auditor");
     console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));

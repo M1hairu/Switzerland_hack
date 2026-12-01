@@ -1,0 +1,3 @@
+$ bergwacht rotate auditor
+  [32mok[0m  auditor: ML-KEM-1024 key rotated  [2me1f2c7d8538e… → 11dc87817d22…[0m  [2mblock 11106237  https://explore.qore.network/qorechain-diana/tx/3447194398A4AE01D245A0B2F99E44B3FACB0470D153D991A741DC03B9BEDC32[0m
+  registry now serves 11dc87817d22… since block 11106237; the old key is archived locally for old instructions

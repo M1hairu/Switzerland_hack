@@ -1,0 +1,3 @@
+$ bergwacht pay ben ana 0.1 --ref INV-2026-0052 --memo consulting, Dec (resent)
+  [32mok[0m  ben pays ana 0.1 QOR  [36m[sealed: INV-2026-0052][0m  [2mblock 11106253  https://explore.qore.network/qorechain-diana/tx/39B36A794290593D4BE2052B605C47880FFA11CCF92FE840363D15314E855ED6[0m
+[2m      one tx, two posts: sealed instruction (5461 B, ML-KEM-1024) + L2 tx 9ca18a02…1014208c (ML-DSA-44)[0m

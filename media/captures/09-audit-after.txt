@@ -1,0 +1,5 @@
+$ bergwacht audit 3222
+[1mauditor qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4: inbox posts 3223..3226 of setoff-1[0m
+  #3223  ben  → ana                     0.1 QOR  [36mINV-2026-0051 [0m "consulting, Dec [opened with rotated-out key #1]"  [32mreconciled[0m
+  #3225  ben  → ana                     0.1 QOR  [36mINV-2026-0052 [0m "consulting, Dec (resent)"  [32mreconciled[0m
+[2m  2 sealed payments, 0 unbound posts, 0 bare L2 txs[0m

@@ -1,0 +1,9 @@
+$ bergwacht qday
+[31m[1m▸ Q-Day: secp256k1 is broken. Mallory recovered Ana's classical private key.[0m[0m
+  [32m✓ refused[0m  drain Ana's wallet: send 2 QOR to Mallory
+[2m      chain: account qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q has a registered PQC key and must include the hybrid signature extension (hybrid mode: required): hybrid PQC signature [0m
+  [32m✓ refused[0m  post to the rollup inbox as Ana (setoff-1)
+[2m      chain: account qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q has a registered PQC key and must include the hybrid signature extension (hybrid mode: required): hybrid PQC signature [0m
+  Ana's balance: 2.600243 QOR → 2.600243 QOR [32m(untouched, not even a fee)[0m
+  [32m✓[0m inside the rollup: a transfer from Ana's L2 account without her ML-DSA-44 key verifies: [32mno[0m; execution skips it
+[2m  Ana's sealed instructions stay sealed too: they use ML-KEM-1024, not the classical key.[0m

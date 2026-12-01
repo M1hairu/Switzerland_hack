@@ -1,0 +1,4 @@
+$ bergwacht disclose 3217 --note FINMA request 2026-117: invoice INV-2026-0042 only
+[1mdisclosure ticket for post #3217[0m[2m  (evidence/ticket-setoff-1-3217.json)[0m
+  issued by auditor; opens this one payment only: content key 76d6c61f…be2af758, no ML-KEM secret key leaves auditor
+[2m  hand it over; anyone checks it with: bergwacht check-ticket evidence/ticket-setoff-1-3217.json[0m
