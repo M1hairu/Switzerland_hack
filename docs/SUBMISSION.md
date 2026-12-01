@@ -44,8 +44,8 @@ qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e
 | `qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh` | teammate (to confirm): posts on `bergwacht-1` (shared mode) | [4E48826386…](https://explore.qore.network/qorechain-diana/tx/4E488263868EACEC504C907FE7600E463B78C591A5E6C56727D172A771EE5F6C) (MsgPostRollupData) |
 | `qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp` | teammate (to confirm): posts on `bergwacht-1` | [11E9AB4974…](https://explore.qore.network/qorechain-diana/tx/11E9AB49748E2A4F17942984C93E9FF09DBF24F4AC7F8D858375B42E84AC1D03) (MsgPostRollupData) |
 | `qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh` | teammate (to confirm): deposit into `bergwacht-1` | [ABA4A629C0…](https://explore.qore.network/qorechain-diana/tx/ABA4A629C05370B7B94078FE50CE677B5591F1E32687D66F7EC377289DEED55E) (MsgDepositToRollup) |
-| `qor1tnl4tx0tgvnr8grk8g09vs5el79jycwm3u7pcp` | teammate (to confirm): funded by `qor1ky88…` | [AD359ADE6D…](https://explore.qore.network/qorechain-diana/tx/AD359ADE6DA133E6A33DF91530F77E051AA1F2953FDD699CE1A2DF25364CF46A) (MsgSend to it) |
-| `qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e` | teammate (to confirm): funded by `qor1ky88…` | [808EF01B20…](https://explore.qore.network/qorechain-diana/tx/808EF01B2058BC4D348FFA7A547BFCB26717F0B997FD180E22EE967D26D8D4C6) (MsgSend to it) |
+| `qor1tnl4tx0tgvnr8grk8g09vs5el79jycwm3u7pcp` | teammate (to confirm): funded by `qor1ky88…` | [DD85C3EF2B…](https://explore.qore.network/qorechain-diana/tx/DD85C3EF2B15588876CDFD087FB172E91D25514977546B8C95FBE7CC07734FF5) (MsgRegisterPQCKeyV2) |
+| `qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e` | teammate (to confirm): funded by `qor1ky88…` | [A222A35203…](https://explore.qore.network/qorechain-diana/tx/A222A35203AE6ACF1B1EA9DB06B3132C250958FB40281920DD687BD671AA759C) (MsgRegisterPQCKeyV2) |
 
 The teammate addresses come from the `bergwacht-1` inbox (posts #25–#29, heights
 11111522–11111537) and from the two transfers out of `qor1ky88…` (heights 11111481 and 11111484).
@@ -88,8 +88,8 @@ Live on testnet as `bergwacht-1`:
 
 - **Watchtower.** It re-executes every batch from the chain on its own machine. In a drill our
   operator published three wrong roots on purpose. Independent challengers got all three rejected
-  and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`). Our own
-  challenge was ready but not needed.
+  and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`). For batch 5
+  our own challenge was ready but not needed.
 - **Escape hatch.** When the operator stalled, the watchtower submitted batches 3, 4 and 6 itself.
   All three are `finalized` on chain (heights 11112359, 11112437 and 11113415).
 - **Disclosure ticket.** It opens exactly one payment for a regulator. The other payments stay
