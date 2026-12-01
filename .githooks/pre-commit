@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# No commit without a taken issue (CLAUDE.md, "Process"). Enabled by `npm run setup`.
+# Tests are not run here on purpose: TDD commits a red test first. CI and the Stop hook run them.
+exec bash "$(git rev-parse --show-toplevel)/scripts/issues.sh" check .

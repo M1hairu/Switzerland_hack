@@ -1,0 +1,58 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(bash scripts/issues.sh:*)",
+      "Bash(npm test:*)",
+      "Bash(node --test:*)",
+      "Bash(gh issue:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr diff:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(git worktree add:*)",
+      "Bash(git worktree list:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push * --force*)",
+      "Bash(git push *--no-verify*)",
+      "Bash(git commit *--no-verify*)",
+      "Bash(git commit -n *)",
+      "Bash(git commit --amend:*)",
+      "Bash(git add -A:*)",
+      "Bash(git add .)",
+      "Bash(git rebase:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(gh pr merge * --admin*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-issue.sh",
+            "timeout": 20,
+            "statusMessage": "Is there a taken issue for this change…"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-tests.sh",
+            "timeout": 180,
+            "statusMessage": "npm test before ending the turn…"
+          }
+        ]
+      }
+    ]
+  }
+}

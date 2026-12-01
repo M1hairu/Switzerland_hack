@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, chmodSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, chmodSync, mkdirSync, copyFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -17,7 +17,8 @@ function sh(cmd, args, opts = {}) {
 }
 
 // A repo on the given branch, and a fake gh that answers for one issue.
-function fixture({ branch, issue = { state: 'OPEN', assignees: [{ login: 'me' }] } }) {
+// `guarded`: the repo carries scripts/issues.sh, i.e. it uses this process. Other repos are left alone.
+function fixture({ branch, issue = { state: 'OPEN', assignees: [{ login: 'me' }] }, guarded = true }) {
   const dir = mkdtempSync(join(tmpdir(), 'bw-process-'));
   const repo = join(dir, 'repo');
   mkdirSync(repo);
@@ -26,6 +27,10 @@ function fixture({ branch, issue = { state: 'OPEN', assignees: [{ login: 'me' }]
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-q', '--allow-empty', '-m', 'init');
   if (branch !== 'main') git('checkout', '-q', '-b', branch);
   writeFileSync(join(repo, 'file.txt'), 'x');
+  if (guarded) {
+    mkdirSync(join(repo, 'scripts'));
+    copyFileSync(ISSUES, join(repo, 'scripts/issues.sh'));
+  }
 
   const bin = join(dir, 'bin');
   mkdirSync(bin);
@@ -80,6 +85,11 @@ test('check refuses an issue assigned to someone else', () => {
 test('check ignores paths outside any git repo (scratchpad, memory)', () => {
   const f = fixture({ branch: 'main' });
   assert.equal(check(f, join(f.dir, 'scratch.md')).status, 0);
+});
+
+test('check ignores repos that do not use the process', () => {
+  const f = fixture({ branch: 'main', guarded: false });
+  assert.equal(check(f, join(f.repo, 'file.txt')).status, 0);
 });
 
 test('hook blocks Edit on main with exit 2', () => {

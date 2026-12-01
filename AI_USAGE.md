@@ -86,6 +86,30 @@ the agent:
   against the RDK's `sealEnvelope` source.
 - The humans checked the live testnet runs before they went into the video.
 
+### 6. Enforced workflow: issue → worktree → red test → PR → reviewer agent
+
+From #13 on, the project runs the workflow our team uses at every hackathon, with the rules
+in `CLAUDE.md` and enforcement in the repository rather than in a prompt:
+
+- **No work without a taken issue.** `scripts/issues.sh take <N>` assigns the issue and opens a
+  dedicated git worktree on branch `worktree-<N>-<topic>`. A Claude Code PreToolUse hook
+  (`.claude/hooks/check-issue.sh`) refuses any file edit, `git commit` or `git push` outside the
+  worktree of an open issue assigned to the person running the agent; git hooks in `.githooks/`
+  do the same for humans. The guard itself is covered by `test/process.test.mjs`.
+- **Test first, visible in history.** Each issue lands as a `test(#N): … — red` commit followed
+  by the code that turns it green; logic gets a mutation pass (the implementation is broken in
+  several places and every break must fail a test). #13 itself was built this way: 11 tests
+  committed red, then the scripts, then 5 of 5 mutations caught.
+- **A Stop hook** (`.claude/hooks/check-tests.sh`) does not let the agent end a turn with red
+  `npm test`; CI runs `npm test` on every PR and on `main`.
+- **Three agent roles** in `.claude/agents/`: `builder` (one issue in its worktree, parallel
+  across independent issues), `reviewer` (fresh context, sees only the diff and the issue,
+  verdict with file:line; a PR merges only on its `merge`), `jury` (the strictest Protocol
+  Builders judge, scores the repo from artifacts and arbitrates disputed reviews).
+- **Issues are the agents' shared memory**: progress notes (`done / next / blocker`) before a
+  context compaction or the end of a session, so the next agent or teammate picks up from the
+  issue, not from a chat log.
+
 ## What the AI did
 
 - Research: rules, competitors, platform capabilities, SDK source.
@@ -107,6 +131,7 @@ the agent:
 
 ## What we did not do
 
-- Tests were written alongside the code, in the same commit, not strictly test-first.
-- No pull requests or CI: under the deadline the agent committed to `main` after the
-  checks above passed.
+- Before #13 (the first night of the hackathon), tests were written alongside the code in the
+  same commit, not strictly test-first, and the agent committed to `main` without pull
+  requests once the checks above passed. The enforced workflow in section 6 applies from #13
+  on; the git history shows where the switch happened.

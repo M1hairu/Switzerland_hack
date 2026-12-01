@@ -9,6 +9,7 @@
     "bergwacht": "bin/bergwacht.mjs"
   },
   "scripts": {
+    "setup": "git config core.hooksPath .githooks",
     "test": "node --test test/",
     "watch": "node bin/bergwacht.mjs watch",
     "dashboard": "node src/server.mjs"
