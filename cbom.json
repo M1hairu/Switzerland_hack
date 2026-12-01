@@ -96,7 +96,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-ml-dsa-44",
       "name": "ML-DSA-44",
-      "description": "FIPS 204 ML-DSA-44: L2 account signature on every qledger-v1 transaction and on the wallet to L2-account link posts",
+      "description": "FIPS 204 ML-DSA-44: L2 account signature on every qledger-v1 transaction, on the wallet to L2-account link posts, and on L2 key rotation",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -138,6 +138,10 @@
           {
             "location": "src/sealed.mjs",
             "additionalContext": "v2 payer ML-DSA-44 over sealed JSON"
+          },
+          {
+            "location": "src/l2-rotation.mjs",
+            "additionalContext": "ml_dsa44.sign/verify: the current L2 key signs bergwacht-l2-rotate-v1. Replay does not consume this post yet"
           }
         ]
       },
@@ -148,7 +152,7 @@
         },
         {
           "name": "bergwacht:provided-by",
-          "value": "@noble/post-quantum ml_dsa44 (src/replay.mjs); @qorechain/rdk signQledgerTx"
+          "value": "@noble/post-quantum ml_dsa44 (src/replay.mjs, src/l2-rotation.mjs); @qorechain/rdk signQledgerTx"
         }
       ]
     },
@@ -385,6 +389,10 @@
           {
             "location": "src/fraud-drill.mjs",
             "additionalContext": "offline fraud drill roots and proofs"
+          },
+          {
+            "location": "src/l2-rotation.mjs",
+            "additionalContext": "SHA-256 of the L2 key-rotation preimage (bergwacht-l2-rotate-v1)"
           },
           {
             "location": "src/inbox-hash.mjs",
