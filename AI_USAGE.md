@@ -74,7 +74,7 @@ documents state what the code does, not what was planned.
 The agent was not trusted on its own word; each step had to pass checks that do not depend on
 the agent:
 
-- `npm test`: 17 offline tests, including adversarial ones (front-running, replayed and
+- `npm test`: 132 offline tests as of this PR (`npm test | grep tests`), including adversarial ones (front-running, replayed and
   re-paired posts, tampering, outsiders trying to open a sealed instruction, identical state
   roots with and without sealed posts).
 - Live testnet: the watchtower re-executes other teams' rollups and must reproduce the chain's
@@ -131,6 +131,20 @@ is followed by rule and visible in the GitHub history.
   caught one partial item ticked by mistake, now unticked); every issue with a checklist (#8 is
   the plan, without one) has a comment with file:line proof and the commits that implemented it. Items that are not done stay open
   rather than being closed as done, and the two defects the audit found became #16 and #17.
+
+### 7. Reviews that caught real bugs
+
+These product bugs were found or confirmed by a review agent before merge (one, #28, came from the
+issue audit). The commits are cited as they are, so `git show` can check every row. Where a red
+test sits inside a merge commit, or a fix has no test, the row says so.
+
+| PR | What was caught | Commits |
+|---|---|---|
+| #33 | The rejected-batch cache in the watchtower hid a second rejection under the same index. The reviewer checked on testnet that the chain reuses a rejected index for the resubmission, and refused the builder's claim that the cache "only saves fetches" | red `34b2eed` → fix `2b0ce9c` |
+| #30 | A sync with no callback could swallow a fraud report. `Replayer.sync` is now serialised, and what was reported is tracked apart from the verdicts | red test added in merge `89238fe` (at that commit it fails on a missing test hook, not yet on the bug) → fix `1032e68` |
+| #27 | The take-over log said the watchtower's batches carried an ML-DSA-87 anchor. On chain that anchor is null, because only the rollup creator can sign one. The batches are now logged as unanchored (THREAT_MODEL T18) | fix only, in merge `6e603b3`; no test |
+| #25 | The CBOM guard was turned into an allowlist, so ML-KEM-512 cannot sit next to the listed ML-KEM-1024 unnoticed. The review also corrected the NIST security levels for AES-256 (1 → 5) and HKDF (2 → 5) | allowlist guard and its tests `b714f89`; `cbom.json` fixes `69d051d`, `768ea3f` |
+| #28 | `settle` attested batches that were not final, contrary to THREAT_MODEL T16. The issue audit found it; the reviewer confirmed the guard against the live status strings | red `7af6931` (module missing) → fix `d658d71` |
 
 ## What the AI did
 
