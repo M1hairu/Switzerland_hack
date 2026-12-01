@@ -230,7 +230,28 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   one-sided: an escrow above the liabilities (an unbatched deposit before it is credited, a
   donation) is not flagged.
 
-### T18. Travel Rule data: who reads it, and what it proves
+### T18. The operator stops batching (liveness)
+
+- **Mitigation, escape hatch** (`bergwacht watch --takeover <blocks>`, `src/escape.mjs`). On a
+  based qledger-v1 rollup submitter bonds are per account, so any account that bonds may submit
+  the next batch. When posts have waited `<blocks>` without a batch, and no wrong batch is still
+  standing, the watchtower bonds itself (1,000 QOR) and submits the batch its own replay computed.
+  Users' deposits, payments and exits therefore keep settling without the operator.
+- **Live:** on `bergwacht-1` the watcher account (not the rollup's creator) bonded (tx `723E9237…`)
+  and submitted batch 3 by hand (`1031FDA9…`), which shows the chain accepts a non-creator
+  submitter. Then `watch --takeover 30`, with the operator idle, submitted batch 4 on its own
+  (`24269A4E…`, `media/captures/17-escape.txt`). Its replay verified both.
+- **Why it grants no extra power:** a watchtower batch is an ordinary batch: anyone can challenge
+  it for a full window and the watchtower's bond is slashed if it is wrong.
+- **Residual:** whoever takes over needs 1,000 QOR of bond and pays fees; it never takes over
+  while a wrong batch is standing (it challenges first). The chain anchors only batches that carry
+  the creator's ML-DSA-87 anchor signature, and the RDK signs one only when the sender is the
+  creator: for batch 3 `buildSettlementReceipt` answers "no anchor commits batch 3's state root
+  yet (latest anchored height 2)". A watchtower batch therefore settles on QoreChain (fraud
+  window, then final) but has no ML-DSA-87 anchor, so no settlement receipt and no EVM
+  attestation until the creator's next anchored batch covers the same state.
+
+### T19. Travel Rule data: who reads it, and what it proves
 
 - **What is sealed, to whom:** for `bergwacht pay`, the instruction carries the FATF Travel Rule
   record in IVMS101 shape (`src/compliance.mjs`): originator and beneficiary name (natural person:
@@ -258,7 +279,5 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 ## Out of scope
 
 - Hiding amounts or the L2 transaction graph (needs zk settlement).
-- Liveness against an operator that stops batching (users' posts stay in the inbox; a forced
-  exit path would be the next step).
 - Mainnet: QoreChain's PQC precompiles and parts of the `rdk` module are testnet-only today.
 - Endpoint security of the machines holding keys.
