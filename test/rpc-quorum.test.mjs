@@ -79,6 +79,15 @@ test("a conflicting duplicate index inside one snapshot is hold", () => {
   assert.equal(compare(other, firstWins), "hold");
 });
 
+test("a duplicate index with the same root and a different status is hold", () => {
+  const left = [
+    row(1, "aa", "BATCH_STATUS_PENDING"),
+    row(1, "aa", "BATCH_STATUS_FINALIZED"),
+  ];
+  assert.equal(compare(left, [row(1, "aa", "BATCH_STATUS_FINALIZED")]), "hold");
+  assert.equal(compare(left, [row(1, "aa", "BATCH_STATUS_PENDING")]), "hold");
+});
+
 test("repeated identical rows for one index are ok", () => {
   const left = [row(1, "aa", "BATCH_STATUS_FINALIZED"), row(1, "aa", "BATCH_STATUS_FINALIZED")];
   assert.equal(compare(left, [row(1, "aa", "BATCH_STATUS_FINALIZED")]), "ok");
