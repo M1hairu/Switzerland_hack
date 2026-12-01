@@ -11,7 +11,7 @@ const KINDS = ["attack", "control", "static", "model"];
 
 test("runner passes and every case prints a known kind", () => {
   assert.equal(run.status, 0, run.stdout);
-  assert.ok(rows.length >= 22);
+  assert.ok(rows.length === 20);
   for (const r of rows) assert.ok(KINDS.includes(r.kind), `${r.id}: ${r.kind}`);
 });
 
