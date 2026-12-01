@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -64,6 +64,8 @@ class FakeChain {
       stateRoot: hex(tamper.state ? flip(r.stateRoot) : r.stateRoot),
       withdrawalsRoot: hex(tamper.withdrawals ? flip(r.withdrawalsRoot) : r.withdrawalsRoot),
     };
+    // one record per index: a resubmission replaces the rejected record, as on the chain
+    this.batches = this.batches.filter((x) => x.batchIndex !== index);
     this.batches.push(b);
     return { b, ledger: next, result: r };
   }
@@ -84,7 +86,7 @@ class FakeChain {
     };
     rest.getPostedData = async (id, seq) => ({ inboxAcc: hex(chain.accs[Number(seq)]) });
     rest.getInbox = async () => ({ headSequence: chain.entries.length, headAcc: hex(chain.accs.at(-1)) });
-    // the chain's listing leaves rejected batches out, getBatch still finds them
+    // the chain's listing leaves rejected batches out; getBatch returns the latest record of an index
     rest.listBatches = async () => chain.batches.filter((b) => b.status !== REJECTED);
     rest.getBatch = async (id, i) => {
       const b = chain.batches.find((x) => x.batchIndex === i);
@@ -165,13 +167,16 @@ test("fraud: a wrong state root is flagged with the honest root and a proof that
   c.batches.pop(); // that was only a way to compute the honest root
 
   const rp = new Replayer(id);
-  const tip = await rp.sync();
-  const v = rp.verdicts.get(key(b1.b));
+  const reported = [];
+  const tip = await rp.sync({ onBatch: (b, v) => reported.push({ b, v }) });
+  const { b: flagged, v } = reported.find((x) => x.v.valid === false);
+  assert.equal(flagged.batchIndex, 1, "the replayer names the batch");
   assert.equal(v.valid, false);
   assert.equal(v.stateOk, false);
   assert.equal(v.withdrawalsOk, true);
   assert.equal(v.honestRoot, honestRoot, "expected root");
-  assert.notEqual(v.honestRoot, b1.b.stateRoot, "claimed root differs");
+  const claimedRoot = honestRoot.replace(/^../, (h) => (parseInt(h, 16) ^ 1).toString(16).padStart(2, "0"));
+  assert.equal(flagged.stateRoot, claimedRoot, "claimed root, as the replayer read it from the chain");
   assert.ok(v.proof?.length > 0, "a proof is built");
   assert.equal(v.proofChecks, true, "the proof is verified locally before anything is sent");
   assert.equal(v.entries.length, 1);
@@ -225,32 +230,63 @@ test("fraud: a batch the replay accepts is not flagged just because an earlier o
 });
 
 // ---------------------------------------------------------------- rejected, then resubmitted
-for (const tampered of [true, false]) {
-  test(`a rejected batch (${tampered ? "wrong roots" : "roots that match"}), then the same inbox range resubmitted: the replay follows the chain`, async () => {
+// Observed on the testnet (bergwacht-1): batch 1 was rejected (rdk_fraud_upheld batch_index=1, height 11106571)
+// and resubmitted under the SAME index 1 (batch_submitted batch_index=1, inbox 10-14, height 11108136);
+// batch 5 likewise (11110165 -> 11110542). The listing has no gaps, and getBatch(1) afterwards returns the
+// resubmission: the rejected record can no longer be read. So the rejection is only ever seen while it is
+// the newest batch (found by probing past the last listed index), and the next sync meets the same
+// index again with a new submittedAt.
+const cases = [
+  { name: "rejected for wrong roots, resubmitted correctly", rejected: { state: true }, resub: {} },
+  { name: "rejected for wrong roots, resubmitted with wrong roots again", rejected: { state: true }, resub: { state: true } },
+  { name: "rejected although its roots match, resubmitted correctly", rejected: {}, resub: {} },
+];
+for (const { name, rejected, resub } of cases) {
+  test(`rejected, then the same index resubmitted over the same inbox range (${name}): the replay follows the chain`, async () => {
     const id = freshId();
     const env = { chainId: CHAIN, rollupId: id };
     const c = new FakeChain(id, [dep(ana, 3_000_000), pay(env, 0, 500_000), exit(env, 1, 300_000, ADDR_A), pay(env, 2, 100_000)]).install();
     const b0 = c.batch({ index: 0, from: 0, to: 2, parent: new QledgerLedger(), status: FINAL, submittedAt: 10 });
-    const bad = c.batch({ index: 1, from: 2, to: 4, parent: b0.ledger, status: REJECTED, submittedAt: 20, tamper: { state: tampered } });
-    const good = c.batch({ index: 2, from: 2, to: 4, parent: b0.ledger, status: PENDING, submittedAt: 30 });
+    const bad = c.batch({ index: 1, from: 2, to: 4, parent: b0.ledger, status: REJECTED, submittedAt: 20, tamper: rejected });
 
     const rp = new Replayer(id);
     const events = [];
-    const tip = await rp.sync({ onBatch: (b, v) => events.push([b.batchIndex, Boolean(v.rejected)]) });
+    const onBatch = (b, v) => events.push([b.batchIndex, b.submittedAt, Boolean(v.rejected)]);
 
-    assert.deepEqual(events, [[0, false], [1, true], [2, false]], "the rejected batch is reported, not applied; the resubmission is");
-    const vBad = rp.verdicts.get(key(bad.b));
-    assert.equal(vBad.rejected, true);
-    assert.equal(vBad.valid, !tampered, "the log says whether our replay agrees with the chain's verdict");
-    assert.equal(rp.verdicts.get(key(good.b)).valid, true);
-    assert.equal(rootOf(tip.ledger), good.b.stateRoot, "the tip is the resubmitted batch's state");
-    assert.equal(tip.ledger.get(ana.accountId).balance, 3_000_000n - 500_000n - 300_000n - 100_000n, "each post took effect once");
-    assert.equal(tip.ledger.get(ana.accountId).nonce, 3n);
-    assert.equal(tip.inboxEnd, 4);
-    assert.deepEqual(tip.pending, [2]);
-    assert.deepEqual(Object.keys(tip.withdrawals), ["2"], "the withdrawal is taken from the resubmitted batch only");
-    assert.deepEqual(tip.withdrawals[2], [{ index: "0", recipient: ADDR_A, amount: "300000" }]);
+    // sync 1: the rejected batch is the newest one; the listing leaves it out, the probe finds it
+    let tip = await rp.sync({ onBatch });
+    assert.deepEqual(events, [[0, 10, false], [1, 20, true]], "the rejected batch is reported, not applied");
+    assert.equal(rp.verdicts.get(key(bad.b)).rejected, true);
+    assert.equal(rp.verdicts.get(key(bad.b)).valid, !rejected.state, "the log says whether our replay agrees with the chain's verdict");
+    assert.equal(rootOf(tip.ledger), rootOf(b0.ledger), "nothing of it is applied");
+    assert.equal(tip.inboxEnd, 2);
+    assert.deepEqual(tip.withdrawals, {});
     assert.equal(tip.standingFraud, false, "a rejected batch is not standing");
+
+    // sync 2: index 1 again, new submittedAt, same inbox range
+    const again = c.batch({ index: 1, from: 2, to: 4, parent: b0.ledger, status: PENDING, submittedAt: 30, tamper: resub });
+    events.length = 0;
+    tip = await rp.sync({ onBatch });
+    assert.deepEqual(events, [[1, 30, false]], "the resubmission is a new batch with its own verdict");
+    assert.equal(rp.verdicts.get(key(bad.b)).rejected, true, "the earlier verdict stays a rejection");
+    const v = rp.verdicts.get(key(again.b));
+    if (!resub.state) {
+      assert.equal(v.valid, true);
+      assert.equal(rootOf(tip.ledger), again.b.stateRoot, "the tip is the resubmitted batch's state");
+      assert.equal(tip.ledger.get(ana.accountId).balance, 3_000_000n - 500_000n - 300_000n - 100_000n, "each post took effect once");
+      assert.equal(tip.ledger.get(ana.accountId).nonce, 3n);
+      assert.equal(tip.inboxEnd, 4);
+      assert.deepEqual(tip.pending, [1]);
+      assert.deepEqual(tip.withdrawals, { 1: [{ index: "0", recipient: ADDR_A, amount: "300000" }] }, "the withdrawal comes from the resubmission only");
+      assert.equal(tip.standingFraud, false);
+    } else {
+      assert.equal(v.valid, false);
+      assert.equal(v.proofChecks, true);
+      assert.equal(rootOf(tip.ledger), rootOf(b0.ledger), "a wrong resubmission is not applied either");
+      assert.equal(tip.inboxEnd, 2);
+      assert.deepEqual(tip.withdrawals, {});
+      assert.equal(tip.standingFraud, true, "and it is standing, so it must be challenged");
+    }
   });
 }
 
@@ -292,9 +328,10 @@ test("withdrawals: indices and amounts are rebuilt from the replay, across batch
   assert.equal(hex(qledgerWithdrawalsRoot(CHAIN, id, asW(tip.withdrawals[0]))), b0.b.withdrawalsRoot);
   assert.equal(hex(qledgerWithdrawalsRoot(CHAIN, id, asW(tip.withdrawals[1]))), b1.b.withdrawalsRoot);
 
-  // a brand new process (no operator state, only the saved final state) rebuilds the same list
+  // a brand new process: the saved replay file is gone, so the list is rebuilt from the chain alone
+  rmSync(rp.file);
   const fresh = new Replayer(id);
-  assert.deepEqual(fresh.final.withdrawals, tip.withdrawals);
+  assert.equal(fresh.final.batchIndex, undefined, "no saved state");
   assert.deepEqual((await fresh.sync()).withdrawals, tip.withdrawals);
 });
 
