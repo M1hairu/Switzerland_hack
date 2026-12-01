@@ -243,7 +243,7 @@ const cls = (s) => { s = String(s).toUpperCase(); return s.includes("FINAL") ? "
 const nice = (s) => String(s).replace(/^(BATCH_STATUS_|ROLLUP_STATUS_|SETTLEMENT_MODE_)/, "").toLowerCase();
 const CK = '<span class="ck">✓</span>', X = '<span class="x">✗</span>';
 const mono = (s) => `<span class="mono">${esc(s)}</span>`;
-const n = (k, one, many = `${one}s`) => `${k} ${Number(k) === 1 ? one : many}`;
+const n = (k, one, many = `${one}s`) => `${esc(k)} ${Number(k) === 1 ? one : many}`;
 let explorer = "";
 // A value in the generic "kind · key=value" line: long tokens shortened, no nested JSON.
 const kv = (v) => (Array.isArray(v) ? `[${v.length}]` : v && typeof v === "object" ? `(${Object.keys(v).length} fields)` : typeof v === "string" && v.length > 24 && !/\s/.test(v) ? short(v) : String(v));
@@ -253,23 +253,23 @@ function evText(e) {
   switch (e.kind) {
     case "tx": return txLink(e.hash, esc(e.what));
     case "evm": return `EVM · ${esc(e.what)}${e.contract ? ` at ${mono(short(e.contract, 6, 4))}` : ""}${e.gas ? ` · ${mono(Number(e.gas).toLocaleString("en-US"))} gas` : ""}${e.hash ? ` · ${mono(short(e.hash, 8, 4))}` : ""}`;
-    case "batch": return e.honest ? `operator submitted batch ${e.index}: ${n(e.l2, "L2 tx", "L2 txs")}, ${e.sealed} sealed` : `<span class="bad">operator submitted batch ${e.index} with a WRONG root</span>`;
-    case "verified": return `batch ${e.index} re-executed: ${n(e.posts, "post")}, root matches ${CK}${e.ours ? ` <span class="mute">· ${e.ours} of ours</span>` : ""}`;
-    case "fraud-detected": return `<span class="bad">${X} watchtower: batch ${e.index} root ${e.root ? mono(short(e.root, 6, 4)) + " " : ""}does not match re-execution</span>`;
-    case "challenge": return e.by ? `<span class="ok">batch ${e.index} proven fraudulent by ${esc(e.by)}; bond slashed</span> ${CK}` : `<span class="ok">watchtower proved fraud on batch ${e.index}; bond slashed, reward ${q(e.reward)} QOR</span> ${CK}`;
-    case "fraud-upheld": return `<span class="ok">chain upheld the fraud proof on batch ${e.index}${e.rollup ? ` of ${esc(e.rollup)}` : ""}${e.height ? ` at block ${mono(e.height)}` : ""}${e.challenger ? `; challenger ${mono(short(e.challenger, 9, 5))}` : ""}</span> ${CK}${e.hash ? ` · ${txLink(e.hash, mono(short(e.hash, 6, 4)))}` : ""}`;
-    case "coverage": return `batch ${e.index}: ${e.sealed} sealed, ${e.bare} bare, ${e.toAuditor} open to auditor` + (e.stale ? `, <span class="bad">${e.stale} stale</span>` : "") + (e.bare || e.unbound ? ` <span class="warn">· not all sealed</span>` : ` ${CK}`);
-    case "batch-status": return `batch ${e.index} → <span class="st ${cls(e.status)}">${esc(nice(e.status))}</span>`;
-    case "receipt": return `settlement receipt for batch ${e.batch}: <span class="${e.valid ? "ok" : "bad"}">${e.valid ? "valid" : "NOT VALID"}</span>${e.valid ? " " + CK : ""}; tampered copy ${e.forgedValid ? '<span class="bad">VALID</span>' : '<span class="ok">rejected</span>'}`;
-    case "audit": return `auditor reconciled ${e.reconciled}/${e.pairs} sealed payments` + (e.unbound || e.bare ? ` <span class="warn">· ${e.unbound ?? 0} unbound, ${e.bare ?? 0} bare</span>` : e.pairs && e.reconciled === e.pairs ? ` ${CK}` : "");
+    case "batch": return e.honest ? `operator submitted batch ${esc(e.index)}: ${n(e.l2, "L2 tx", "L2 txs")}, ${esc(e.sealed)} sealed` : `<span class="bad">operator submitted batch ${esc(e.index)} with a WRONG root</span>`;
+    case "verified": return `batch ${esc(e.index)} re-executed: ${n(e.posts, "post")}, root matches ${CK}${e.ours ? ` <span class="mute">· ${esc(e.ours)} of ours</span>` : ""}`;
+    case "fraud-detected": return `<span class="bad">${X} watchtower: batch ${esc(e.index)} root ${e.root ? mono(short(e.root, 6, 4)) + " " : ""}does not match re-execution</span>`;
+    case "challenge": return e.by ? `<span class="ok">batch ${esc(e.index)} proven fraudulent by ${esc(e.by)}; bond slashed</span> ${CK}` : `<span class="ok">watchtower proved fraud on batch ${esc(e.index)}; bond slashed, reward ${q(e.reward)} QOR</span> ${CK}`;
+    case "fraud-upheld": return `<span class="ok">chain upheld the fraud proof on batch ${esc(e.index)}${e.rollup ? ` of ${esc(e.rollup)}` : ""}${e.height ? ` at block ${mono(e.height)}` : ""}${e.challenger ? `; challenger ${mono(short(e.challenger, 9, 5))}` : ""}</span> ${CK}${e.hash ? ` · ${txLink(e.hash, mono(short(e.hash, 6, 4)))}` : ""}`;
+    case "coverage": return `batch ${esc(e.index)}: ${esc(e.sealed)} sealed, ${esc(e.bare)} bare, ${esc(e.toAuditor)} open to auditor` + (e.stale ? `, <span class="bad">${esc(e.stale)} stale</span>` : "") + (e.bare || e.unbound ? ` <span class="warn">· not all sealed</span>` : ` ${CK}`);
+    case "batch-status": return `batch ${esc(e.index)} → <span class="st ${cls(e.status)}">${esc(nice(e.status))}</span>`;
+    case "receipt": return `settlement receipt for batch ${esc(e.batch)}: <span class="${e.valid ? "ok" : "bad"}">${e.valid ? "valid" : "NOT VALID"}</span>${e.valid ? " " + CK : ""}; tampered copy ${e.forgedValid ? '<span class="bad">VALID</span>' : '<span class="ok">rejected</span>'}`;
+    case "audit": return `auditor reconciled ${esc(e.reconciled)}/${esc(e.pairs)} sealed payments` + (e.unbound || e.bare ? ` <span class="warn">· ${esc(e.unbound ?? 0)} unbound, ${esc(e.bare ?? 0)} bare</span>` : e.pairs && e.reconciled === e.pairs ? ` ${CK}` : "");
     case "watch-start": return `watchtower started as ${mono(short(e.watcher, 10, 6))}${e.rollup ? ` on ${esc(e.rollup)}` : ""}`;
     case "board": return `network board: ${n(e.rollups, "rollup")} re-executed, ${n(e.batches, "batch", "batches")} verified, ` + (e.fraud ? `<span class="bad">${n(e.fraud, "fraud")}</span>` : `0 frauds ${CK}`);
-    case "ticket": return `disclosure ticket for post #${e.seq}, issued by ${esc(e.by)}: opens this one payment only`;
+    case "ticket": return `disclosure ticket for post #${esc(e.seq)}, issued by ${esc(e.by)}: opens this one payment only`;
     case "solvency-breach": return `<span class="bad">${X} solvency breach${e.rollup ? ` on ${esc(e.rollup)}` : ""}: escrow ${q(e.escrow)} QOR below liabilities ${q(e.liabilities)} QOR</span>`;
-    case "escape": return `escape hatch: the watch bonded and submitted batch ${e.index} itself (${n(e.posts, "post")})${e.reason ? ` <span class="mute">· ${esc(e.reason)}</span>` : ""}`;
-    case "sent": return `challenge sent${e.index != null ? ` for batch ${e.index}` : ""}${e.reason ? `: ${esc(e.reason)}` : ""}`;
-    case "skipped": return `<span class="warn">not challenging${e.index != null ? ` batch ${e.index}` : ""}${e.reason ? `: ${esc(e.reason)}` : ""}</span>`;
-    case "failed": return `<span class="bad">challenge failed${e.index != null ? ` on batch ${e.index}` : ""}${e.error ? `: ${esc(String(e.error).slice(0, 200))}` : ""}</span>`;
+    case "escape": return `escape hatch: the watch bonded and submitted batch ${esc(e.index)} itself (${n(e.posts, "post")})${e.reason ? ` <span class="mute">· ${esc(e.reason)}</span>` : ""}`;
+    case "sent": return `challenge sent${e.index != null ? ` for batch ${esc(e.index)}` : ""}${e.reason ? `: ${esc(e.reason)}` : ""}`;
+    case "skipped": return `<span class="warn">not challenging${e.index != null ? ` batch ${esc(e.index)}` : ""}${e.reason ? `: ${esc(e.reason)}` : ""}</span>`;
+    case "failed": return `<span class="bad">challenge failed${e.index != null ? ` on batch ${esc(e.index)}` : ""}${e.error ? `: ${esc(String(e.error).slice(0, 200))}` : ""}</span>`;
     case "qday": {
       const q = e.qday ?? { attempts: [], balanceUntouched: false, allRefused: false };
       return `<div class="qday ${q.allRefused && q.balanceUntouched ? "" : "bad"}"><b>Q-Day drill</b> · classical key stolen
