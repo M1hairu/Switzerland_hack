@@ -391,6 +391,10 @@
             "additionalContext": "posted data hash recovery"
           },
           {
+            "location": "src/invoice-commit.mjs",
+            "additionalContext": "SHA-256 of an off-chain invoice file bound into the sealed instruction"
+          },
+          {
             "location": "src/recipient-bind.mjs",
             "additionalContext": "on-chain KEM key binding check"
           },

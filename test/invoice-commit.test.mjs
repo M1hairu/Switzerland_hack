@@ -43,6 +43,8 @@ test("verify accepts the matching file and rejects one flipped byte", () => {
 
   const almost = body.invoiceSha256.slice(0, -1) + (body.invoiceSha256.at(-1) === "a" ? "b" : "a");
   assert.equal(verify({ ...body, invoiceSha256: almost }, invoice), false);
+  const early = (body.invoiceSha256[0] === "a" ? "b" : "a") + body.invoiceSha256.slice(1);
+  assert.equal(verify({ ...body, invoiceSha256: early }, invoice), false);
   assert.equal(verify({ ...body, invoiceSha256: body.invoiceSha256.slice(0, 16) }, invoice), false);
   assert.equal(verify({ ref: "INV-79" }, invoice), false);
 });
