@@ -8,6 +8,44 @@ off it unseen. Here the mountain is a rollup.
 Built for **Build Before Q-Day: The QoreChain Developer Fest**, category **Protocol Builders**.
 Testnet only (`qorechain-diana`).
 
+## Judge in 5 minutes
+
+Read-only: no keys, no test QOR, nothing is sent. Node.js 22+. Times measured from a fresh clone
+with an empty key directory.
+
+```sh
+git clone https://github.com/M1hairu/Switzerland_hack && cd Switzerland_hack
+npm ci                        # ~5 s
+npm test                      # ~1 s: all offline (sealing, binding, replay, watchtower, escape hatch, CBOM, …)
+export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
+node bin/bergwacht.mjs status                                         # ~7–15 s: every batch re-executed by YOUR machine
+node bin/bergwacht.mjs verify evidence/receipt-bergwacht-1-batch0.json      # ~2 s: VALID, 6 checks against the chain
+node bin/bergwacht.mjs check-ticket evidence/ticket-bergwacht-1-23.json     # ~3 s: one payment disclosed, all others sealed
+node bin/bergwacht.mjs check-settlement bergwacht-1 0                       # ~4 s: the EVM contract checks the anchor with pqcVerify
+npm run dashboard             # http://127.0.0.1:8787 : batches, verdicts, inbox in public view
+```
+
+What to expect:
+
+- `status`: batches 0…N of `bergwacht-1` (the rollup is live, so N and the amounts grow), each
+  `✓ re-executed` by your own replay from the inbox on QoreChain, the L2 balances, and a line
+  `solvency: escrow X ≥ liabilities X`.
+- `verify`: the settlement receipt of batch 0 checked against the chain (anchor on chain, creator's
+  ML-DSA-87 key read from the chain, signature, chain id). Change one hex digit of `stateRoot` in a
+  copy of the file and it says NOT VALID.
+- `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment with Travel
+  Rule data): the content key matches the on-chain commitment, the body decrypts, and it binds to
+  the L2 transfer that follows it. No ML-KEM secret key is in the ticket.
+- `check-settlement`: read-only `eth_call`s to BergwachtSettlement on QoreChain's EVM (chain id 9800):
+  the real batch-0 anchor is accepted (ML-DSA-87 via the `pqcVerify` precompile), the same anchor
+  with one bit of the root flipped reverts `BadAnchorSignature`, and the root the contract stored
+  equals the chain's. A batch still in its challenge window is refused.
+- [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md): every transaction of the live run with explorer
+  links. The Q-Day drill row has no hash on purpose: the chain refused the classical-only
+  transaction, so there is no transaction to link.
+- The older ticket `evidence/ticket-setoff-1-3217.json` (shared rollup `setoff-1`, ~3,200 posts) also
+  checks VALID but replays that rollup's history first: ~2.5 min.
+
 ## Live on the testnet
 
 | | |
