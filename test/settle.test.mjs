@@ -39,3 +39,99 @@ test("live statuses: 'finalized' passes, 'submitted' is refused", () => {
   assert.doesNotThrow(() => assertFinal(0, B(0, "finalized")));
   assert.throws(() => assertFinal(1, B(1, "submitted")), /not final/);
 });
+
+// ---- check-settlement (#38): read-only eth_call proof, offline with a mocked client ----
+import { attestArgs, flipBit, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
+
+const ROOT = "ab".repeat(31) + "10";
+const RECEIPT = { layerId: "bergwacht-1", layerHeight: 0, stateRoot: ROOT, validatorSetHash: "cd".repeat(32), transactionCount: 4, pqcSignature: "ee".repeat(8) };
+const CREATOR = "0x" + "11".repeat(20);
+
+test("attestArgs builds the contract call from the real anchor", () => {
+  const a = attestArgs(RECEIPT, CREATOR);
+  assert.deepEqual(a, [CREATOR, "bergwacht-1", 0n, `0x${ROOT}`, `0x${"cd".repeat(32)}`, 4n, `0x${"ee".repeat(8)}`]);
+});
+
+test("flipBit changes exactly one bit of the root and is its own inverse", () => {
+  const f = flipBit(`0x${ROOT}`);
+  assert.notEqual(f, `0x${ROOT}`);
+  assert.equal(f.length, ROOT.length + 2);
+  const diff = BigInt(f) ^ BigInt(`0x${ROOT}`);
+  assert.equal(diff.toString(2).replace(/0/g, "").length, 1);
+  assert.equal(flipBit(f), `0x${ROOT}`);
+});
+
+test("contractFromOnchain reads the deployed address out of evidence/ONCHAIN.md", () => {
+  const md = "BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy tx `0x" + "07".repeat(32) + "`.";
+  assert.equal(contractFromOnchain(md), "0x6feb4dbd8862cf19fae74cd4c77598631e243dea");
+  assert.equal(contractFromOnchain("nothing here"), null);
+});
+
+const revert = (name) => Object.assign(new Error("reverted"), { shortMessage: `reverted: ${name}`, cause: { data: { errorName: name } } });
+function mock({ stored = `0x${ROOT}`, acceptReal = true, forgedError = revert("BadAnchorSignature") } = {}) {
+  const calls = [];
+  return {
+    calls,
+    async simulateContract(req) {
+      calls.push(req);
+      if (req.args[3] === `0x${ROOT}`) { if (!acceptReal) throw revert("BadAnchorSignature"); return { result: undefined }; }
+      if (forgedError) throw forgedError;
+      return { result: undefined };
+    },
+    async readContract(req) { calls.push(req); return [stored, 4n, 7n]; },
+  };
+}
+const run = (client) => checkSettlement({ client, address: "0xC0", abi: [], from: "0x" + "00".repeat(20), args: attestArgs(RECEIPT, CREATOR) });
+
+test("checkSettlement: real anchor accepted, forged root reverts BadAnchorSignature, stored root matches", async () => {
+  const client = mock();
+  const r = await run(client);
+  assert.equal(r.accepted, true);
+  assert.equal(r.forgedReverted, true);
+  assert.equal(r.forgedError, "BadAnchorSignature");
+  assert.equal(r.storedRoot, `0x${ROOT}`);
+  assert.equal(r.storedMatches, true);
+  const sims = client.calls.filter((c) => c.functionName === "attest");
+  assert.equal(sims.length, 2);
+  assert.equal(sims[1].args[3], flipBit(`0x${ROOT}`));
+  assert.ok(sims.every((s) => s.account === "0x" + "00".repeat(20)));
+});
+
+test("checkSettlement: a forged root that is accepted is reported, not hidden", async () => {
+  const r = await run(mock({ forgedError: null }));
+  assert.equal(r.forgedReverted, false);
+});
+
+test("checkSettlement: a revert for another reason is not counted as the expected one", async () => {
+  const r = await run(mock({ forgedError: revert("KeyNotRegistered") }));
+  assert.equal(r.forgedError, "KeyNotRegistered");
+  assert.equal(r.forgedRevertedAsExpected, false);
+});
+
+test("checkSettlement: a stored root that differs is a mismatch; nothing stored is null", async () => {
+  assert.equal((await run(mock({ stored: `0x${"00".repeat(32)}` }))).storedMatches, false);
+  const none = await run(mock({ stored: `0x${"00".repeat(32)}` }));
+  assert.equal(none.stored, false);
+});
+
+test("checkSettlement: a NON-zero stored root that differs is a mismatch; an equal one matches", async () => {
+  const other = `0x${"ab".repeat(31)}11`;
+  const d = await run(mock({ stored: other }));
+  assert.equal(d.stored, true);
+  assert.equal(d.storedMatches, false);
+  const e = await run(mock({ stored: `0x${ROOT.toUpperCase()}` }));
+  assert.equal(e.storedMatches, true);
+});
+
+test("checkSettlement: a real anchor the contract refuses is accepted:false", async () => {
+  const r = await run(mock({ acceptReal: false }));
+  assert.equal(r.accepted, false);
+  assert.equal(r.acceptError, "BadAnchorSignature");
+});
+
+test("checkSettlement: a failing key() read surfaces its error, not settled(null)", async () => {
+  const client = mock();
+  const rc = client.readContract;
+  client.readContract = async (req) => { if (req.functionName === "key") throw new Error("rpc down"); return rc(req); };
+  await assert.rejects(run(client), /rpc down/);
+});
