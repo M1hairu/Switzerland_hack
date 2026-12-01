@@ -20,6 +20,27 @@ import { postsFromTx, depositsFromTx, checkedRange } from "./inbox-read.mjs";
 export const DEFAULT_REST = getNetwork("testnet").endpoints.rest;
 export const DEFAULT_PROXY_REST = "/rpc/rest";
 
+const trimSlash = (u) => String(u ?? "").trim().replace(/\/+$/, "");
+
+/**
+ * #181: sentences for anything that makes the page read from somewhere other than the defaults
+ * (it can come from a link: ?rest=, ?proxy=, ?mode=). A node that is not ours can answer VALID
+ * to anything. Empty array = defaults.
+ */
+export function endpointWarnings({ rest = DEFAULT_REST, proxyRest = DEFAULT_PROXY_REST, mode = "auto" } = {}) {
+  const out = [];
+  if (trimSlash(rest) !== trimSlash(DEFAULT_REST)) {
+    out.push(`This page reads the chain from ${trimSlash(rest) || "(nothing)"}, not from the default QoreChain testnet node (${DEFAULT_REST}). A node you do not trust can answer VALID for anything; use it only if you run or trust that node.`);
+  }
+  if (trimSlash(proxyRest) !== trimSlash(DEFAULT_PROXY_REST)) {
+    out.push(`The proxy is set to ${trimSlash(proxyRest) || "(nothing)"}, not the default ${DEFAULT_PROXY_REST}. Whoever runs that proxy sees and can change every read.`);
+  }
+  if (mode === "proxy") {
+    out.push("Route is proxy only: every read goes through the proxy, so you trust its host to forward them unchanged.");
+  }
+  return out;
+}
+
 /** Receipt checks in the order verifySettlementReceipt runs them; it stops at the first failure. */
 export const RECEIPT_CHECKS = [
   ["rollupLayerBinding", "the rollup is anchored to the layer the receipt names"],
