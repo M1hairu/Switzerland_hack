@@ -30,6 +30,7 @@ import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { takeOverDecision } from "../src/escape.mjs";
+import { makeChallenger } from "../src/challenge.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
@@ -940,6 +941,25 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
     const quiet = Boolean(f.quiet);
     console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
     log({ kind: "watch-start", watcher: tx.address, rollup: id });
+    let before = 0n;
+    const challenger = makeChallenger({
+      keyOf: batchKey, isRejected, isFinal, fetchBatch: (i) => rest.getBatch(id, i),
+      send: async (b, v) => {
+        before = BigInt(await rest.getBalance(tx.address));
+        const seen = eventAt.get(`${b.batchIndex}@${b.submittedAt}`);
+        const res = await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: v.proof }, { fee: "auto" });
+        check(res, `challenge batch ${b.batchIndex}: the chain re-executes it` + (seen ? c.d(`  (${Date.now() - seen} ms after the event, block ${res.height})`) : ""));
+      },
+      onResult: async (b, r) => {
+        if (r.kind === "sent") {
+          const after = BigInt(await rest.getBalance(tx.address));
+          console.log(`    batch ${b.batchIndex}: operator bond slashed (half burned, half to us); watchtower ${qor(before)} → ${c.g(qor(after))}`);
+          log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
+        } else if (r.kind === "byOther") { console.log(c.g(`    batch ${b.batchIndex}: ${r.reason}`)); log({ kind: "challenge", index: b.batchIndex, reward: "0", by: "another watchtower" }); }
+        else if (r.kind === "failed") console.log(c.r(`    batch ${b.batchIndex}: challenge failed: ${r.error.slice(0, 200)}; retrying after each sync while the window is open`));
+        else console.log(c.y(`    batch ${b.batchIndex}: not challenging: ${r.reason}`));
+      },
+    });
     const eventAt = new Map(); // `${batchIndex}@${height}` → when the WebSocket event arrived (indices are reused)
     const onBatch = async (b, v, fresh) => {
       const tag = `batch ${b.batchIndex}`;
@@ -964,23 +984,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
         console.log(`  ${tag}: published root ${c.r(short(b.stateRoot))}, honest root ${c.g(short(v.honestRoot))}  ${c.r("FRAUD")}`);
         console.log(c.d(`    fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
         log({ kind: "fraud-detected", index: b.batchIndex, root: b.stateRoot, honest: v.honestRoot });
-        if (isFinal(b.status)) console.log(c.r("    window already closed: too late to challenge"));
-        else if (!v.proofChecks) console.log(c.y("    not challenging: our proof does not check locally (it would forfeit the challenge)"));
-        else {
-          const before = BigInt(await rest.getBalance(tx.address));
-          try {
-            const seen = eventAt.get(`${b.batchIndex}@${b.submittedAt}`);
-            const res = await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: v.proof }, { fee: "auto" });
-            check(res, `challenge ${tag}: the chain re-executes it` + (seen ? c.d(`  (${Date.now() - seen} ms after the event, block ${res.height})`) : ""));
-            const after = BigInt(await rest.getBalance(tx.address));
-            console.log(`    operator bond slashed (half burned, half to us); watchtower ${qor(before)} → ${c.g(qor(after))}`);
-            log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
-          } catch (e) {
-            const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
-            if (nb && isRejected(nb.status)) { console.log(c.g("    already rejected: another watchtower proved it first")); log({ kind: "challenge", index: b.batchIndex, reward: "0", by: "another watchtower" }); }
-            else console.log(c.r(`    challenge failed: ${e.message.slice(0, 200)}`));
-          }
-        }
+        await challenger.handle(b, v);
         return;
       }
       // confidentiality coverage of OUR payments, without decrypting anything
@@ -1042,7 +1046,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
       if (syncing) { rerun = true; return syncing; }
       syncing = (async () => {
         try {
-          do { rerun = false; await rp.sync({ onBatch }); } while (rerun);
+          do { rerun = false; await rp.sync({ onBatch }); await challenger.retry(rp.verdicts); } while (rerun);
         } catch (e) {
           console.log(c.d(`  (sync error: ${e.message.slice(0, 160)})`));
         } finally { syncing = null; }
