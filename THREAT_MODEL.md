@@ -201,7 +201,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 
 - **Mitigation:** `BergwachtSettlement.attest` stores a root only if the batch anchor's ML-DSA-87
   signature verifies with `pqcVerify` against the key the chain's registry holds for the rollup
-  creator (`pqcKeyStatus`, possession proven). A forged root reverts (shown live). EVM
+  creator (`pqcKeyStatus`, possession proven). A forged root reverts (shown live). Anyone can re-run that with no key and no transaction: `bergwacht check-settlement <rollup> <batch>` (eth_call only). EVM
   transactions run in a scoped EVM window (a few transactions, a value cap, our contract as the
   only target) opened by a hybrid-signed native transaction, so a leaked ECDSA key of the settler
   can do almost nothing.
