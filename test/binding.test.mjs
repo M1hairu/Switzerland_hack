@@ -49,7 +49,7 @@ test("honest pair binds", () => {
   assert.equal(r.pairs.length, 1); assert.equal(r.unbound.length, 0); assert.equal(r.bareTxs.length, 0);
 });
 
-test("replay attack: Mallory re-posts Ana's paid tx with a fake instruction later → never binds", () => {
+test("T6: Mallory re-posts Ana's paid tx with a fake instruction later → never binds", () => {
   const t0 = pay(0, 500_000);
   const r = run([dep(ana, 3_000_000), link(ana, W.ana), { poster: W.ana, payload: seal(t0, "INV-1") }, { poster: W.ana, payload: t0 },
     { poster: W.mallory, payload: seal(t0, "FAKE") }, { poster: W.mallory, payload: t0 }]);
