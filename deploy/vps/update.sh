@@ -2,7 +2,8 @@
 # Follow origin/<branch> in the deploy clone: reset to it, `npm ci` only when package-lock.json
 # changed, refresh the systemd units when they changed, restart the dashboard. Shares one lock
 # with board.sh, so a deploy never swaps the code under a running board (it waits for the next tick).
-# The branch comes from ~/.config/bergwacht-site/branch (one line); no file → main.
+# The branch comes from ~/.config/bergwacht-site/branch (one line); no file, or the branch is gone
+# from origin (merged and deleted) → main.
 set -euo pipefail
 
 main() {
@@ -17,6 +18,10 @@ main() {
   flock -n 9 || { echo "board run or another deploy holds the lock: next tick"; return 0; }
 
   cd "$app"
+  if [[ "$branch" != main ]] && ! git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+    echo "branch $branch is gone from origin: following main"
+    branch=main
+  fi
   git fetch --quiet origin "$branch"
   local old new
   old="$(git rev-parse HEAD)"

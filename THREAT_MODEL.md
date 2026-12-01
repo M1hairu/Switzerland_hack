@@ -307,6 +307,22 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   VASP would have to add them, which a 3-recipient post at 6 KiB has no room for.
   The payee learns the payer's name, which a plain on-chain transfer would not tell it.
 
+### T20. The public dashboard host (bergwacht.5-129-231-165.sslip.io)
+
+- **Threat:** a public web host leaks a key, decrypts sealed instructions for anyone, serves files
+  outside the site, or becomes an open relay that writes to QoreChain.
+- **Mitigation:** no keys on the host. With `BERGWACHT_PUBLIC=1` the server refuses to start if
+  any role file is in `BERGWACHT_DIR`, answers 403 to the auditor view without reading the auditor
+  account, and binds 127.0.0.1 behind Caddy. Static files: only `web/`, an extension allowlist,
+  no dotfiles, real path checked (no `..`, encoded separators or symlinks out). The `/rpc/*` proxy
+  has fixed upstreams (the public QoreChain REST, CometBFT RPC and EVM endpoints), GET only for
+  REST and CometBFT read routes (`broadcast_*`, `unsafe_*` refused), POST only for EVM read methods
+  (`eth_call`, `eth_getCode`, …; `eth_send*` refused), 64 KiB request and 8 MiB answer caps,
+  600 requests a minute per client. Tests: `test/server-public.test.mjs`.
+- **Residual:** the page and its numbers come from our server; a judge who does not trust it
+  re-runs the same reads with `bergwacht status` (Judge in 5 minutes). The proxy is an open read
+  relay to public endpoints, rate-limited, not authenticated.
+
 ## Out of scope
 
 - Hiding amounts or the L2 transaction graph (needs zk settlement).

@@ -10,6 +10,11 @@ Testnet only (`qorechain-diana`).
 
 ## Judge in 5 minutes
 
+**Live, nothing to install:** https://bergwacht.5-129-231-165.sslip.io — the dashboard below in
+public mode: `bergwacht-1` batches re-executed by our watchtower, the sealed inbox in public view,
+and the network board of every based rollup on the testnet (refreshed every 30 min). Runs from
+`main` on a small VPS with no keys on it (`deploy/vps/`). To check it without trusting us:
+
 Read-only: no keys, no test QOR, nothing is sent. Node.js 22+. Times measured from a fresh clone
 with an empty key directory.
 
@@ -283,11 +288,12 @@ config/               fictional Travel Rule profiles for ana and ben
 src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
 contracts/            BergwachtSettlement.sol (pqcVerify, pqcKeyStatus, SHA-256 state witness)
 media/                cover, demo-video builder (scenes from real command output)
-src/server.mjs        local dashboard API (127.0.0.1 only)
+src/server.mjs        dashboard API (127.0.0.1 only); public mode: no auditor view, read-only /rpc proxy
+deploy/vps/           the live site: systemd units, update and board timers, Caddy snippet
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
 test/                 node:test suite (offline)
 evidence/             settlement receipts anyone can verify
-THREAT_MODEL.md       assets, actors, 19 threats, residual risks
+THREAT_MODEL.md       assets, actors, 20 threats, residual risks
 ```
 
 ## Honest limits

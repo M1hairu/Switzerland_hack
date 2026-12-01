@@ -11,7 +11,7 @@ refuses to start if any role file is in it, answers `403` to `/api/inbox?view=au
 | What | Where |
 |---|---|
 | deploy clone | `~/apps/bergwacht` (reset to `origin/<branch>` by the update timer; no local edits) |
-| branch it follows | `~/.config/bergwacht-site/branch`, one line; no file → `main` |
+| branch it follows | `~/.config/bergwacht-site/branch`, one line; no file, or that branch deleted on origin → `main` |
 | dashboard | `bergwacht-dashboard.service`, `127.0.0.1:8787` |
 | deploy | `bergwacht-update.timer` every 5 min → `update.sh`: fetch, reset, `npm ci --omit=dev` only when `package-lock.json` changed, refresh units, restart |
 | network board | `bergwacht-board.timer` at :07 and :37 → `board.sh`: `node bin/bergwacht.mjs board` (~9 min), copy `evidence/network-board.json` to `~/.local/share/bergwacht-site/network-board.json` (`$BERGWACHT_BOARD_FILE`), restore the committed file |
