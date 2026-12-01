@@ -23,8 +23,7 @@
     "bytecode-pin": "node scripts/bytecode-pin.mjs",
     "public-verify": "bash scripts/public-verify.sh",
     "demo:fraud": "node scripts/demo-fraud.mjs",
-    "onchain-verify": "node scripts/onchain-verify.mjs",
-    "drill:fraud": "node scripts/drill/fraud-live.mjs"
+    "onchain-verify": "node scripts/onchain-verify.mjs"
   },
   "engines": {
     "node": ">=22"

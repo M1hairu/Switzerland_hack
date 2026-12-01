@@ -183,7 +183,7 @@ const ago = (n) => (n == null ? "–" : `${Number(n).toLocaleString("en-US")} bl
 async function loadBoard() {
   const r = await fetch("/api/board"), b = await r.json();
   if (b.error) { $("board-meta").textContent = b.error; $("board").innerHTML = ""; return; }
-  $("board-meta").textContent = `snapshot ${new Date(b.at).toLocaleString()} · height ${b.height} · ${b.totals.reexecuted} re-executed (${b.totals.rootsChecked} with roots checked) of ${b.totals.rollups} seen · ${b.totals.pruned} pruned · ${b.totals.skipped} skipped · ${b.totals.verified} batches verified · ${b.totals.fraud} frauds`;
+  $("board-meta").textContent = `snapshot ${new Date(b.at).toLocaleString()} · height ${b.height} · ${b.totals.reexecuted} re-executed (${b.totals.rootsChecked} with roots checked) of ${b.totals.rollups} seen · ${b.totals.pruned} pruned · ${b.totals.skipped} skipped · ${b.totals.verified} batches verified · ${b.totals.fraud} frauds${b.ids ? ` · ${b.ids}` : ""}`;
   $("board").innerHTML = b.rows.map((r) => `<tr><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
     <td class="num">${r.verified ?? "–"}</td><td class="num ${r.fraud ? "bad" : ""}">${r.fraud ?? "–"}</td><td class="num mute">${ago(r.lastBatchAgo)}</td>
     <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? '<span class="ok">✓ all roots match</span>' : r.state === "fraud" ? '<span class="pill bad">FRAUD</span>' : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join("");

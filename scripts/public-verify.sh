@@ -14,7 +14,8 @@ if [[ -z "$ID" && -f "$EVIDENCE/ONCHAIN.md" ]]; then
   ID=$(grep -oE 'Rollup: `[^`]+`' "$EVIDENCE/ONCHAIN.md" | head -1 | sed 's/Rollup: `//;s/`//') || true
 fi
 if [[ -z "$ID" && -f "$EVIDENCE/network-board.json" ]]; then
-  ID=$(node -e "const j=require('$EVIDENCE/network-board.json'); const r=j.rows||[]; console.log((r.find(x=>x.verified!=null)||r[0]||{}).rollup||'')")
+  # only our own rollups: other teams' ids in the board are anonymized (net-NN)
+  ID=$(node -e "const j=require('$EVIDENCE/network-board.json'); const r=(j.rows||[]).filter(x=>/^bergwacht-/.test(x.rollup||'')); console.log((r[0]||{}).rollup||'bergwacht-1')")
 fi
 [[ -n "$ID" ]] || { bad "no rollup id (pass as arg or set BERGWACHT_ROLLUP)"; echo "$pass passed, $fail failed"; exit 1; }
 

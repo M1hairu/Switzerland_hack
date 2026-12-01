@@ -1,21 +1,22 @@
 $ bergwacht board
+  (other teams' rollup ids replaced by net-NN in this committed capture; the command prints the real ids)
 Bergwacht network board: 21 active rollups, our watchtower re-executes each one
-  augury-oracle               249 posts  lag  249  0 batches re-executed, all roots match
-  coherence-diana              67 posts  lag    0  5 batches re-executed, all roots match
-  exit-kit-diana                2 posts  lag    0  2 batches re-executed, all roots match
-  lazarus-1                  4457 posts  lag  330  123 batches re-executed, all roots match
-  ledgerpump                   28 posts  lag    0  5 batches re-executed, all roots match
-  qday-w4-zvtdw                 8 posts  lag    3  1 batches re-executed, all roots match
-  qorva-l2                      8 posts  lag    3  1 batches re-executed, all roots match
-  quill-ledger-1               21 posts  lag    1  4 batches re-executed, all roots match
-  rdk-v328-e2e-mwd5v89d        18 posts  lag    0  history pruned by the node: cannot re-execute from genesis
-  sdiqt-1                     109 posts  lag    1  23 batches re-executed, all roots match
+  net-01                      249 posts  lag  249  0 batches re-executed, all roots match
+  net-04                       67 posts  lag    0  5 batches re-executed, all roots match
+  net-05                        2 posts  lag    0  2 batches re-executed, all roots match
+  net-06                     4457 posts  lag  330  123 batches re-executed, all roots match
+  net-07                       28 posts  lag    0  5 batches re-executed, all roots match
+  net-08                        8 posts  lag    3  1 batches re-executed, all roots match
+  net-09                        8 posts  lag    3  1 batches re-executed, all roots match
+  net-10                       21 posts  lag    1  4 batches re-executed, all roots match
+  net-11                       18 posts  lag    0  history pruned by the node: cannot re-execute from genesis
+  net-12                      109 posts  lag    1  23 batches re-executed, all roots match
   setoff-1                   3226 posts  lag   34  143 batches re-executed, all roots match
-  skyproof-1                  257 posts  lag    0  40 batches re-executed, all roots match
-  tree-rings                  131 posts  lag   14  14 batches re-executed, all roots match
-  veil-pay-1                   21 posts  lag    0  history pruned by the node: cannot re-execute from genesis
-  veilbooks-rail                4 posts  lag    0  2 batches re-executed, all roots match
-  vigil-1                      52 posts  lag    0  history pruned by the node: cannot re-execute from genesis
-  vigil-pay-1                  74 posts  lag    0  history pruned by the node: cannot re-execute from genesis
-  wicketgate-pay              703 posts  lag    0  history pruned by the node: cannot re-execute from genesis
+  net-14                      257 posts  lag    0  40 batches re-executed, all roots match
+  net-15                      131 posts  lag   14  14 batches re-executed, all roots match
+  net-16                       21 posts  lag    0  history pruned by the node: cannot re-execute from genesis
+  net-17                        4 posts  lag    0  2 batches re-executed, all roots match
+  net-18                       52 posts  lag    0  history pruned by the node: cannot re-execute from genesis
+  net-19                       74 posts  lag    0  history pruned by the node: cannot re-execute from genesis
+  net-20                      703 posts  lag    0  history pruned by the node: cannot re-execute from genesis
   13 rollups re-executed, 363 batches verified, 0 fraudulent; saved evidence/network-board.json

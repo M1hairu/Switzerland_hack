@@ -1,24 +1,29 @@
-// Anonymize peer rollup ids in network-board evidence (submission hygiene).
+// Anonymize other teams' rollup ids in network-board evidence (submission hygiene): the board
+// re-executes every based rollup on the testnet, but the repo names only our own rollups and the
+// shared host we ran on. No list of other teams' names is kept anywhere: anything else is a leak.
 
-const KEEP = new Set(["setoff-1"]);
+const isOurs = (id) => /^bergwacht-[a-z0-9-]+$/.test(id) || id === "setoff-1";
+const isAnon = (id) => /^net-\d+$/.test(id);
 
-/** Rewrite non-kept rollup ids to net-01, net-02, … */
+/** Rewrite every rollup id that is not ours (or the shared host) to net-01, net-02, … in order. */
 export function anonymizeBoardRows(rows) {
   let k = 0;
   return (rows ?? []).map((row) => {
     const id = row.rollup ?? row.id ?? row.rollupId;
-    if (!id || KEEP.has(id) || /^net-\d+$/.test(id)) return row;
+    if (!id || isOurs(id) || isAnon(id)) return row;
     k += 1;
     const anon = `net-${String(k).padStart(2, "0")}`;
-    const next = { ...row, rollup: anon, note: row.note || "peer rollup on diana (id anonymized)" };
+    const next = { ...row, rollup: anon }; // never add a note: the dashboard reads a note as "skipped"
     if (next.id) next.id = anon;
     if (next.rollupId) next.rollupId = anon;
     return next;
   });
 }
 
-/** Fail if brand-like tokens slipped into a board file. */
+/** Rows whose rollup id is neither ours, the shared host, nor anonymized. */
 export function boardBrandHits(rows) {
-  const re = /vigil|veil|wicket|hush|augury|cloister|sdiqt|skyproof|lazarus|pharma|helvetia|calledit|exit-kit/i;
-  return (rows ?? []).filter((r) => re.test(r.rollup ?? "") || re.test(r.note ?? ""));
+  return (rows ?? []).filter((r) => {
+    const id = r.rollup ?? r.id ?? r.rollupId;
+    return id && !isOurs(id) && !isAnon(id);
+  });
 }

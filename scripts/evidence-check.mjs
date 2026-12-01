@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // Offline integrity pass over evidence/: fastexit JSON shapes, tickets, data-receipts, receipt corpus.
+import { boardBrandHits } from "../src/peer-anon.mjs";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -78,9 +79,9 @@ for (const f of files.sort()) {
   }
   if (f === "network-board.json") {
     const n = j.rows?.length ?? 0;
-    const brands = (j.rows ?? []).filter((r) => /vigil|veil|wicket|hush|augury|cloister|sdiqt/i.test(r.rollup ?? ""));
+    const brands = boardBrandHits(j.rows);
     if (brands.length) {
-      rows.push({ file: f, status: "FAIL", note: `peer rollup ids not anonymized: ${brands.map((b) => b.rollup).join(",")}` }); fail++;
+      rows.push({ file: f, status: "FAIL", note: `${brands.length} other rollup id(s) not anonymized` }); fail++;
     } else {
       rows.push({ file: f, status: "OK", note: `${n} rollups` }); ok++;
     }

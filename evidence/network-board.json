@@ -1,9 +1,10 @@
 {
   "at": "2026-12-01T20:10:36.650Z",
   "height": 11106105,
+  "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only)",
   "rows": [
     {
-      "rollup": "augury-oracle",
+      "rollup": "net-01",
       "posts": 249,
       "lag": 249,
       "batches": 0,
@@ -14,15 +15,15 @@
       "ok": true
     },
     {
-      "rollup": "cloister",
+      "rollup": "net-02",
       "note": "not based (zk/private): skipped"
     },
     {
-      "rollup": "cloister-dev-5",
+      "rollup": "net-03",
       "note": "not based (zk/private): skipped"
     },
     {
-      "rollup": "coherence-diana",
+      "rollup": "net-04",
       "posts": 67,
       "lag": 0,
       "batches": 5,
@@ -33,7 +34,7 @@
       "ok": true
     },
     {
-      "rollup": "exit-kit-diana",
+      "rollup": "net-05",
       "posts": 2,
       "lag": 0,
       "batches": 2,
@@ -44,7 +45,7 @@
       "ok": true
     },
     {
-      "rollup": "lazarus-1",
+      "rollup": "net-06",
       "posts": 4457,
       "lag": 330,
       "batches": 123,
@@ -55,7 +56,7 @@
       "ok": true
     },
     {
-      "rollup": "ledgerpump",
+      "rollup": "net-07",
       "posts": 28,
       "lag": 0,
       "batches": 5,
@@ -66,7 +67,7 @@
       "ok": true
     },
     {
-      "rollup": "qday-w4-zvtdw",
+      "rollup": "net-08",
       "posts": 8,
       "lag": 3,
       "batches": 1,
@@ -77,7 +78,7 @@
       "ok": true
     },
     {
-      "rollup": "qorva-l2",
+      "rollup": "net-09",
       "posts": 8,
       "lag": 3,
       "batches": 1,
@@ -88,7 +89,7 @@
       "ok": true
     },
     {
-      "rollup": "quill-ledger-1",
+      "rollup": "net-10",
       "posts": 21,
       "lag": 1,
       "batches": 4,
@@ -99,13 +100,13 @@
       "ok": true
     },
     {
-      "rollup": "rdk-v328-e2e-mwd5v89d",
+      "rollup": "net-11",
       "posts": 18,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     },
     {
-      "rollup": "sdiqt-1",
+      "rollup": "net-12",
       "posts": 109,
       "lag": 1,
       "batches": 23,
@@ -116,7 +117,7 @@
       "ok": true
     },
     {
-      "rollup": "sealed-scouts-1",
+      "rollup": "net-13",
       "posts": 36017,
       "lag": 15,
       "note": ">6000 posts: skipped (use --max-posts)"
@@ -133,7 +134,7 @@
       "ok": true
     },
     {
-      "rollup": "skyproof-1",
+      "rollup": "net-14",
       "posts": 257,
       "lag": 0,
       "batches": 40,
@@ -144,7 +145,7 @@
       "ok": true
     },
     {
-      "rollup": "tree-rings",
+      "rollup": "net-15",
       "posts": 131,
       "lag": 14,
       "batches": 14,
@@ -155,13 +156,13 @@
       "ok": true
     },
     {
-      "rollup": "veil-pay-1",
+      "rollup": "net-16",
       "posts": 21,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     },
     {
-      "rollup": "veilbooks-rail",
+      "rollup": "net-17",
       "posts": 4,
       "lag": 0,
       "batches": 2,
@@ -172,19 +173,19 @@
       "ok": true
     },
     {
-      "rollup": "vigil-1",
+      "rollup": "net-18",
       "posts": 52,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     },
     {
-      "rollup": "vigil-pay-1",
+      "rollup": "net-19",
       "posts": 74,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     },
     {
-      "rollup": "wicketgate-pay",
+      "rollup": "net-20",
       "posts": 703,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
