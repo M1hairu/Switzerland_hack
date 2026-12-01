@@ -97,15 +97,16 @@ is followed by rule and visible in the GitHub history.
   PreToolUse hook (`.claude/hooks/check-issue.sh`) refuses Edit/Write tool calls, and
   `git commit` / `git push` in shell commands (including `cd … &&` and subshells), outside the
   worktree of an open issue assigned to the person running the agent; it fails closed on
-  unreadable input. Git hooks in `.githooks/` refuse commits and pushes for humans the same way.
+  unreadable input. Git hooks in `.githooks/` refuse commits and pushes for humans the same way, once enabled
+  with `npm run setup`.
   It guards the agent's normal tools, not every possible shell write (`sed -i` is not checked).
 - **Test first, visible in history** (by rule). Each issue lands as a `test(#N): … — red` commit
   followed by the code that turns it green. #13 itself: `fb75929` holds 10 tests of which 9
   failed before any implementation existed; one more test came with the code. The reviewer
   agent's findings on PR #14 came back the same way: 3 red tests first (`150d20e`), then the fix.
-- **Mutation pass** (reproducible): `bash scripts/mutations.sh` breaks the guard in 8 ways
+- **Mutation pass** (reproducible): `bash scripts/mutations.sh` breaks the guard in 9 ways
   (closed issue, foreign assignee, any branch, unreadable gh answer, ignored `cd`, ignored
-  subshell, unchecked `git commit`, malformed input) and checks that the tests turn red; all 8
+  subshell, unexpanded `~`, unchecked `git commit`, malformed input) and checks that the tests turn red; all 9
   are caught.
 - **Green tests** (*enforced*). A Stop hook (`.claude/hooks/check-tests.sh`) does not let the
   agent end a turn with red `npm test`; CI (`.github/workflows/ci.yml`) runs `npm test` on
@@ -116,7 +117,9 @@ is followed by rule and visible in the GitHub history.
   verdict with file:line; PRs are merged on its `merge` verdict, by rule), `jury` (the
   strictest Protocol Builders judge, scores the repo from artifacts and arbitrates disputed
   reviews). On PR #14 the reviewer returned `rework` with 2 blocking and 8 non-blocking
-  findings; they were fixed in the same PR before merge.
+  findings. The 2 blocking and 6 of the 8 non-blocking ones
+  were fixed in the same PR; 2 were declined, with the reasons in a PR comment. Round 2 left one
+  wording issue, fixed before merge.
 - **Issues are the agents' shared memory**: progress notes (`done / next / blocker`) before a
   context compaction or the end of a session, so the next agent or teammate picks up from the
   issue, not from a chat log.

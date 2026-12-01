@@ -141,3 +141,9 @@ test('hook fails closed on malformed input', () => {
   const r = sh('bash', [HOOK], { env: f.env, input: '{not json' });
   assert.equal(r.status, 2);
 });
+
+test('hook expands ~ in cd', () => {
+  const f = fixture({ branch: 'main' });
+  const r = sh('bash', [HOOK], { env: { ...f.env, HOME: f.dir }, input: JSON.stringify({ tool_name: 'Bash', cwd: '/', tool_input: { command: 'cd ~/repo && git commit -m x' } }) });
+  assert.equal(r.status, 2);
+});

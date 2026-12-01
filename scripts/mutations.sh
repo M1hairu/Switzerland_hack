@@ -21,6 +21,7 @@ MUTATIONS=(
   "$ISSUES|unreadable gh answer accepted|s/2>\/dev\/null)\" || die \"#\$n: cannot read the answer/2>\/dev\/null)\" || true \"/"
   "$HOOK|cd before git ignored|s/dir = path.resolve(dir, unq(words\[1\])); continue;/continue;/"
   "$HOOK|subshell ( cd … ) ignored|s/replace(\/\^\[({\]\\\\s\*\/, \"\")/replace(\/^\$\/, \"\")/"
+  "$HOOK|~ in cd not expanded|s/process.env.HOME || \"~\"/\"~\"/"
   "$HOOK|git commit not checked|s/words\[w\] === \"commit\" || //"
   "$HOOK|malformed input accepted|s/exit 2; }/exit 0; }/"
 )
