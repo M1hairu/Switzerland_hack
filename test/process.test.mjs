@@ -120,3 +120,24 @@ test('hook lets read-only Bash and git through', () => {
     assert.equal(r.status, 0, `${command}: ${r.stderr}`);
   }
 });
+
+// Review of PR #14: subshells, fail-closed on bad input.
+test('hook blocks git commit inside a subshell with cd', () => {
+  const f = fixture({ branch: 'main' });
+  for (const command of [`(cd ${f.repo} && git commit -m x)`, `( cd ${f.repo}; git commit -m x )`]) {
+    const r = hook(f, { tool_name: 'Bash', cwd: f.dir, tool_input: { command } });
+    assert.equal(r.status, 2, command);
+  }
+});
+
+test('check fails closed when gh answers with something that is not JSON', () => {
+  const f = fixture({ branch: 'worktree-13-process' });
+  writeFileSync(join(f.dir, 'bin/gh'), '#!/usr/bin/env bash\n[ "$1" = api ] && echo me || echo "<html>rate limited</html>"\n');
+  assert.notEqual(check(f, f.repo).status, 0);
+});
+
+test('hook fails closed on malformed input', () => {
+  const f = fixture({ branch: 'main' });
+  const r = sh('bash', [HOOK], { env: f.env, input: '{not json' });
+  assert.equal(r.status, 2);
+});
