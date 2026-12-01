@@ -179,3 +179,19 @@ test("web/verify/verify.js is the current build of src/verify-core.mjs", async (
   const fresh = await build({ write: false });
   assert.equal(fresh, readFileSync(BUNDLE, "utf8"), "run: node scripts/build-web.mjs");
 });
+
+// #181: a link that points the page at somebody else's node must say so.
+test("#181 endpointWarnings: default endpoints are silent, a foreign node or odd mode warns", async () => {
+  const b = await bundle();
+  assert.equal(typeof b.endpointWarnings, "function");
+  assert.deepEqual(b.endpointWarnings({ rest: b.DEFAULT_REST, proxyRest: b.DEFAULT_PROXY_REST, mode: "auto" }), []);
+  assert.deepEqual(b.endpointWarnings({ rest: ` ${b.DEFAULT_REST} `, proxyRest: b.DEFAULT_PROXY_REST, mode: "direct" }), []);
+  const rest = b.endpointWarnings({ rest: "https://evil.example/", proxyRest: b.DEFAULT_PROXY_REST, mode: "auto" });
+  assert.equal(rest.length, 1);
+  assert.match(rest[0], /evil\.example/);
+  const proxy = b.endpointWarnings({ rest: b.DEFAULT_REST, proxyRest: "https://evil.example/rpc", mode: "auto" });
+  assert.equal(proxy.length, 1);
+  assert.match(proxy[0], /proxy/i);
+  assert.ok(b.endpointWarnings({ rest: b.DEFAULT_REST, proxyRest: b.DEFAULT_PROXY_REST, mode: "proxy" }).length >= 1);
+  assert.equal(b.endpointWarnings({ rest: "", proxyRest: "", mode: "auto" }).length, 2);
+});
