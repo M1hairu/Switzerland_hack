@@ -1,0 +1,3 @@
+  contract recomputes the state root from ben's witness (2 siblings, SHA-256 depth 256): [32mmatches the attested root[0m
+  [32m✓[0m claiming 1 QOR more than ben has: [32mREVERTED[0m
+  [32mok[0m  proven on the EVM: ben held 2.5 QOR (≥ 1 QOR) in bergwacht-1 batch 0  [2mevm tx 0xa63bcba353bd8b38f9574f6f5b34c5c3e365497d913b38416381c18d171cc102, gas 750000[0m

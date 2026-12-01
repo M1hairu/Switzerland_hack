@@ -1,8 +1,4 @@
-$ bergwacht deploy
-  ok  EVM window opened (300 blocks, 1 tx, 0.8 QOR incl. fees), hybrid-signed  tx D60158B42D1D52A24CAB2922863AC8DED09FCD749D96E420E37D3129E7058984
-  ok  BergwachtSettlement deployed at 0x6feb4dbd8862cf19fae74cd4c77598631e243dea
-$ bergwacht settle 140
-  ✓ eth_call: the contract accepts batch 140's anchor (ML-DSA-87 via pqcVerify, key via pqcKeyStatus)
-  ✓ the same anchor with one hex digit of the root changed: REVERTED
-  ok  scoped EVM window: only 0x6feb4d…1e243dea, 2 txs  tx 418236A333B7D7A7A3EC4AD9FA28EE0C0E9D9B37371AB39D7F2642B284D74337
-  ok  setoff-1 batch 140 settled on the EVM: root bb805853…222f5e73  evm tx 0x439b1ce8…49761e5745
+  [32m✓[0m eth_call: the contract accepts batch 0's anchor (ML-DSA-87 via pqcVerify, key via pqcKeyStatus)
+  [32m✓[0m the same anchor with one hex digit of the root changed: [32mREVERTED[0m (The contract function "attest" reverted.)
+  [32mok[0m  scoped EVM window: only 0x6feb4d…1e243dea, 2 txs  [2mhttps://explore.qore.network/qorechain-diana/tx/1047323EA3D37F90388F6713C1326941A360863E7E8B8297261BEE9CDE1AAAE8[0m
+  [32mok[0m  bergwacht-1 batch 0 settled on the EVM: root b9697dde…78742afc  [2mevm tx 0x6b222060fcf08d70e782ba717342288f2e262ba0b4d9d83e01a885abe6554f1b, gas 750000[0m

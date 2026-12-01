@@ -74,6 +74,11 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 20:57 | batch 2: published with a WRONG state root | [0F56E1A268…](https://explore.qore.network/qorechain-diana/tx/0F56E1A2681EAE32D04AD70E28A963CD9F24CB2AAF2EBA64FB203F212CF2F3BB) |
 | 2026-12-01 20:58 | bond +1,000 QOR | [8BB0B2B0C6…](https://explore.qore.network/qorechain-diana/tx/8BB0B2B0C6F9ADB4DE2330A89F92935083DD9C18A14496AC3CE4718E0AB13F30) |
 | 2026-12-01 20:58 | batch 2: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [52224D4079…](https://explore.qore.network/qorechain-diana/tx/52224D4079A46A614EDE9D611E0BD05ED260F0846D09A3245F835A1FB92A1884) |
+| 2026-12-01 21:17 | ben withdraws #0: 0.25 QOR from the rollup to qor1l9f6…rk8q5lq4 | [1506DF0148…](https://explore.qore.network/qorechain-diana/tx/1506DF0148D2C5FAC76F9ABE0F74C06034B590AC732B3229A5E09DE074C3945D) |
+| 2026-12-01 21:17 | watcher withdraws #1: 0.3 QOR from the rollup to qor1ydnc…s5h85h3x | [8EFBFE2CCC…](https://explore.qore.network/qorechain-diana/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532) |
+| 2026-12-01 21:17 | open scoped EVM window (only 0x6feb4dbd8862cf19fae74cd4c77598631e243dea, 2 txs) | [1047323EA3…](https://explore.qore.network/qorechain-diana/tx/1047323EA3D37F90388F6713C1326941A360863E7E8B8297261BEE9CDE1AAAE8) |
+| 2026-12-01 21:17 | EVM: attest bergwacht-1 batch 0 (gas 750000) | `0x6b222060fcf08d70…` |
+| 2026-12-01 21:17 | EVM: proveBalance ben ≥ 1000000 (gas 750000) | `0xa63bcba353bd8b38…` |
 
 ## Verify yourself
 

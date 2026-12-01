@@ -1,0 +1,7 @@
+[2m  Merkle proof of withdrawal #0: 1 hashes, checked by the chain against batch 0's withdrawals root[0m
+  [32mok[0m  ben withdraws #0: 0.25 QOR from the rollup to qor1l9f6…rk8q5lq4  [2mblock 11109027  https://explore.qore.network/qorechain-diana/tx/1506DF0148D2C5FAC76F9ABE0F74C06034B590AC732B3229A5E09DE074C3945D[0m
+  ben on QoreChain: 11.808087 QOR → [32m12.01489 QOR[0m [2m(fee paid from the same account)[0m
+  the same withdrawal again: [32mREFUSED[0m by the chain (Query failed with (6): rpc error: code = Unknown desc = failed to execute message; message index: 0: withdrawal already )
+[2m  Merkle proof of withdrawal #1: 1 hashes, checked by the chain against batch 0's withdrawals root[0m
+  [32mok[0m  watcher withdraws #1: 0.3 QOR from the rollup to qor1ydnc…s5h85h3x  [2mblock 11109030  https://explore.qore.network/qorechain-diana/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532[0m
+  watcher on QoreChain: 12.172379 QOR → [32m12.429144 QOR[0m [2m(fee paid from the same account)[0m

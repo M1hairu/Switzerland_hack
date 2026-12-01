@@ -26,6 +26,7 @@ import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
+import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
 import { pqcKeypairFromEnv } from "@qorechain/rdk";
@@ -71,7 +72,7 @@ async function nonceOf(user) {
  */
 function rangeContext(id, entries) {
   const r = replayDetailed({ chainId: CHAIN, rollupId: id }, new QledgerLedger(), entries);
-  return { executed: r.executed, links: r.links };
+  return { executed: r.executed, links: r.links, withdrawalOf: r.withdrawalOf };
 }
 const sinceSeq = () => Number(state.sinceSeq ?? 0);
 
@@ -474,7 +475,22 @@ const cmds = {
     // execution context always from where our accounts start; only the requested range is shown
     const all = await entriesBetween(id, Math.min(from, sinceSeq()), to);
     const shown = (x) => all[x.i].seq > from;
-    const ctxAll = pairInstructions(all, rangeContext(id, all));
+    const ctx = rangeContext(id, all);
+    const ctxAll = pairInstructions(all, ctx);
+    // lifecycle: posted → in batch → final → withdrawn. Withdrawal indices from our own replay are
+    // exact only when it starts at the rollup's first post (our own rollup).
+    const batches = await allBatches(id);
+    const paidOut = await withdrawnIndices(rest, id).catch((e) => {
+      console.log(c.d(`  (withdrawals query failed, paid-out exits show as final: ${e.message.slice(0, 80)})`));
+      return new Set();
+    });
+    const fromStart = Math.min(from, sinceSeq()) === 0;
+    const stageOf = (i) => {
+      const s = paymentStage({ seq: all[i].seq, batches, withdrawal: fromStart ? ctx.withdrawalOf[i] : undefined, withdrawn: paidOut });
+      const label = s.stage === "in batch" ? `in batch ${s.batch}` : s.stage === "posted" ? "posted" : `${s.stage} (batch ${s.batch})`;
+      const col = s.stage === "posted" ? c.d : s.stage === "in batch" ? c.y : c.g;
+      return col(label.padEnd(20)) + (s.rejected.length ? c.d(` survived rejected batch ${s.rejected.join(", ")}`) : "");
+    };
     const entries = all;
     const pairs = ctxAll.pairs.filter(shown), unbound = ctxAll.unbound.filter(shown), bareTxs = ctxAll.bareTxs.filter(shown);
     const me = addr("auditor");
@@ -492,7 +508,7 @@ const cmds = {
         if (keyNo > 0) r.body.memo = `${r.body.memo ?? ""} [opened with rotated-out key #${keyNo}]`.trim();
         const ok = r.valid ? c.g("reconciled") : c.r(`MISMATCH ${JSON.stringify(r.checks)}`);
         const payee = USERS.includes(r.body.payee) ? r.body.payee : short(r.body.payee);
-        line = `  #${String(entries[p.i].seq).padStart(3)}  ${String(r.body.payer).padEnd(4)} → ${String(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(String(r.body.ref).padEnd(14))} ${r.body.memo ? `"${r.body.memo}"` : ""}  ${ok}`;
+        line = `  #${String(entries[p.i].seq).padStart(3)}  ${String(r.body.payer).padEnd(4)} → ${String(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(String(r.body.ref).padEnd(14))} ${r.body.memo ? `"${r.body.memo}"` : ""}  ${ok}  ${stageOf(p.i + 1)}`;
         rows.push({ seq: entries[p.i].seq, ...r.body, valid: r.valid });
       } catch (e) {
         line = `  #${String(entries[p.i].seq).padStart(3)}  ${c.r("cannot open")}: ${e.message.slice(0, 80)}`;

@@ -1,0 +1,10 @@
+[1msettlement receipt: bergwacht-1 batch 0[0m[2m  (saved to evidence/receipt-bergwacht-1-batch0.json)[0m
+  state root b9697ddeacbb70a289aecf00…  signed with ML-DSA-87 by qor1mluuy0te6j…
+  verified against the chain: [32mVALID[0m
+    [32m✓[0m rollupLayerBinding
+    [32m✓[0m batchStateRoot
+    [32m✓[0m anchorOnChain
+    [32m✓[0m creatorAuthority
+    [32m✓[0m pqcSignature
+    [32m✓[0m chainBinding
+  one hex digit of the root changed: [32mNOT VALID[0m

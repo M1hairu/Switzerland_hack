@@ -69,11 +69,13 @@ export const senderOf = (tx) => bytesToHex(qledgerAccountId(tx.publicKey, tx.sch
 export function replayDetailed(env, ledger, entries, links = new Map()) {
   const executed = [];
   const withdrawals = [];
+  const withdrawalOf = []; // per entry: the withdrawal index it created, if any
   for (const e of entries) {
     if (!e.poster.startsWith(QLEDGER_DEPOSIT_POSTER_PREFIX) && isLinkPost(e.payload)) {
       const id = verifyLink({ ...env, poster: e.poster, payload: e.payload });
       if (id) links.set(id, e.poster);
       executed.push(false);
+      withdrawalOf.push(undefined);
       continue;
     }
     const tx = e.poster.startsWith(QLEDGER_DEPOSIT_POSTER_PREFIX) ? undefined : decodeQledgerTx(e.payload);
@@ -81,11 +83,12 @@ export function replayDetailed(env, ledger, entries, links = new Map()) {
     const before = tx ? ledger.get(qledgerAccountId(tx.publicKey, tx.scheme)).nonce : undefined;
     const r = executeQledger(env, ledger, [e]);
     withdrawals.push(...r.withdrawals);
+    withdrawalOf.push(r.withdrawals.length ? String(r.withdrawals[0].index) : undefined);
     if (tx) executed.push(ledger.get(qledgerAccountId(tx.publicKey, tx.scheme)).nonce !== before);
     else executed.push(Boolean(isDeposit));
   }
   return {
-    executed, withdrawals, links,
+    executed, withdrawals, withdrawalOf, links,
     stateRoot: ledger.root(),
     withdrawalsRoot: qledgerWithdrawalsRoot(env.chainId, env.rollupId, withdrawals),
   };

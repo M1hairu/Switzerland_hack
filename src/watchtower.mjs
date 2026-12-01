@@ -19,9 +19,8 @@ import { CHAIN, DIR, rest, ensureDir, ledgerFrom, ledgerToJson } from "./lib.mjs
 import { batchEntries, accAt, entriesBetween } from "./inbox.mjs";
 import { replayDetailed } from "./replay.mjs";
 
-const upper = (s) => String(s).toUpperCase();
-export const isFinal = (s) => upper(s).includes("FINAL");
-export const isRejected = (s) => upper(s).includes("REJECT");
+import { isFinal, isRejected } from "./lifecycle.mjs";
+export { isFinal, isRejected };
 const order = (a, b) => a.submittedAt - b.submittedAt || a.batchIndex - b.batchIndex;
 export const batchKey = (b) => `${b.batchIndex}@${b.submittedAt}`;
 
