@@ -2,9 +2,10 @@
 // signature is ignored and is not itself a disagreement.
 //
 // Signed bytes, same as the verdict-sign issue and not imported from it:
-// SHA-256 of UTF-8 `bergwacht-verdict-v1\n` plus canonical JSON of exactly
-// { rollupId, batchIndex, height, stateRoot, ok } (sorted keys, no whitespace).
-// The ML-DSA-44 signature is over that 32-byte digest.
+// SHA-256 of UTF-8 "bergwacht-verdict-v1" concatenated with the canonical JSON
+// of exactly { rollupId, batchIndex, height, stateRoot, ok } (sorted keys, no
+// whitespace). The ML-DSA-44 signature is over that 32-byte digest.
+// A verdict file is { verdict, publicKey, signature }.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
@@ -32,8 +33,8 @@ function payload(over = {}) {
   };
 }
 
-/** Digest the issue specifies. `domain` and `extra` exist so a wrong statement is signed. */
-function digest(body, { domain = DOMAIN, extra } = {}) {
+/** Digest the issue specifies. `domain` signs a different statement on purpose. */
+function digest(body, { domain = DOMAIN } = {}) {
   const exact = {
     rollupId: body.rollupId,
     batchIndex: body.batchIndex,
@@ -41,13 +42,19 @@ function digest(body, { domain = DOMAIN, extra } = {}) {
     stateRoot: body.stateRoot,
     ok: body.ok,
   };
-  const stated = extra ? { ...exact, ...extra } : exact;
-  return createHash("sha256").update(enc.encode(`${domain}\n${canonical(stated)}`)).digest();
+  return createHash("sha256").update(enc.encode(domain + canonical(exact))).digest();
 }
 
 function signed(body, keys, opts) {
+  const verdict = {
+    rollupId: body.rollupId,
+    batchIndex: body.batchIndex,
+    height: body.height,
+    stateRoot: body.stateRoot,
+    ok: body.ok,
+  };
   const signature = ml_dsa44.sign(digest(body, opts), keys.secretKey);
-  return { ...body, publicKey: bytesToHex(keys.publicKey), signature: bytesToHex(signature) };
+  return { verdict, publicKey: bytesToHex(keys.publicKey), signature: bytesToHex(signature) };
 }
 
 function corrupt(verdict) {
@@ -92,7 +99,8 @@ test("an invalid signature is ignored and is not a disagreement", () => {
 test("a signature over a different domain or an extra field is ignored", () => {
   const honest = signed(payload({ stateRoot: ROOT_A }), watcherA);
   const otherDomain = signed(payload({ stateRoot: ROOT_B }), watcherB, { domain: "bergwacht-verdict-v0" });
-  const extraField = signed(payload({ stateRoot: ROOT_B }), watcherC, { extra: { note: "forged" } });
+  const extraField = signed(payload({ stateRoot: ROOT_B }), watcherC);
+  extraField.verdict = { ...extraField.verdict, note: "forged" };
   assert.equal(quorum([honest, otherDomain, extraField]), "agree");
   assert.equal(quorum([otherDomain, extraField]), "none");
 });
@@ -107,7 +115,9 @@ test("a later valid root still splits the quorum", () => {
 });
 
 test("the same root in a different hex case still agrees", () => {
-  const lower = signed(payload({ stateRoot: ROOT_A }), watcherA);
-  const upper = signed(payload({ stateRoot: ROOT_A.toUpperCase() }), watcherB);
+  const root = "ab".repeat(32);
+  const lower = signed(payload({ stateRoot: root }), watcherA);
+  const upper = signed(payload({ stateRoot: root.toUpperCase() }), watcherB);
   assert.equal(quorum([lower, upper]), "agree");
+  assert.notEqual(root, root.toUpperCase());
 });

@@ -138,6 +138,10 @@
           {
             "location": "src/sealed.mjs",
             "additionalContext": "v2 payer ML-DSA-44 over sealed JSON"
+          },
+          {
+            "location": "src/quorum.mjs",
+            "additionalContext": "ML-DSA-44 verify of a watchtower verdict over the bergwacht-verdict-v1 digest"
           }
         ]
       },
@@ -397,6 +401,10 @@
           {
             "location": "src/withdraw-passport.mjs",
             "additionalContext": "passport digest"
+          },
+          {
+            "location": "src/quorum.mjs",
+            "additionalContext": "SHA-256 of the bergwacht-verdict-v1 domain and the canonical verdict JSON"
           }
         ]
       },
