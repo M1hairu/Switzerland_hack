@@ -21,6 +21,7 @@ export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
 node bin/bergwacht.mjs status                                         # ~7 s: every batch re-executed by YOUR machine
 node bin/bergwacht.mjs verify evidence/receipt-bergwacht-1-batch0.json      # ~2 s: VALID, 6 checks against the chain
 node bin/bergwacht.mjs check-ticket evidence/ticket-bergwacht-1-23.json     # ~3 s: one payment disclosed, all others sealed
+node bin/bergwacht.mjs check-settlement bergwacht-1 0                       # ~4 s: the EVM contract checks the anchor with pqcVerify
 npm run dashboard             # http://127.0.0.1:8787 : batches, verdicts, inbox in public view
 ```
 
@@ -34,6 +35,10 @@ What to expect:
 - `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment with Travel
   Rule data): the content key matches the on-chain commitment, the body decrypts, and it binds to
   the L2 transfer that follows it. No ML-KEM secret key is in the ticket.
+- `check-settlement`: read-only `eth_call`s to BergwachtSettlement on QoreChain's EVM (chain id 9800):
+  the real batch-0 anchor is accepted (ML-DSA-87 via the `pqcVerify` precompile), the same anchor
+  with one bit of the root flipped reverts `BadAnchorSignature`, and the root the contract stored
+  equals the chain's. A batch still in its challenge window is refused.
 - [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md): every transaction of the live run with explorer
   links. The Q-Day drill row has no hash on purpose: the chain refused the classical-only
   transaction, so there is no transaction to link.
