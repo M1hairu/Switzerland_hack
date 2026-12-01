@@ -1,0 +1,21 @@
+npm notice run bergwacht@0.1.0 demo:fraud
+npm notice run node scripts/demo-fraud.mjs
+Bergwacht fraud drill (offline, same path as cheat → watch)
+
+  posts 3, withdrawals 1, proof 7978 B  (201 ms)
+  honest stateRoot       b5f1cef5d4911e0f…
+  honest withdrawalsRoot 7c1c93e6b77e9f64…
+
+▸ lie: stateRoot
+    flip last byte of state root
+    claimed  …8a30f2ed  (full b5f1cef5…8a30f2ed)
+    honest   …8a30f2ec  (differs in last byte)
+    local checkQledgerFraud: HOLDS → would challengeBatch
+
+▸ lie: withdrawalsRoot
+    honest state root, forged withdrawals root (when supported by submit path)
+    claimed  …61f7dec6  (full 7c1c93e6…61f7dec6)
+    honest   …61f7dec7  (differs in last byte)
+    local checkQledgerFraud: HOLDS → would challengeBatch
+
+PASS  both lies challenge-ready  evidence/fraud-drill.json  (0.2s)

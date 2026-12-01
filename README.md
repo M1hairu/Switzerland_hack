@@ -69,7 +69,8 @@ commits to the sealed post, so the chain keeps it available and ordered next to 
 | ML-DSA-signed batches | `bergwacht batch`: the RDK signs each batch anchor with ML-DSA-87; every tx is hybrid-signed |
 | Withdrawal | `bergwacht exit` (L2 withdrawal + sealed reason) → `bergwacht withdraw` (Merkle proof; second try refused) |
 | Verified settlement receipt | `bergwacht receipt` builds and verifies one against the chain; `evidence/` holds them; `bergwacht verify <file>` |
-| Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof, `challengeBatch`, plus sealed-coverage monitoring |
+| Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof + retry, dual-axis dashboard, sealed-coverage monitoring |
+| Instant exit (vault) | `BergwachtExitVault` + inbox attestations ([`src/instant-exit.mjs`](src/instant-exit.mjs)); LP fastexit remains the live path until vault deploy |
 | ML-KEM data protection | [`src/sealed.mjs`](src/sealed.mjs): ML-KEM-1024 sealed instructions in the inbox, keys from the on-chain registry |
 | Threat model | [`THREAT_MODEL.md`](THREAT_MODEL.md) |
 
@@ -86,7 +87,8 @@ that lifecycle and adds:
 | Inbox index that reads each post once and checks every range against the chain's accumulator (minutes → seconds on busy rollups) | `fetchQledgerEntries` re-downloads the whole inbox per call |
 | **Disclosure ticket**: open ONE payment for a regulator, verified against the chain, no key handed over | — |
 | **Crypto-agility drill**: rotate the auditor's ML-KEM key; watchtower flags payments sealed to the retired key | — |
-| **Q-Day drill**: a stolen secp256k1 key gets nothing (chain refuses classical-only txs) | — |
+| **Q-Day drill**: stolen secp256k1 moves nothing; classical twins attest/pay; real contracts use `pqcVerify` | — |
+| **Instant exit vault** (CREATE2 repayment + ML-DSA-87 quorum `front`/`sweep`) | EVM `BergwachtExitVault` |
 | Runs on our own rollup **or as an app layer on any based qledger-v1 rollup** (`bw use <id>`) | own rollup |
 | Dashboard: the same inbox in public view and auditor view | CLI only |
 
@@ -120,7 +122,8 @@ bw withdraw 0 0                            # Merkle proof; a second try is refus
 bw receipt 0                               # settlement receipt, verified, saved to evidence/
 
 bw pay ana ben 0.1 --ref INV-2026-0043
-bw cheat                                   # operator lies about the root; the watchtower proves it
+bw cheat [--lie stateRoot|withdrawalsRoot] # operator lies; watchtower proves + challengeBatch
+npm run demo:fraud                         # ≤60s offline twin → evidence/fraud-drill.json
 ```
 
 `bw demo` runs pay → exit → peek → audit → batch → status in one go.
@@ -141,13 +144,36 @@ evidence/             settlement receipts anyone can verify
 THREAT_MODEL.md       assets, actors, 11 threats, residual risks
 ```
 
+## For jurors (two minutes)
+
+```sh
+npm test               # offline: sealing (v1+v2 payerSig), binding, alerts, disclosure
+npm run redteam        # attack table → redteam/RESULTS.md
+npm run judge          # Protocol Builders checks against the chain + evidence/ (no key)
+npm run evidence-check # shape/offline pass over evidence/
+npm run archive        # corpus of final-batch settlement receipts → evidence/receipts/
+npm run metrics        # docs/metrics.json snapshot
+npm run cbom           # production contracts: no classical signature checks
+npm run compile        # BergwachtSettlement + ClassicalSettlement (demo twin)
+npm run public-verify  # zero-install outsider PASS/FAIL (REST + evidence)
+npm run bytecode-pin   # on-chain settlement bytecode vs local artifact
+npm run redteam:eth    # EVM ABI attack table (add --live + BERGWACHT_* addrs)
+```
+
+`bergwacht finality` shows each sealed payment as **determined → settled / disputed**.
+`bergwacht data-receipt <seq>` proves a ciphertext sits in a final batch.
+`bergwacht disclose` also writes a `*-tampered.json` that `check-ticket` must refuse.
+Dashboard (`npm run dashboard`) has inbox alerts + a paste-to-verify forge panel for settlement receipts.
+
 ## Honest limits
 
 - Amounts and the L2 transaction graph are public by design; that is what makes fraud proofs
   possible. Hiding them needs zk settlement (QoreChain's `encapsulated` mode).
 - A payment without a sealed instruction is *reported* by the watchtower, not *rejected* by the
   chain: `qledger-v1` cannot see instructions.
-- Sealed posts must fit the inbox's 6 KiB limit: 3 recipients and a memo up to 280 bytes.
+- Sealed posts must fit the inbox's 6 KiB limit: v1 (JSON) seals to payer+payee+auditor; v2
+  (`bergwacht pay … --signed`) adds the payer's ML-DSA-44 over memo/ref and fits **one** ML-KEM
+  recipient (the counterparty). Auditors still open via disclosure tickets.
 
 ## Credits
 

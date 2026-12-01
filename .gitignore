@@ -4,3 +4,8 @@ node_modules/
 keys/
 *.mnemonic
 .DS_Store
+scripts/.work/
+scripts/watch-competitors.sh
+scripts/competitors-*.md
+scripts/competitors-*.txt
+docs/competitors*.md

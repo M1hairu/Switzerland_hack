@@ -57,6 +57,13 @@
   a { color: inherit; }
   .err { grid-column: 1 / -1; background: #fdf1f0; border: 1px solid var(--red); color: var(--red); padding: 10px 14px; display: none; }
   .legend { font-size: 12px; color: var(--mute); margin-top: 10px; }
+  .forge textarea { width: 100%; min-height: 110px; font: 11px/1.4 var(--mono); border: 1px solid var(--line); padding: 8px; resize: vertical; background: #fafaf8; color: var(--ink); }
+  .forge .actions { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .forge button { font: inherit; font-size: 12px; padding: 6px 12px; border: 1px solid var(--ink); background: var(--ink); color: #fff; cursor: pointer; }
+  .forge button.ghost { background: #fff; color: var(--ink); }
+  .forge .result { margin-top: 10px; font-size: 13px; }
+  .alerts .a { padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  .alerts .a:first-child { border-top: 0; }
   @media (max-width: 1100px) { .batches, .events, .inbox, .side { grid-column: 1 / -1; } .stats { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
@@ -84,8 +91,8 @@
   </section>
 
   <section class="card batches">
-    <h2>Settlement batches <span class="mute" style="text-transform:none;letter-spacing:0">state roots anchored with ML-DSA-87</span></h2>
-    <div class="scroll"><table><thead><tr><th>#</th><th>status · our check</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
+    <h2>Settlement batches <span class="mute" style="text-transform:none;letter-spacing:0">settlement × re-execution (final ∧ mismatch is the scary cell)</span></h2>
+    <div class="scroll"><table><thead><tr><th>#</th><th>settlement</th><th>validity</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
   </section>
 
   <section class="card events">
@@ -98,10 +105,23 @@
       <span class="toggle"><button id="v-public" class="on">Public view</button><button id="v-auditor">Auditor view</button></span>
     </h2>
     <div class="scroll" id="inbox"></div>
-    <div class="legend">Each payment is one hybrid-signed QoreChain transaction with two posts: the sealed instruction (ML-KEM-1024 to payer, payee, auditor) and the L2 transfer (ML-DSA-44). Execution ignores the sealed post; the batch's data hash commits to it.</div>
+    <div class="legend">Each payment is one hybrid-signed QoreChain transaction with two posts: the sealed instruction (ML-KEM-1024 to payer/payee/auditor; optional v2 adds the payer's ML-DSA-44 over memo/ref for one recipient) and the L2 transfer (ML-DSA-44). Execution ignores the sealed post; the batch's data hash commits to it.</div>
   </section>
 
   <aside class="side">
+    <section class="card alerts">
+      <h2>Inbox alerts <span class="pill" id="alert-level">–</span></h2>
+      <div id="alerts"><div class="mute">…</div></div>
+    </section>
+    <section class="card forge">
+      <h2>Verify settlement receipt</h2>
+      <textarea id="forge-json" placeholder='paste receipt JSON (or drop evidence/receipt-*.json contents)'></textarea>
+      <div class="actions">
+        <button id="forge-go">Verify + forge digit</button>
+        <button class="ghost" id="forge-clear">Clear</button>
+      </div>
+      <div class="result mute" id="forge-out">checks the receipt against the chain, then flips one hex digit of the state root and expects rejection</div>
+    </section>
     <section class="card">
       <h2>L2 balances</h2>
       <table><tbody id="l2"></tbody></table>
@@ -148,11 +168,18 @@ async function loadOverview() {
   $("s-inbox").textContent = `${o.inbox.consumed} / ${o.inbox.head}`;
   const fin = o.batches.filter((b) => cls(b.status) === "ok").length, rej = o.batches.filter((b) => cls(b.status) === "bad").length;
   $("s-batches").textContent = `${fin} · ${o.batches.length - fin - rej} · ${rej}`;
-  $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr>
+  $("batches").innerHTML = o.batches.slice().reverse().map((b) => {
+    const settle = b.settlement || nice(b.status);
+    const val = b.validity || (b.verified === true ? "reexec_ok" : b.verified === false ? "mismatch" : "unchecked");
+    const valCls = val === "reexec_ok" ? "ok" : val === "mismatch" ? "bad" : "mute";
+    const rowCls = b.scary ? ' style="background:#fdf1f0"' : "";
+    return `<tr${rowCls}>
     <td class="mono">${b.index}</td>
-    <td><span class="pill ${cls(b.status)}">${esc(nice(b.status))}</span>${b.verified === true ? ' <span class="ok" title="re-executed by our watchtower">✓</span>' : b.verified === false ? ' <span class="pill bad">FRAUD</span>' : ""}</td>
+    <td><span class="pill ${cls(b.status)}">${esc(settle)}</span></td>
+    <td><span class="pill ${valCls}">${esc(val)}</span>${b.scary ? ' <span class="pill bad">scary</span>' : ""}</td>
     <td class="mono">${esc(short(b.root, 10, 8))}</td><td class="num">${b.posts}</td>
-    <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`;
+    <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`;
+  }).join("") || `<tr><td colspan="7" class="mute">no batches yet</td></tr>`;
   $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;
   $("l2").innerHTML = o.accounts.map((a) => `<tr><td><b>${esc(a.owner)}</b> <span class="mono mute">${esc(short(a.id, 6, 4))}</span></td><td class="num">${q(a.balance)} QOR</td><td class="mute num">nonce ${a.nonce}</td></tr>`).join("") || `<tr><td class="mute">after the first batch</td></tr>`;
   $("parties").innerHTML = o.parties.map((p) => `<tr><td><b>${p.role}</b></td><td class="mono">${esc(short(p.address, 9, 5))}</td><td class="num">${q(p.balance)}</td>
@@ -162,14 +189,15 @@ async function loadOverview() {
 function inboxRow(r) {
   let body = "";
   if (r.type === "sealed") {
-    body = `<div>Sealed instruction · ${(r.size / 1024).toFixed(1)} KB · ML-KEM-1024 → ${r.recipients.map(esc).join(", ")}
+    body = `<div>Sealed instruction${r.signed ? " · <span class=\"cy\">payer-signed</span>" : ""} · ${(r.size / 1024).toFixed(1)} KB · ML-KEM-1024 → ${r.recipients.map(esc).join(", ")}
       · for L2 tx <span class="mono">${esc(short(r.txHash))}</span> ${r.bound ? '<span class="ok">bound ✓</span>' : `<span class="warn">unbound: ${esc(r.unboundReason)}</span>`}</div>`;
     if (view === "public" || (!r.opened && !r.openError)) body += `<div class="cipher">…${esc(r.tail)}</div>`;
     if (r.opened) {
       const o = r.opened;
+      const sig = o.checks?.payerSig === true ? " · payerSig ✓" : o.checks?.payerSig === false ? " · payerSig ✗" : "";
       body += `<div class="opened ${o.valid ? "" : "badopen"}"><span class="ref">${esc(o.ref || "no ref")}</span> · ${esc(o.payer)} → ${esc(o.payee && o.payee.startsWith("qor1") ? short(o.payee, 9, 5) : o.payee)} · <b>${q(o.amount)} QOR</b> (${esc(o.kind)})
         ${o.memo ? `<div>“${esc(o.memo)}”</div>` : ""}
-        <div class="${o.valid ? "ok" : "bad"}" style="font-size:12px">${o.valid ? "✓ reconciled with the L2 transaction: same hash, same poster, same amount and payee" : "✗ " + esc(JSON.stringify(o.checks))}</div></div>`;
+        <div class="${o.valid ? "ok" : "bad"}" style="font-size:12px">${o.valid ? "✓ reconciled with the L2 transaction: same hash, same poster, same amount and payee" + sig : "✗ " + esc(JSON.stringify(o.checks))}</div></div>`;
     }
     if (r.openError) body += `<div class="opened badopen">cannot open: ${esc(r.openError)}</div>`;
   } else if (r.type === "l2") {
@@ -191,7 +219,37 @@ async function loadInbox() {
   $("inbox").innerHTML = d.rows.map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`;
   const total = d.coverage.sealed + d.coverage.bare;
   $("s-cover").textContent = total ? `${d.coverage.sealed} / ${total}` : "–";
+  const lvl = d.alertLevel || "ok";
+  $("alert-level").textContent = lvl;
+  $("alert-level").className = `pill ${lvl === "ok" ? "ok" : lvl === "warn" ? "warn" : "bad"}`;
+  $("alerts").innerHTML = (d.alerts || []).map((a) =>
+    `<div class="a"><span class="${a.level === "ok" ? "ok" : a.level === "warn" ? "warn" : "bad"}">${esc(a.code)}</span>
+      ${a.seq != null ? `<span class="mono mute">#${a.seq}</span> ` : ""}${esc(a.message)}</div>`
+  ).join("") || `<div class="mute">no alerts</div>`;
 }
+
+async function verifyReceipt() {
+  const raw = $("forge-json").value.trim();
+  if (!raw) { $("forge-out").innerHTML = '<span class="warn">paste a receipt JSON first</span>'; return; }
+  let body;
+  try { body = JSON.parse(raw); } catch (e) { $("forge-out").innerHTML = `<span class="bad">not JSON: ${esc(e.message)}</span>`; return; }
+  $("forge-out").textContent = "checking…";
+  try {
+    const r = await (await fetch("/api/verify-receipt", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) })).json();
+    if (r.error) throw new Error(r.error);
+    const matrix = (r.forgeMatrix || []).map((m) =>
+      `<div class="mono" style="font-size:11px">${esc(m.id)} · ${esc(m.label)} → expect <b>${esc(m.expectFail)}</b>${m.changed ? "" : " <span class=bad>(noop)</span>"}</div>`
+    ).join("");
+    $("forge-out").innerHTML = `batch ${esc(r.batchIndex)} · root <span class="mono">${esc(short(r.stateRoot, 10, 8))}</span><br>
+      receipt: <span class="${r.valid ? "ok" : "bad"}">${r.valid ? "VALID" : "NOT VALID"}</span>${r.pruned ? " (retention-gated anchor fallback)" : ""}${r.prunedReason ? ` · ${esc(r.prunedReason)}` : ""}${r.reason ? ` · ${esc(r.reason)}` : ""}<br>
+      forged digit: <span class="${r.forgeRejected ? "ok" : "bad"}">${r.forgeRejected ? "rejected ✓" : "still VALID ✗"}</span>
+      <div style="margin-top:8px">${matrix}</div>`;
+  } catch (e) {
+    $("forge-out").innerHTML = `<span class="bad">${esc(e.message)}</span>`;
+  }
+}
+$("forge-go").onclick = verifyReceipt;
+$("forge-clear").onclick = () => { $("forge-json").value = ""; $("forge-out").textContent = "checks the receipt against the chain, then flips one hex digit of the state root and expects rejection"; };
 
 async function tick() {
   try { await Promise.all([loadOverview(), loadInbox()]); $("err").style.display = "none"; }

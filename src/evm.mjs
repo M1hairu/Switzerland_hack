@@ -22,6 +22,7 @@ import { CHAIN, DIR, rdk, ensureDir } from "./lib.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 export const ARTIFACT = () => JSON.parse(readFileSync(path.join(ROOT, "contracts", "out", "BergwachtSettlement.json"), "utf8"));
+export const ARTIFACT_EXIT = () => JSON.parse(readFileSync(path.join(ROOT, "contracts", "out", "BergwachtExitVault.json"), "utf8"));
 const FILE = path.join(DIR, "settler.json");
 const REST = rdk.network.endpoints.rest;
 const RPC = rdk.network.endpoints.rpc;
@@ -38,7 +39,7 @@ export async function settler() {
   if (!existsSync(FILE)) writeFileSync(FILE, JSON.stringify({ role: "settler", network: CHAIN, mnemonic: generateMnemonic() }, null, 2), { mode: 0o600 });
   const j = JSON.parse(readFileSync(FILE, "utf8"));
   const u = await deriveUnifiedAccount(j.mnemonic, 0);
-  return { ...u, contract: j.contract, file: j };
+  return { ...u, contract: j.contract, exitVault: j.exitVault, file: j };
 }
 
 export function saveSettler(patch) {

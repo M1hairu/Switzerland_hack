@@ -1,0 +1,236 @@
+{
+  "abi": [
+    {
+      "inputs": [
+        {
+          "internalType": "address[]",
+          "name": "creators",
+          "type": "address[]"
+        }
+      ],
+      "stateMutability": "nonpayable",
+      "type": "constructor"
+    },
+    {
+      "inputs": [],
+      "name": "BadSignature",
+      "type": "error"
+    },
+    {
+      "inputs": [],
+      "name": "NotCreator",
+      "type": "error"
+    },
+    {
+      "anonymous": false,
+      "inputs": [
+        {
+          "indexed": true,
+          "internalType": "address",
+          "name": "creator",
+          "type": "address"
+        },
+        {
+          "indexed": false,
+          "internalType": "string",
+          "name": "layerId",
+          "type": "string"
+        },
+        {
+          "indexed": true,
+          "internalType": "uint64",
+          "name": "batchIndex",
+          "type": "uint64"
+        },
+        {
+          "indexed": false,
+          "internalType": "bytes32",
+          "name": "stateRoot",
+          "type": "bytes32"
+        }
+      ],
+      "name": "Attested",
+      "type": "event"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "creator",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "layerId",
+          "type": "string"
+        },
+        {
+          "internalType": "uint64",
+          "name": "batchIndex",
+          "type": "uint64"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "stateRoot",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "uint8",
+          "name": "v",
+          "type": "uint8"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "r",
+          "type": "bytes32"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "s",
+          "type": "bytes32"
+        }
+      ],
+      "name": "attest",
+      "outputs": [],
+      "stateMutability": "nonpayable",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "creator",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "layerId",
+          "type": "string"
+        },
+        {
+          "internalType": "uint64",
+          "name": "batchIndex",
+          "type": "uint64"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "stateRoot",
+          "type": "bytes32"
+        }
+      ],
+      "name": "digest",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "",
+          "type": "address"
+        }
+      ],
+      "name": "isCreator",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "creator",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "layerId",
+          "type": "string"
+        },
+        {
+          "internalType": "uint64",
+          "name": "batchIndex",
+          "type": "uint64"
+        },
+        {
+          "internalType": "bytes32",
+          "name": "stateRoot",
+          "type": "bytes32"
+        }
+      ],
+      "name": "isSettled",
+      "outputs": [
+        {
+          "internalType": "bool",
+          "name": "",
+          "type": "bool"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "address",
+          "name": "creator",
+          "type": "address"
+        },
+        {
+          "internalType": "string",
+          "name": "layerId",
+          "type": "string"
+        },
+        {
+          "internalType": "uint64",
+          "name": "batchIndex",
+          "type": "uint64"
+        }
+      ],
+      "name": "key",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "pure",
+      "type": "function"
+    },
+    {
+      "inputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "name": "roots",
+      "outputs": [
+        {
+          "internalType": "bytes32",
+          "name": "",
+          "type": "bytes32"
+        }
+      ],
+      "stateMutability": "view",
+      "type": "function"
+    }
+  ],
+  "bytecode": "0x6080604052346100ef576106ea8038038061001981610107565b9283398101906020818303126100ef578051906001600160401b0382116100ef570181601f820112156100ef578051916001600160401b0383116100f3578260051b9160208061006a818601610107565b8096815201938201019182116100ef57602001915b8183106100cf57835f5b81518110156100c057600190818060a01b0360208260051b85010151165f525f60205260405f208260ff1982541617905501610089565b6040516105bd908161012d8239f35b82516001600160a01b03811681036100ef5781526020928301920161007f565b5f80fd5b634e487b7160e01b5f52604160045260245ffd5b6040519190601f01601f191682016001600160401b038111838210176100f35760405256fe60806040526004361015610011575f80fd5b5f3560e01c8063108d53ae1461019957806319d2c7751461017d57806387c7999c1461012b5780638ea3e196146100c5578063ae6dead71461009b5763efd460651461005b575f80fd5b34610097576020366003190112610097576001600160a01b0361007c610325565b165f525f602052602060ff60405f2054166040519015158152f35b5f80fd5b34610097576020366003190112610097576004355f526001602052602060405f2054604051908152f35b34610097576060366003190112610097576100de610325565b60243567ffffffffffffffff8111610097573660238201121561009757602091610115610123923690602481600401359101610413565b61011d610369565b91610525565b604051908152f35b3461009757602061014e61015461014136610380565b9591939290933691610413565b90610525565b5f52600182528060405f2054149081610173575b506040519015158152f35b9050151582610168565b3461009757602061012361019036610380565b93929092610459565b346100975760e0366003190112610097576101b2610325565b60243567ffffffffffffffff8111610097576101d290369060040161033b565b906101db610369565b6064359060843560ff8116809103610097575f608060209261020086868a8a8d610459565b906040519182528482015260a435604082015260c435606082015282805260015afa1561031a575f516001600160a01b03168015908115610306575b5080156102e4575b6102d5577f9d5c81ef2c01d43b8d0f315854b033263a3e3d0a56fbe616fd0dd5318970dd269267ffffffffffffffff82869461028d606095610287368988610413565b8b610525565b5f5260016020528060405f205560405195869460408652816040870152868601375f848901860152602084015216956001600160a01b031694601f01601f19168101030190a3005b6393687c0b60e01b5f5260045ffd5b506001600160a01b0385165f9081526020819052604090205460ff1615610244565b6001600160a01b038716141590508661023c565b6040513d5f823e3d90fd5b600435906001600160a01b038216820361009757565b9181601f840112156100975782359167ffffffffffffffff8311610097576020838186019501011161009757565b6044359067ffffffffffffffff8216820361009757565b906080600319830112610097576004356001600160a01b038116810361009757916024359067ffffffffffffffff8211610097576103c09160040161033b565b909160443567ffffffffffffffff81168103610097579060643590565b90601f8019910116810190811067ffffffffffffffff8211176103ff57604052565b634e487b7160e01b5f52604160045260245ffd5b92919267ffffffffffffffff82116103ff576040519161043d601f8201601f1916602001846103dd565b829481845281830111610097578281602093845f960137010152565b939167ffffffffffffffff91610470913691610413565b60208151910120926040519360208501957f3d473938da77fd0c35021066b9ad8d23f6c61e8f47dc2a93bad4168a64d0758d875246604087015230606087015260018060a01b0316608086015260a08501521660c083015260e082015260e081526104dd610100826103dd565b51902060405160208101917f19457468657265756d205369676e6564204d6573736167653a0a3332000000008352603c820152603c815261051f605c826103dd565b51902090565b919060a061051f91602067ffffffffffffffff60405195869383850198600180881b03168952606060408601528051938491826080880152018686015e5f858486010152166060830152601f801991011681010301601f1981018352826103dd56fea2646970667358221220f7e42b6c39988d232ee1ad7ee71f66f009b39e1f8994195d9486208d3e7e784064736f6c634300081c0033",
+  "compiler": "0.8.28+commit.7893614a.Emscripten.clang"
+}

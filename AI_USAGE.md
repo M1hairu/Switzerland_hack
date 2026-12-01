@@ -30,8 +30,8 @@ how the output was checked.
 - `npm test`: offline tests for sealing, opening by each recipient, refusal for outsiders,
   tamper detection, binding to the rollup id, front-running and pairing rules, and identical
   state roots with or without sealed posts.
-- The watchtower was run read-only against other teams' live testnet rollups; every batch it
-  re-executed matched the published roots.
+- The watchtower was run read-only against public testnet rollups; every batch it re-executed
+  matched the published roots.
 - The threat model's statements about the envelope format were checked against the RDK's
   `sealEnvelope` source (fresh content key, AES-256-GCM with the header as associated data,
   per-recipient key wrap from the ML-KEM-1024 shared secret bound to chain, rollup, epoch and

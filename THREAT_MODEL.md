@@ -44,7 +44,9 @@ This document lists what we protect, against whom, how, and what we do **not** p
   honest qledger-v1 batches on the testnet, so we do not use it.) A batch is marked checked only
   after the check succeeded; a fraudulent batch is never applied, so later batches are judged on
   the honest state.
-- **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
+- **Demo:** `bergwacht cheat [--lie stateRoot|withdrawalsRoot]` flips one bit of an honest root;
+  `bergwacht watch` builds a fraud proof, checks it locally, and `challengeBatch`es with retry.
+  Offline twin: `node scripts/demo-fraud.mjs` → `evidence/fraud-drill.json` (both lie shapes).
 - **Residual:** safety needs at least one honest, live watchtower within the window. The testnet
   already runs independent ones, and anyone can run ours.
 
@@ -65,9 +67,11 @@ This document lists what we protect, against whom, how, and what we do **not** p
 
 - **Mitigation:** `verifySettlementReceipt` re-reads everything from QoreChain and trusts nothing
   in the file: rollup-to-layer binding, batch state root, anchor on chain, creator key read from
-  chain, ML-DSA-87 signature over the anchor, chain id. `bergwacht receipt` shows that changing one
-  hex digit makes it invalid. Receipts committed in `evidence/` can be checked by anyone with
-  `bergwacht verify`.
+  chain, ML-DSA-87 signature over the anchor, chain id. After the chain drops batch metadata,
+  `verifyReceiptDurable` only falls back to a multilayer anchor when the 404 passes the retention
+  gate (`batchPrunedReason`: anchor age ≥ `finalized_batch_retention_blocks`). Young 404s are
+  refused. The dashboard forge matrix flips stateRoot / batchIndex / rollupId / chainId / signature
+  and expects each check to fail. Receipts in `evidence/` are checked with `bergwacht verify`.
 
 ### T5. Harvest-now-decrypt-later on payment details
 
@@ -119,8 +123,10 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 ### T8. Key substitution (sealing to an attacker's ML-KEM key)
 
 - **Mitigation:** recipients' ML-KEM-1024 keys are read from QoreChain's KEM registry, written
-  by a transaction hybrid-signed by the owner's account. The envelope records each recipient's key
-  fingerprint, and `bergwacht keys` checks the on-chain key against the local one.
+  by a transaction hybrid-signed by the owner's account. Before sealing, `assertRecipientsBound`
+  (`src/recipient-bind.mjs`) refuses encryption if any encapsulation key differs from the live
+  registry. The envelope records each recipient's key fingerprint, and `bergwacht keys` checks the
+  on-chain key against the local one.
 - **Rotation drill** (`bergwacht rotate auditor`): the auditor registers a new ML-KEM-1024 key on
   chain; payers read the registry, so new instructions go to the new key; the old key is archived
   so old instructions stay readable; the watchtower flags any payment sealed to the retired key
@@ -155,6 +161,13 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   and must include the hybrid signature extension"), and no fee is taken. Inside the rollup, L2
   accounts are ML-DSA-44 only, so the classical key cannot sign for them. Sealed instructions use
   ML-KEM-1024 only.
+- **EVM contrast:** production `BergwachtSettlement` and `BergwachtExitVault` use `pqcVerify`
+  (ML-DSA-87) only. Demo twins `ClassicalSettlement` (attest) and `ClassicalExit` (pays liquidity)
+  use `ecrecover` — a broken classical key invents roots / drains the twin. CBOM (`npm run cbom`)
+  fails if production contracts grow a classical verifier or classical precompile address.
+- **Instant exit residual:** the LP / quorum that fronts an exit before finality bears bad-batch
+  risk; the user withdrawing to `exitAddressOf(payout)` does not. Off-chain `fastexit` remains the
+  bank-send path when the vault is undeployed.
 - **Residual:** an account that never registered a PQC key is still classical-only until it does;
   `src/wallet.mjs` registers the ML-DSA-87 key (with proof of possession) before the first
   transaction of every Bergwacht account.

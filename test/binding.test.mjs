@@ -78,3 +78,22 @@ test("no link → instruction does not bind", () => {
   assert.equal(r.pairs.length, 0);
   assert.match(r.unbound[0].reason, /linked/);
 });
+
+test("same L1 tx hash on sealed+tx → binds with sameL1Tx; different hashes → unbound", () => {
+  const t0 = pay(0, 500_000);
+  const h = "aa".repeat(32);
+  const ok = run([
+    dep(ana, 3_000_000), link(ana, W.ana),
+    { poster: W.ana, payload: seal(t0, "ATOM"), txHash: h },
+    { poster: W.ana, payload: t0, txHash: h },
+  ]);
+  assert.equal(ok.pairs.length, 1);
+  assert.equal(ok.pairs[0].sameL1Tx, true);
+  const bad = run([
+    dep(ana, 3_000_000), link(ana, W.ana),
+    { poster: W.ana, payload: seal(t0, "SPLIT"), txHash: "bb".repeat(32) },
+    { poster: W.ana, payload: t0, txHash: "cc".repeat(32) },
+  ]);
+  assert.equal(bad.pairs.length, 0);
+  assert.match(bad.unbound[0].reason, /another L1 transaction/);
+});

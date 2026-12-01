@@ -37,12 +37,14 @@ contract BergwachtSettlement {
         bytes32 stateRoot;
         uint64 txCount;
         uint64 attestedAt;
+        bool conflicted; // true if a later valid attest tried a different root for the same key
     }
 
     /// keccak256(creator, layerId, batchIndex) => settled batch
     mapping(bytes32 => Settled) public settled;
 
     event Attested(address indexed creator, string layerId, uint64 indexed batchIndex, bytes32 stateRoot);
+    event Conflict(address indexed creator, string layerId, uint64 indexed batchIndex, bytes32 firstRoot, bytes32 otherRoot);
     event BalanceProven(address indexed creator, string layerId, uint64 indexed batchIndex, bytes32 indexed account, uint64 balance, uint64 atLeast);
 
     error KeyNotRegistered();
@@ -51,6 +53,7 @@ contract BergwachtSettlement {
     error NotSettled();
     error BadWitness();
     error BelowThreshold();
+    error Conflicted();
 
     constructor(string memory chainId_) {
         chainId = chainId_;
@@ -93,8 +96,25 @@ contract BergwachtSettlement {
         if (!proven) revert PossessionNotProven();
         bytes memory message = anchorMessage(layerId, batchIndex, stateRoot, validatorSetHash, txCount);
         if (!PQC_VERIFY.pqcVerify(pubkey, signature, message)) revert BadAnchorSignature();
-        settled[key(creator, layerId, batchIndex)] = Settled(stateRoot, txCount, uint64(block.number));
-        emit Attested(creator, layerId, batchIndex, stateRoot);
+        bytes32 k = key(creator, layerId, batchIndex);
+        Settled storage s = settled[k];
+        if (s.stateRoot != bytes32(0) && s.stateRoot != stateRoot) {
+            s.conflicted = true;
+            emit Conflict(creator, layerId, batchIndex, s.stateRoot, stateRoot);
+            return;
+        }
+        if (s.stateRoot == bytes32(0)) {
+            settled[k] = Settled(stateRoot, txCount, uint64(block.number), false);
+            emit Attested(creator, layerId, batchIndex, stateRoot);
+        }
+    }
+
+    /// True when this exact root was attested and never conflicted.
+    function isSettled(address creator, string calldata layerId, uint64 batchIndex, bytes32 stateRoot)
+        external view returns (bool)
+    {
+        Settled memory s = settled[key(creator, layerId, batchIndex)];
+        return s.stateRoot == stateRoot && s.stateRoot != bytes32(0) && !s.conflicted;
     }
 
     // ---------------------------------------------------------------- qledger-v1 state tree
@@ -152,6 +172,7 @@ contract BergwachtSettlement {
     ) external returns (bool) {
         Settled memory s = settled[key(creator, layerId, batchIndex)];
         if (s.stateRoot == bytes32(0)) revert NotSettled();
+        if (s.conflicted) revert Conflicted();
         if (accountRoot(id, balance, nonce, bitmap, siblings) != s.stateRoot) revert BadWitness();
         if (balance < atLeast) revert BelowThreshold();
         emit BalanceProven(creator, layerId, batchIndex, id, balance, atLeast);

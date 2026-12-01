@@ -9,13 +9,17 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decodeQledgerTx, kemKeyFingerprint, qledgerAccountId } from "@qorechain/rdk";
 import {
-  CHAIN, EXPLORER, rest, ROLES, USERS, hasAccount, loadAccount, kemKeys, kemKeyring, l2Keys, l2Owner, state, rollupId,
+  CHAIN, EXPLORER, rest, rdk, ROLES, USERS, hasAccount, loadAccount, kemKeys, kemKeyring, l2Keys, l2Owner, state, rollupId,
   LOG_FILE, bytesToHex,
 } from "./lib.mjs";
 import { Replayer } from "./watchtower.mjs";
 import { replayDetailed, isLinkPost, QledgerLedger } from "./replay.mjs";
 import { parseInstructionPost, openInstruction, pairInstructions, l2TxHash } from "./sealed.mjs";
 import { entriesBetween } from "./inbox.mjs";
+import { paymentFinality } from "./finality.mjs";
+import { verifyReceiptDurable, withValidityAxis } from "./receipt.mjs";
+import { inboxAlerts, alertLevel } from "./alerts.mjs";
+import { runForgeMatrix } from "./forge.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT ?? 8787);
@@ -70,7 +74,14 @@ async function overview() {
     shared: Boolean(state.shared), sinceSeq: sinceSeq(),
     batches: batches.filter((b) => b.inboxEnd > sinceSeq()).sort((x, y) => x.submittedAt - y.submittedAt).slice(-30).map((b) => {
       const v = replayer(id).verdicts.get(`${b.batchIndex}@${b.submittedAt}`);
-      return { index: b.batchIndex, status: b.status, root: b.stateRoot, posts: b.txCount, submittedAt: b.submittedAt, finalizedAt: b.finalizedAt, inboxStart: b.inboxStart, inboxEnd: b.inboxEnd, verified: v ? (v.rejected ? null : v.valid) : null };
+      const verified = v ? (v.rejected ? null : v.valid) : null;
+      const validity = v?.rejected ? "unchecked" : v ? (v.valid ? "reexec_ok" : "mismatch") : "unchecked";
+      const axis = withValidityAxis({ settlement: b.status, validity });
+      return {
+        index: b.batchIndex, status: b.status, root: b.stateRoot, posts: b.txCount,
+        submittedAt: b.submittedAt, finalizedAt: b.finalizedAt, inboxStart: b.inboxStart, inboxEnd: b.inboxEnd,
+        verified, settlement: axis.settlement, validity: axis.validity, scary: axis.scary,
+      };
     }),
     accounts, parties, events: readEvents(),
   };
@@ -93,7 +104,7 @@ async function inboxView(view) {
     if (isLinkPost(e.payload)) return { ...base, type: "link", linked: [...ctx.links.entries()].some(([, w]) => w === e.poster) };
     const s = parseInstructionPost(e.payload);
     if (s) {
-      const row = { ...base, type: "sealed", txHash: bytesToHex(s.txHash), recipients: s.members.map((m) => who(m) ?? m), tail: bytesToHex(e.payload.slice(-48)), bound: pairAt.has(i), unboundReason: unboundAt.get(i) ?? null };
+      const row = { ...base, type: "sealed", signed: Boolean(s.signed), txHash: bytesToHex(s.txHash), recipients: s.members.map((m) => who(m) ?? m), tail: bytesToHex(e.payload.slice(-48)), bound: pairAt.has(i), unboundReason: unboundAt.get(i) ?? null };
       if (auditor) {
         try {
           const p = pairAt.get(i);
@@ -102,7 +113,7 @@ async function inboxView(view) {
             try { o = openInstruction({ chainId: CHAIN, rollupId: id, post: s, member: auditor.member, decapsulationKey: kp.secretKey, txBytes: p?.txBytes }); break; } catch (e) { err = e; }
           }
           if (!o) throw err;
-          row.opened = { ...o.body, valid: p ? o.valid : false, checks: o.checks };
+          row.opened = { ...o.body, valid: p ? o.valid : false, checks: o.checks, signed: o.signed };
         } catch (err) {
           row.openError = String(err.message).slice(0, 120);
         }
@@ -117,7 +128,12 @@ async function inboxView(view) {
     }
     return { ...base, type: "other" };
   });
-  return { view, head: inbox.headSequence, consumed: inbox.consumedSequence, rows: rows.reverse(), coverage: { sealed: pairs.length, bare: bareTxs.length, unbound: unbound.length } };
+  const alerts = inboxAlerts({ pairs, unbound, bareTxs }, entries);
+  return {
+    view, head: inbox.headSequence, consumed: inbox.consumedSequence, rows: rows.reverse(),
+    coverage: { sealed: pairs.length, bare: bareTxs.length, unbound: unbound.length },
+    alerts, alertLevel: alertLevel(alerts),
+  };
 }
 
 /** The sender's L2 account id, derived from its ML-DSA-44 public key. */
@@ -133,6 +149,44 @@ http.createServer(async (req, res) => {
   try {
     if (url.pathname === "/api/overview") return json(res, 200, await overview());
     if (url.pathname === "/api/inbox") return json(res, 200, await inboxView(url.searchParams.get("view") === "auditor" ? "auditor" : "public"));
+    if (url.pathname === "/api/finality") {
+      const id = rollupId();
+      const inbox = await rest.getInbox(id);
+      const entries = await entriesBetween(id, sinceSeq(), inbox.headSequence);
+      const ctx = replayDetailed({ chainId: CHAIN, rollupId: id }, new QledgerLedger(), entries);
+      const pairing = pairInstructions(entries, { executed: ctx.executed, links: ctx.links });
+      const batches = await rest.listBatches(id);
+      const tip = await replayer(id).sync().catch(() => ({ verdicts: new Map() }));
+      return json(res, 200, paymentFinality(pairing, entries, batches, tip.verdicts));
+    }
+    if (url.pathname === "/api/verify-receipt" && req.method === "POST") {
+      const chunks = [];
+      for await (const c of req) chunks.push(c);
+      let receipt;
+      try { receipt = JSON.parse(Buffer.concat(chunks).toString("utf8")); }
+      catch { return json(res, 400, { error: "body must be JSON settlement receipt" }); }
+      if (receipt?.receipt) receipt = receipt.receipt;
+      const forged = {
+        ...receipt,
+        stateRoot: typeof receipt.stateRoot === "string" && receipt.stateRoot.length
+          ? receipt.stateRoot.slice(0, -1) + (receipt.stateRoot.endsWith("0") ? "1" : "0")
+          : receipt.stateRoot,
+      };
+      const [v, vf] = await Promise.all([
+        verifyReceiptDurable(receipt, { client: rdk }),
+        verifyReceiptDurable(forged, { client: rdk }),
+      ]);
+      const matrix = runForgeMatrix(receipt).map(({ id, label, expectFail, changed }) => ({ id, label, expectFail, changed }));
+      return json(res, 200, {
+        valid: v.valid, pruned: Boolean(v.pruned), prunedReason: v.prunedReason ?? null, reason: v.reason ?? null,
+        forgeRejected: !vf.valid,
+        forgedValid: vf.valid,
+        forgeMatrix: matrix,
+        batchIndex: receipt.batchIndex ?? null,
+        stateRoot: receipt.stateRoot ?? null,
+        axis: withValidityAxis({ settlement: "final", validity: v.valid ? "reexec_ok" : "mismatch", receipt }),
+      });
+    }
     if (url.pathname === "/" || url.pathname === "/index.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       return res.end(readFileSync(path.join(ROOT, "web", "index.html")));

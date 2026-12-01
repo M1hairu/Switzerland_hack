@@ -1,0 +1,47 @@
+{
+  "type": "bergwacht-fraud-drill",
+  "env": {
+    "chainId": "qorechain-diana",
+    "rollupId": "bergwacht-fraud-drill"
+  },
+  "posts": 3,
+  "withdrawals": 1,
+  "proofLen": 7978,
+  "honest": {
+    "stateRoot": "9edcce4024761fd14f98e2486db9960edf968ef8f53a9340ce4f8626e0ea31c1",
+    "withdrawalsRoot": "7c1c93e6b77e9f6406d970988beb8a083a9207e1e749ffecf75391ee61f7dec7"
+  },
+  "cases": [
+    {
+      "lie": "stateRoot",
+      "shape": "flip last byte of state root",
+      "claimed": {
+        "stateRoot": "9edcce4024761fd14f98e2486db9960edf968ef8f53a9340ce4f8626e0ea31c0",
+        "withdrawalsRoot": "7c1c93e6b77e9f6406d970988beb8a083a9207e1e749ffecf75391ee61f7dec7"
+      },
+      "honest": {
+        "stateRoot": "9edcce4024761fd14f98e2486db9960edf968ef8f53a9340ce4f8626e0ea31c1",
+        "withdrawalsRoot": "7c1c93e6b77e9f6406d970988beb8a083a9207e1e749ffecf75391ee61f7dec7"
+      },
+      "proofChecks": true,
+      "wouldChallenge": true
+    },
+    {
+      "lie": "withdrawalsRoot",
+      "shape": "honest state root, forged withdrawals root (when supported by submit path)",
+      "claimed": {
+        "stateRoot": "9edcce4024761fd14f98e2486db9960edf968ef8f53a9340ce4f8626e0ea31c1",
+        "withdrawalsRoot": "7c1c93e6b77e9f6406d970988beb8a083a9207e1e749ffecf75391ee61f7dec6"
+      },
+      "honest": {
+        "stateRoot": "9edcce4024761fd14f98e2486db9960edf968ef8f53a9340ce4f8626e0ea31c1",
+        "withdrawalsRoot": "7c1c93e6b77e9f6406d970988beb8a083a9207e1e749ffecf75391ee61f7dec7"
+      },
+      "proofChecks": true,
+      "wouldChallenge": true
+    }
+  ],
+  "ms": 235,
+  "generatedAt": "2026-12-01T21:51:58.466Z",
+  "note": "Offline twin of bergwacht cheat → watch: both lie shapes build a proof that checkQledgerFraud accepts; live challengeBatch needs an own rollup + watcher keys."
+}
