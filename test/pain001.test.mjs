@@ -54,12 +54,13 @@ test("QOR decimal uses a scale of 6; extra fraction digits, zero, a sign and ano
     ["10.50", 10_500_000n],
     ["0.000001", 1n],
     ["0001.2", 1_200_000n],
+    ["1.234567", 1_234_567n],
     ["18446744073709.551615", 18_446_744_073_709_551_615n],
   ];
   for (const [amount, uqor] of cases) {
     assert.equal(parsePain001(doc({ txs: tx("E2E-78", amount) })).amountUqor, uqor, amount);
   }
-  assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", "1.234567") })), /amount/);
+  assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", "1.2345678") })), /amount/);
   assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", "0") })), /positive|amount/);
   assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", "0.000000") })), /positive|amount/);
   assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", "-1.00") })), /amount/);
@@ -83,7 +84,11 @@ test("predefined entities decode once and never become a second transaction", ()
 
 test("a second CdtTrfTxInf is refused; one hidden in a comment is not a transaction", () => {
   assert.throws(() => parsePain001(doc({ extra: tx("E2E-2", "9.00", "Mallory") })), /second transaction/);
-  assert.throws(() => parsePain001(doc({ extra: "<CdtTrfTxInf/>" })), /second transaction/);
+  assert.throws(() => parsePain001(doc({ extra: "<CdtTrfTxInf />" })), /second transaction/);
+  const inHeader = doc().replace("<NbOfTxs>1</NbOfTxs>", `<NbOfTxs>1</NbOfTxs>${tx("E2E-HIDDEN", "4", "Mallory")}`);
+  assert.throws(() => parsePain001(inHeader), /second transaction/);
+  const onlyInHeader = doc({ txs: "" }).replace("<NbOfTxs>1</NbOfTxs>", `<NbOfTxs>1</NbOfTxs>${tx("E2E-78", "1.25")}`);
+  assert.throws(() => parsePain001(onlyInHeader), /CdtTrfTxInf/);
   assert.throws(() => parsePain001(doc({ txs: "" })), /CdtTrfTxInf/);
   const commented = parsePain001(doc({
     extra: `<!-- <CdtTrfTxInf><PmtId><EndToEndId>HIDDEN</EndToEndId></PmtId><Amt><InstdAmt Ccy="QOR">9</InstdAmt></Amt><Cdtr><Nm>Mallory</Nm></Cdtr></CdtTrfTxInf> -->`,
@@ -104,9 +109,9 @@ test("missing Amt, an amount outside Amt, and a namespaced document", () => {
   const loose = `<CdtTrfTxInf><PmtId><EndToEndId>E2E-78</EndToEndId></PmtId><InstdAmt Ccy="QOR">1.25</InstdAmt><Cdtr><Nm>Ben</Nm></Cdtr></CdtTrfTxInf>`;
   assert.throws(() => parsePain001(doc({ txs: loose })), /missing Amt/);
   const emptyAmt = `<CdtTrfTxInf><PmtId><EndToEndId>E2E-78</EndToEndId></PmtId><Amt></Amt><Cdtr><Nm>Ben</Nm></Cdtr></CdtTrfTxInf>`;
-  assert.throws(() => parsePain001(doc({ txs: emptyAmt })), /Amt|amount/);
+  assert.throws(() => parsePain001(doc({ txs: emptyAmt })), /missing Amt/);
   const twoAmt = `<CdtTrfTxInf><PmtId><EndToEndId>E2E-78</EndToEndId></PmtId><Amt><InstdAmt Ccy="QOR">1</InstdAmt></Amt><Amt><InstdAmt Ccy="QOR">2</InstdAmt></Amt><Cdtr><Nm>Ben</Nm></Cdtr></CdtTrfTxInf>`;
-  assert.throws(() => parsePain001(doc({ txs: twoAmt })), /Amt/);
+  assert.throws(() => parsePain001(doc({ txs: twoAmt })), /missing Amt/);
 
   const prefixed = `<?xml version="1.0"?>
 <ns:Document xmlns:ns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09">
@@ -165,8 +170,13 @@ test("input is capped at 64 KiB of UTF-8", () => {
 test("ids and names have ISO lengths; the tree must be the pain.001 shape", () => {
   assert.equal(parsePain001(doc({ txs: tx("E".repeat(35)) })).endToEndId, "E".repeat(35));
   assert.throws(() => parsePain001(doc({ txs: tx("E".repeat(36)) })), /EndToEndId/);
+  assert.throws(() => parsePain001(doc({ txs: tx("") })), /EndToEndId/);
+  const noId = `<CdtTrfTxInf><Amt><InstdAmt Ccy="QOR">1</InstdAmt></Amt><Cdtr><Nm>Ben</Nm></Cdtr></CdtTrfTxInf>`;
+  assert.throws(() => parsePain001(doc({ txs: noId })), /EndToEndId/);
   assert.equal(parsePain001(doc({ debtor: "N".repeat(140) })).debtorName, "N".repeat(140));
+  assert.equal(parsePain001(doc({ debtor: "🧀".repeat(71) })).debtorName, "🧀".repeat(71));
   assert.throws(() => parsePain001(doc({ debtor: "N".repeat(141) })), /Dbtr|name/);
+  assert.throws(() => parsePain001(doc({ debtor: "🧀".repeat(141) })), /Dbtr|name/);
   assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", "1.25", "") })), /Cdtr|name/);
   assert.throws(() => parsePain001(doc().replace("<Dbtr><Nm>Ana Alpenrose</Nm></Dbtr>", "")), /Dbtr/);
   assert.throws(() => parsePain001("<Document></Document>"), /CstmrCdtTrfInitn|payment|CdtTrfTxInf/);
@@ -176,9 +186,13 @@ test("ids and names have ISO lengths; the tree must be the pain.001 shape", () =
     'xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"',
     "xmlns=urn:iso",
   )), /attribute/);
+  assert.throws(() => parsePain001(doc({
+    txs: tx().replace('<InstdAmt Ccy="QOR">', '<InstdAmt Ccy="CHF" Ccy="QOR">'),
+  })), /attribute/);
   assert.equal(parsePain001(`\uFEFF${doc()}`).endToEndId, "E2E-78");
   assert.equal(parsePain001(doc().replace("<InstdAmt Ccy=\"QOR\">", "<InstdAmt\r\n Ccy=\"QOR\">")).amountUqor, 1_250_000n);
   assert.throws(() => parsePain001(doc({ debtor: `<w>${"<x>".repeat(40)}y${"</x>".repeat(40)}</w>` })), /depth/);
+  assert.throws(() => parsePain001(doc({ debtor: "Ana<x/>Rose" })), /Dbtr|name/);
   assert.throws(() => parsePain001(doc({ debtor: "Ana\u0000Rose" })), /character/);
   assert.throws(() => parsePain001(123), /string/);
   assert.throws(() => parsePain001(`${doc()}<!--`), /comment/);
