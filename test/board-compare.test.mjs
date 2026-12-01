@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { compareBoard, formatCompare } from "../src/board-compare.mjs";
+import { compareBoard, formatCompare, boardRoot, boardStatus } from "../src/board-compare.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 
 const idHash = (id) => createHash("sha256").update(id).digest("hex");
@@ -84,4 +84,22 @@ test("batch count alone decides: fewer batches differs, more (rejected) batches 
   assert.equal(compareBoard(snap(row("a")), snap(row("a", { batches: 2 }))).differ.length, 1);
   const r = compareBoard(snap(row("a")), snap(row("a", { batches: 4, rootBatch: 3, stateRoot: "q" })));
   assert.equal(r.advanced.length, 1); assert.equal(r.differ.length, 0);
+});
+
+test("boardRoot is the chain's own stateRoot for rootBatch, not a hash of our replay", () => {
+  const bs = [{ batchIndex: 1, stateRoot: "ab".repeat(32) }, { batchIndex: 2, stateRoot: "CD".repeat(32) }];
+  assert.deepEqual(boardRoot(bs, 2), { rootBatch: 2, stateRoot: "cd".repeat(32) });
+  assert.deepEqual(boardRoot(bs, 1), { rootBatch: 1, stateRoot: "ab".repeat(32) });
+  assert.deepEqual(boardRoot(bs, 9), {});
+  assert.deepEqual(boardRoot(bs, undefined), {});
+  assert.deepEqual(boardRoot([], 1), {});
+});
+
+test("boardStatus: 0 batches never says 'all roots match'; only batches with matching roots do", () => {
+  assert.doesNotMatch(boardStatus({ batches: 0, verified: 0, fraud: 0 }), /all roots match|verified|re-executed/);
+  assert.match(boardStatus({ batches: 0, verified: 0, fraud: 0 }), /0 batches: nothing to verify/);
+  assert.match(boardStatus({ batches: 3, verified: 3, fraud: 0 }), /3 batches re-executed, all roots match/);
+  assert.match(boardStatus({ batches: 3, verified: 2, fraud: 1 }), /1 FRAUD/);
+  assert.doesNotMatch(boardStatus({ batches: 3, verified: 2, fraud: 1 }), /all roots match/);
+  assert.equal(boardStatus({ note: "skipped x" }), "skipped x");
 });
