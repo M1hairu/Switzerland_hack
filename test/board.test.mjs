@@ -84,3 +84,15 @@ test("eventView adds qday only to qday events", () => {
   assert.ok(eventView(qday).qday);
   assert.equal(eventView({ kind: "tx" }).qday, undefined);
 });
+
+test("boardView: fraud counts alone, or ok=false alone, each make the row fraud", () => {
+  const v = boardView({ rows: [{ rollup: "x", fraud: 1, ok: true, verified: 1 }, { rollup: "y", fraud: 0, ok: false, verified: 1 }, { rollup: "z", fraud: 0, ok: true, verified: 1 }] });
+  assert.deepEqual(v.rows.map((r) => r.state), ["fraud", "fraud", "verified"]);
+});
+
+test("qdayView: an event without results or balance flag claims nothing", () => {
+  const v = qdayView({ kind: "qday" });
+  assert.equal(v.allRefused, false);
+  assert.equal(v.balanceUntouched, false);
+  assert.equal(qdayView({ kind: "qday", results: [{ what: "w", refused: true }], balanceUntouched: "yes" }).balanceUntouched, false);
+});
