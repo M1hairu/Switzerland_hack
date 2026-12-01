@@ -1,0 +1,903 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.054.001.08">
+  <BkToCstmrDbtCdtNtfctn>
+    <GrpHdr>
+      <MsgId>BW-bergwacht-1-mx5883ee</MsgId>
+      <CreDtTm>2026-12-01T21:46:12Z</CreDtTm>
+    </GrpHdr>
+    <Ntfctn>
+      <Id>bergwacht-1-ana</Id>
+      <CreDtTm>2026-12-01T21:46:12Z</CreDtTm>
+      <Acct>
+        <Id>
+          <Othr>
+            <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+          </Othr>
+        </Id>
+        <Ccy>QOR</Ccy>
+        <Ownr>
+          <Nm>Ana Alpenrose</Nm>
+        </Ownr>
+      </Acct>
+      <Ntry>
+        <NtryRef>5</NtryRef>
+        <Amt Ccy="QOR">0.75</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>BOOK</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0042</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.75</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0042</Ustrd>
+              <Ustrd>12 wheels Gruyere AOP, net 30</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 5, L2 tx SHA-256 679b2621628328614ac4cf8b5eae7df5f3b6d8733272083877b23ec91b73f845</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>9</NtryRef>
+        <Amt Ccy="QOR">0.3</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>BOOK</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>FX-mx54zukp</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.3</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>watcher</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>FX-mx54zukp</Ustrd>
+              <Ustrd>fast exit</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 9, L2 tx SHA-256 ee8f16a5b6b9ba65036f3a8f12d89619f5ab2e40b0d972ad725cfe355f4a4bd4</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>11</NtryRef>
+        <Amt Ccy="QOR">0.1</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0043</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.1</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0043</Ustrd>
+              <Ustrd>transport</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 11, L2 tx SHA-256 25fb1b0cbf164975be836a67298485bde90715697189baa88283299cb8996b1d</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>13</NtryRef>
+        <Amt Ccy="QOR">0.05</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0051</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.05</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0051</Ustrd>
+              <Ustrd>[opened with rotated-out key #1]</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 13, L2 tx SHA-256 72d882b851fd47cbedce10a73800422bd69fb54a1980c3ba0c2240f79341e47b</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>15</NtryRef>
+        <Amt Ccy="QOR">0.1</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0044</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.1</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0044</Ustrd>
+              <Ustrd>pallets</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 15, L2 tx SHA-256 05f2a126f55eccbc4586bac74bdb823d9ae6d29921e833b8f39f3a5352e59b24</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>17</NtryRef>
+        <Amt Ccy="QOR">0.01</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0045</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.01</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0045</Ustrd>
+              <Ustrd>escape hatch test</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 17, L2 tx SHA-256 d2fb1bf0012d5f6f3306f2101ba6d6d6549b150827f266f4c0f560168f29fe98</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>19</NtryRef>
+        <Amt Ccy="QOR">0.02</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0046</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.02</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0046</Ustrd>
+              <Ustrd>operator offline</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 19, L2 tx SHA-256 8931e10b62953e80bcca1c85ac6d42ab1715890384362c839147b313907b3ea3</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>21</NtryRef>
+        <Amt Ccy="QOR">0.01</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0047</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.01</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0047</Ustrd>
+              <Ustrd>race</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 21, L2 tx SHA-256 d8ce33e66db82b770ca91a3f323fbb3b6e13e2c7d927985bd4beac879f588090</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Ntfctn>
+    <Ntfctn>
+      <Id>bergwacht-1-ben</Id>
+      <CreDtTm>2026-12-01T21:46:12Z</CreDtTm>
+      <Acct>
+        <Id>
+          <Othr>
+            <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+          </Othr>
+        </Id>
+        <Ccy>QOR</Ccy>
+        <Ownr>
+          <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+        </Ownr>
+      </Acct>
+      <Ntry>
+        <NtryRef>5</NtryRef>
+        <Amt Ccy="QOR">0.75</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>BOOK</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0042</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.75</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0042</Ustrd>
+              <Ustrd>12 wheels Gruyere AOP, net 30</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 5, L2 tx SHA-256 679b2621628328614ac4cf8b5eae7df5f3b6d8733272083877b23ec91b73f845</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>7</NtryRef>
+        <Amt Ccy="QOR">0.25</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>BOOK</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>W-0007</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.25</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>W-0007</Ustrd>
+              <Ustrd>payroll top-up</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 7, L2 tx SHA-256 f4522874d8a0bce1fdd89cb4157d73bcafaaa950b8aa4fb5ee36ff33e8ea40c6</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>11</NtryRef>
+        <Amt Ccy="QOR">0.1</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0043</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.1</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0043</Ustrd>
+              <Ustrd>transport</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 11, L2 tx SHA-256 25fb1b0cbf164975be836a67298485bde90715697189baa88283299cb8996b1d</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>13</NtryRef>
+        <Amt Ccy="QOR">0.05</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0051</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.05</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0051</Ustrd>
+              <Ustrd>[opened with rotated-out key #1]</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 13, L2 tx SHA-256 72d882b851fd47cbedce10a73800422bd69fb54a1980c3ba0c2240f79341e47b</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>15</NtryRef>
+        <Amt Ccy="QOR">0.1</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0044</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.1</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0044</Ustrd>
+              <Ustrd>pallets</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 15, L2 tx SHA-256 05f2a126f55eccbc4586bac74bdb823d9ae6d29921e833b8f39f3a5352e59b24</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>17</NtryRef>
+        <Amt Ccy="QOR">0.01</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0045</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.01</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0045</Ustrd>
+              <Ustrd>escape hatch test</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 17, L2 tx SHA-256 d2fb1bf0012d5f6f3306f2101ba6d6d6549b150827f266f4c0f560168f29fe98</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>19</NtryRef>
+        <Amt Ccy="QOR">0.02</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0046</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.02</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0046</Ustrd>
+              <Ustrd>operator offline</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 19, L2 tx SHA-256 8931e10b62953e80bcca1c85ac6d42ab1715890384362c839147b313907b3ea3</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>21</NtryRef>
+        <Amt Ccy="QOR">0.01</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>INV-2026-0047</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.01</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Ustrd>INV-2026-0047</Ustrd>
+              <Ustrd>race</Ustrd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 21, L2 tx SHA-256 d8ce33e66db82b770ca91a3f323fbb3b6e13e2c7d927985bd4beac879f588090</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+    </Ntfctn>
+  </BkToCstmrDbtCdtNtfctn>
+</Document>

@@ -47,7 +47,7 @@ same inbox on QoreChain:
 
 | | Public: the L2 transaction | Private: the sealed instruction |
 |---|---|---|
-| Contains | amount, L2 accounts, nonce | invoice ref, memo, bank details, payee name |
+| Contains | amount, L2 accounts, nonce | RF creditor reference, memo, Travel Rule originator/beneficiary (IVMS101) |
 | Protected by | ML-DSA-44 signature (qledger-v1) | ML-KEM-1024 envelope to payer, payee, auditor |
 | Used for | re-execution, fraud proofs, withdrawals | reconciliation and audit |
 | Effect on the state root | yes | none: execution skips it |
@@ -113,6 +113,7 @@ that lifecycle and adds:
 | **Fast exit**: a liquidity provider pays at once against its own replay, signs an ML-DSA-87 receipt, collects after the window | wait one hour |
 | **EVM settlement check**: `BergwachtSettlement.sol` checks the anchor with `pqcVerify`, reads the creator key with `pqcKeyStatus`, then proves an L2 balance with a SHA-256 state witness | — |
 | **Network board**: our watchtower re-executes every based qledger-v1 rollup on the testnet | — |
+| **Compliance payloads**: ISO 11649 RF reference (mod-97 checked), FATF Travel Rule data in IVMS101 shape sealed in the instruction, ISO 20022 camt.054 export | — |
 | Dashboard: the same inbox in public view and auditor view | CLI only |
 
 ## Run it
@@ -122,7 +123,7 @@ bond 1,000, fees). Without that much, run on any existing based rollup: `bw use 
 
 ```sh
 npm install
-npm test                                   # offline tests: sealing, binding, replay/front-run, disclosure
+npm test                                   # offline tests: sealing, binding, replay/front-run, disclosure, compliance
 
 alias bw="node bin/bergwacht.mjs"
 bw init                                    # operator, watcher, auditor, ana, ben (keys in ~/.config/bergwacht, 0600)
@@ -135,12 +136,16 @@ bw deposit ana 5 && bw deposit ben 2
 bw watch                                   # second terminal: the watchtower
 npm run dashboard                          # third: http://127.0.0.1:8787
 
-bw pay ana ben 0.75 --ref INV-2026-0042 --memo "12 wheels Gruyere AOP, net 30"
+bw rf INV-2026-0042                        # ISO 11649 RF reference: RF73INV20260042 (print form RF73 INV2 0260 042)
+bw pay ana ben 0.75 --ref RF73INV20260042 --memo "12 wheels Gruyere AOP, net 30"
+                                           # an RF ref with a wrong check digit is refused before anything is sent;
+                                           # free refs (INV-2026-0042) still work; Travel Rule data sealed from profiles
 bw exit ben 0.25 --ref W-0007 --memo "payroll top-up"
 bw fastexit ana 0.3 && bw lp               # LP pays now, collects after the window
 bw peek                                    # what the public sees
 bw audit                                   # what the auditor sees, reconciled, with each payment's stage:
                                            #   posted → in batch → final → withdrawn (src/lifecycle.mjs)
+bw audit --iso20022                        # + ISO 20022 camt.054 XML to evidence/camt054-<rollup>.xml (`-` = stdout)
 bw batch                                   # settle on QoreChain (anchor signed with ML-DSA-87)
 bw cheat                                   # a wrong root: watched, proved, rejected, bond slashed
 
@@ -167,6 +172,40 @@ bw evidence                                # evidence/ONCHAIN.md from the event 
 
 `bw demo` runs pay → exit → peek → audit → batch → status in one go.
 
+### Compliance payloads
+
+What a bank or a VASP needs next to a payment, carried in the sealed instruction
+([`src/compliance.mjs`](src/compliance.mjs), pure functions; tests in `test/compliance.test.mjs`):
+
+- **ISO 11649 RF creditor reference** — the structured reference of the Swiss QR-bill (`SCOR`):
+  `RF` + 2 check digits + up to 21 letters/digits, ISO 7064 mod 97. Any `--ref` that starts with
+  `RF` and two digits must pass the check (spaces and lower case are normalised to the electronic
+  form); otherwise the payment is refused before a key is read. Other references stay free text,
+  up to 35 bytes (ISO 20022 `EndToEndId` is Max35Text). `bw rf <invoice>` makes one.
+- **FATF Travel Rule (R.16, EU TFR) in IVMS101 shape** — originator and beneficiary: a natural
+  person (family and given name, country of residence) or a legal person (legal name, LEI checked
+  with ISO 17442 mod 97, country of registration), plus the wallet address. Names come from
+  per-role profiles: `config/travel-rule-profiles.json` (fictional: "Ana Alpenrose", "Ben's
+  Fromagerie GmbH" with a made-up LEI `BERGWACHTDEMO0000019`), overridden by
+  `~/.config/bergwacht/profiles.json`. Sealed as a compact record (`{f,g,c,a}` / `{n,l,c,a}`)
+  that `toIvms101` expands to IVMS101 `originator.originatorPersons[]` /
+  `beneficiary.beneficiaryPersons[]` + `accountNumber[]` and back without loss. The auditor's view
+  flags a record whose originator wallet is not the wallet that signed the post.
+- **ISO 20022 camt.054** — `bw audit --iso20022` writes the reconciled payments as a
+  `BkToCstmrDbtCdtNtfctn` (camt.054.001.08 element names), one `Ntfctn` per user account: `Ntry`
+  with `Amt Ccy="QOR"`, `CdtDbtInd` from that account's side, `Sts` BOOK (final) or PDNG,
+  `Refs/EndToEndId` = the ref, `RmtInf/Strd/CdtrRefInf` (SCOR) for a valid RF ref, else
+  `RmtInf/Ustrd`, `RltdPties` with the Travel Rule names and wallet addresses. All user text is
+  XML-escaped; characters XML 1.0 cannot carry become U+FFFD. Sample from the live rollup:
+  [`evidence/camt054-bergwacht-1.xml`](evidence/camt054-bergwacht-1.xml).
+
+**Size.** Three ML-KEM-1024 ciphertexts already take ~5.4 KB of the 6 KiB a qledger-v1 post may
+have (`QLEDGER_MAX_POST_BYTES` = 6144; the chain's own per-message limit is 128 KiB, so 6 KiB is the
+one that binds). Every text limit is therefore counted in sealed (JSON-escaped) bytes: memo 280,
+ref 35, each natural-person name part 35, legal name 50, wallet address 64. The worst case —
+3 recipients, every limit reached, u64 amount and nonce — seals to **6,122 of 6,144 bytes**
+(tested).
+
 ## Layout
 
 ```
@@ -179,6 +218,8 @@ src/wallet.mjs        multi-message hybrid transactions (the atomic pair), bank 
 src/lifecycle.mjs     payment stages: posted → in batch → final → withdrawn
 src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
 src/disclose.mjs      disclosure tickets: make and check against the chain
+src/compliance.mjs    RF reference (ISO 11649), Travel Rule (IVMS101), camt.054 XML (ISO 20022)
+config/               fictional Travel Rule profiles for ana and ben
 src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
 contracts/            BergwachtSettlement.sol (pqcVerify, pqcKeyStatus, SHA-256 state witness)
 media/                cover, demo-video builder (scenes from real command output)
@@ -186,7 +227,7 @@ src/server.mjs        local dashboard API (127.0.0.1 only)
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
 test/                 node:test suite (offline)
 evidence/             settlement receipts anyone can verify
-THREAT_MODEL.md       assets, actors, 16 threats, residual risks
+THREAT_MODEL.md       assets, actors, 17 threats, residual risks
 ```
 
 ## Honest limits
@@ -195,7 +236,14 @@ THREAT_MODEL.md       assets, actors, 16 threats, residual risks
   possible. Hiding them needs zk settlement (QoreChain's `encapsulated` mode).
 - A payment without a sealed instruction is *reported* by the watchtower, not *rejected* by the
   chain: `qledger-v1` cannot see instructions.
-- Sealed posts must fit the inbox's 6 KiB limit: 3 recipients and a memo up to 280 bytes.
+- Sealed posts must fit the inbox's 6 KiB limit: 3 recipients, a memo up to 280 sealed bytes, and
+  Travel Rule names up to 35 (natural) / 50 (legal) bytes.
+- The camt.054 export uses ISO 20022 element names but is not a bank file: `QOR` is not an ISO 4217
+  currency, amounts carry up to 6 decimals (the schema allows 5), and the L2 tx hash (64 hex) goes
+  in `AddtlTxInf` because no Max35Text reference fits it. It has not been validated against the
+  official XSD.
+- Travel Rule data is what the payer's profile says; nothing verifies the identity behind it
+  (no VASP-to-VASP protocol such as TRISA/TRP, no KYC).
 
 ## Credits
 

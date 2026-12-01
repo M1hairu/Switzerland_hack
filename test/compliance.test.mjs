@@ -37,7 +37,7 @@ test("RF: every wrong check digit, a changed body digit, a transposition, bad sh
   assert.equal(rfValid("RF73INV20260043"), false);
   assert.equal(rfValid("RF73INW20260042"), false); // a letter changed (letters count in the checksum)
   assert.equal(rfValid("RF18"), false); // no body
-  assert.equal(rfValid(`RF18${"1".repeat(22)}`), false); // body longer than 21
+  assert.equal(rfValid(`RF29${"1".repeat(22)}`), false); // body of 22: mod 97 holds, but ISO 11649 allows 21
   assert.equal(rfValid("RF18-5390-0754-7034"), false); // hyphen is not in the alphabet
   assert.equal(rfValid("XX18539007547034"), false);
   assert.equal(rfValid(""), false);
