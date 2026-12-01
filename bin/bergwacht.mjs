@@ -7,6 +7,7 @@
 // Testnet only. Built on @qorechain/rdk; the rollup lifecycle follows QoreChain's Workshop 4
 // example (github.com/qorechain/build-before-qday, Apache-2.0).
 
+import { balanceLines } from "../src/status-view.mjs";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -517,12 +518,8 @@ const cmds = {
     if (!all.length) console.log("  no batches yet");
     const pv = await rp.preview();
     console.log(c.b("  L2 balances") + c.d(` (replayed independently, incl. ${pv.entries.length} posts not yet in a batch)`));
-    for (const u of USERS) {
-      if (!hasAccount(u)) continue;
-      const a = pv.ledger.get(l2Keys(u).accountId);
-      const linked = pv.links.get(bytesToHex(l2Keys(u).accountId)) === addr(u);
-      console.log(`    ${u.padEnd(6)} ${qor(a.balance).padStart(14)}  nonce ${a.nonce}  ${linked ? c.g("wallet linked") : c.y("not linked: bergwacht link")}`);
-    }
+    const locals = USERS.filter(hasAccount).map((u) => ({ role: u, accountId: bytesToHex(l2Keys(u).accountId), address: addr(u) }));
+    for (const line of balanceLines({ accounts: pv.ledger.accounts(), links: pv.links, locals, qor, linked: c.g, unlinked: c.y })) console.log(line);
     const mine = Object.entries(tip.withdrawals).flatMap(([bi, ws]) => ws.filter((w) => ROLES.some((r) => hasAccount(r) && addr(r) === w.recipient)).map((w) => ({ bi, ...w })));
     if (mine.length) console.log(c.b("  our withdrawals") + "  " + mine.map((w) => `#${w.index} ${qor(w.amount)} in batch ${w.bi}`).join(", "));
     await solvency(rp, id);
