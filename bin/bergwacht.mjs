@@ -868,7 +868,8 @@ const cmds = {
         // batches already in the persisted final snapshot were verified in an earlier run
         row.verified = bs.filter((b) => !isRejected(b.status)).length - fraud;
       } catch (e) {
-        row.note = /no longer holds/.test(e.message) ? "history pruned by the node: cannot re-execute from genesis" : e.message.slice(0, 80);
+        // never let an error message carry the rollup id into the committed evidence
+        row.note = /no longer holds/.test(e.message) ? "history pruned by the node: cannot re-execute from genesis" : e.message.split(r.rollupId).join("<rollup>").slice(0, 80);
       }
       rows.push(row);
       const st = row.note ? c.d(row.note) : row.fraud ? c.r(`${row.fraud} FRAUD`) : c.g(`${row.verified} batches re-executed, all roots match`);

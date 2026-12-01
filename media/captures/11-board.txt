@@ -1,4 +1,5 @@
 $ bergwacht board
+  (other teams' rollup ids replaced by net-NN in this committed capture; the command prints the real ids)
 Bergwacht network board: 21 active rollups, our watchtower re-executes each one
   net-01                      249 posts  lag  249  0 batches re-executed, all roots match
   net-04                       67 posts  lag    0  5 batches re-executed, all roots match
