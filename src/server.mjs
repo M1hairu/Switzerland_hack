@@ -61,10 +61,34 @@ export function batchVerified(b, { verdicts, final }) {
 const views = new Map();
 const viewOf = (id) => { if (!views.has(id)) views.set(id, verdictView(replayer(id))); return views.get(id); };
 
+/** Readable shape of a `qday` event: each attempt, refused or accepted, the chain's reason. */
+export function qdayView(e) {
+  const attempts = (Array.isArray(e.results) ? e.results : []).map((r) => ({ what: r.what, verdict: r.refused ? "refused" : "ACCEPTED", reason: r.reason ?? null }));
+  return { attempts, allRefused: attempts.length > 0 && attempts.every((a) => a.verdict === "refused"), balanceUntouched: e.balanceUntouched === true };
+}
+export const eventView = (e) => (e.kind === "qday" ? { ...e, qday: qdayView(e) } : e);
+
+/** Network board snapshot (evidence/network-board.json) with a state per row. Reads nothing live. */
+export function boardView(raw) {
+  const rows = (raw.rows ?? []).map((r) => {
+    const pruned = /history pruned/.test(r.note ?? "");
+    const state = pruned ? "pruned" : r.note ? "skipped" : r.fraud > 0 || r.ok === false ? "fraud" : "verified";
+    return { rollup: r.rollup, state, pruned, note: r.note ?? null, posts: r.posts ?? null, lag: r.lag ?? null, batches: r.batches ?? null, verified: r.verified ?? null, fraud: r.fraud ?? null, lastBatchAgo: r.lastBatchAgo ?? null };
+  });
+  const sum = (k) => rows.reduce((n, r) => n + (r[k] ?? 0), 0);
+  return { at: raw.at ?? null, height: raw.height ?? null, rows, totals: { rollups: rows.length, verified: sum("verified"), fraud: sum("fraud"), pruned: rows.filter((r) => r.pruned).length } };
+}
+const BOARD_FILE = path.join(ROOT, "evidence", "network-board.json");
+export function boardResponse(file = BOARD_FILE) {
+  if (!existsSync(file)) return { code: 404, body: { error: "no evidence/network-board.json yet: run `bergwacht board`" } };
+  try { return { code: 200, body: boardView(JSON.parse(readFileSync(file, "utf8"))) }; }
+  catch (e) { return { code: 500, body: { error: `network-board.json unreadable: ${e.message}` } }; }
+}
+
 function readEvents(n = 60) {
   if (!existsSync(LOG_FILE())) return [];
   const lines = readFileSync(LOG_FILE(), "utf8").trim().split("\n").filter(Boolean);
-  return lines.slice(-n).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).reverse();
+  return lines.slice(-n).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).map(eventView).reverse();
 }
 
 function who(address) {
@@ -167,6 +191,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const url = new URL(req.url, "http://localhost");
   try {
     if (url.pathname === "/api/overview") return json(res, 200, await overview());
+    if (url.pathname === "/api/board") { const r = boardResponse(); return json(res, r.code, r.body); }
     if (url.pathname === "/api/inbox") return json(res, 200, await inboxView(url.searchParams.get("view") === "auditor" ? "auditor" : "public"));
     if (url.pathname === "/" || url.pathname === "/index.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" });

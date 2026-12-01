@@ -55,6 +55,14 @@
   .scroll { max-height: 360px; overflow: auto; }
   .inbox .scroll { max-height: 620px; }
   a { color: inherit; }
+  .tabs { grid-column: 1 / -1; display: flex; gap: 0; border-bottom: 2px solid var(--ink); }
+  .tabs button { font: inherit; font-weight: 600; padding: 8px 18px; border: 0; background: transparent; cursor: pointer; color: var(--mute); }
+  .tabs button.on { background: var(--ink); color: #fff; }
+  .qday { border-left: 3px solid var(--green); padding: 4px 0 4px 8px; }
+  .qday.bad { border-left-color: var(--red); }
+  .qday .why { font-size: 12px; color: var(--mute); }
+  .board { grid-column: 1 / -1; display: none; }
+  .tab-board .board { display: block; } .tab-board .dash { display: none; }
   .err { grid-column: 1 / -1; background: #fdf1f0; border: 1px solid var(--red); color: var(--red); padding: 10px 14px; display: none; }
   .legend { font-size: 12px; color: var(--mute); margin-top: 10px; }
   @media (max-width: 1100px) { .batches, .events, .inbox, .side { grid-column: 1 / -1; } .stats { grid-template-columns: repeat(2, 1fr); } }
@@ -73,9 +81,15 @@
     <span class="pill" id="rstatus">…</span>
   </div>
 </header>
-<main>
+<main id="main">
   <div class="err" id="err"></div>
-  <section class="stats">
+  <nav class="tabs"><button id="t-dash" class="on">Rollup</button><button id="t-board">Network board</button></nav>
+  <section class="card board">
+    <h2>Network board <span class="mute" style="text-transform:none;letter-spacing:0" id="board-meta">…</span></h2>
+    <div class="scroll"><table><thead><tr><th>rollup</th><th class="num">posts</th><th class="num">lag</th><th class="num">batches verified</th><th class="num">frauds</th><th class="num">last batch</th><th>state</th></tr></thead><tbody id="board"></tbody></table></div>
+    <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
+  </section>
+  <section class="dash stats">
     <div class="card stat"><div class="v" id="s-escrow">–</div><div class="k">in rollup escrow on QoreChain</div></div>
     <div class="card stat"><div class="v" id="s-bond">–</div><div class="k">operator bond at stake</div></div>
     <div class="card stat"><div class="v" id="s-inbox">–</div><div class="k">inbox posts settled / posted</div></div>
@@ -83,17 +97,17 @@
     <div class="card stat"><div class="v" id="s-cover">–</div><div class="k">payments with a sealed instruction</div></div>
   </section>
 
-  <section class="card batches">
+  <section class="dash card batches">
     <h2>Settlement batches <span class="mute" style="text-transform:none;letter-spacing:0">state roots anchored with ML-DSA-87</span></h2>
     <div class="scroll"><table><thead><tr><th>#</th><th>status · our check</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
   </section>
 
-  <section class="card events">
+  <section class="dash card events">
     <h2>Watchtower &amp; operator log</h2>
     <div class="scroll" id="events"></div>
   </section>
 
-  <section class="card inbox">
+  <section class="dash card inbox">
     <h2>Rollup inbox on QoreChain
       <span class="toggle"><button id="v-public" class="on">Public view</button><button id="v-auditor">Auditor view</button></span>
     </h2>
@@ -101,7 +115,7 @@
     <div class="legend">Each payment is one hybrid-signed QoreChain transaction with two posts: the sealed instruction (ML-KEM-1024 to payer, payee, auditor) and the L2 transfer (ML-DSA-44). Execution ignores the sealed post; the batch's data hash commits to it.</div>
   </section>
 
-  <aside class="side">
+  <aside class="dash side">
     <section class="card">
       <h2>L2 balances</h2>
       <table><tbody id="l2"></tbody></table>
@@ -132,6 +146,12 @@ function evText(e) {
     case "receipt": return `settlement receipt for batch ${e.batch}: <span class="${e.valid ? "ok" : "bad"}">${e.valid ? "VALID" : "NOT VALID"}</span>; tampered copy ${e.forgedValid ? '<span class="bad">VALID</span>' : '<span class="ok">rejected</span>'}`;
     case "audit": return `auditor reconciled ${e.reconciled}/${e.pairs} sealed payments`;
     case "watch-start": return `watchtower started as ${esc(short(e.watcher, 10, 6))}`;
+    case "qday": {
+      const q = e.qday ?? { attempts: [], balanceUntouched: false, allRefused: false };
+      return `<div class="qday ${q.allRefused && q.balanceUntouched ? "" : "bad"}"><b>Q-Day drill</b> · classical key stolen
+        ${q.attempts.map((a) => `<div>${a.verdict === "refused" ? '<span class="ok">✓ refused</span>' : '<span class="bad">✗ ACCEPTED</span>'} ${esc(a.what)}${a.reason ? `<div class="why">chain: ${esc(a.reason)}</div>` : ""}</div>`).join("")}
+        <div>${q.balanceUntouched ? '<span class="ok">balance untouched</span>' : '<span class="bad">balance changed</span>'}</div></div>`;
+    }
     default: return esc(JSON.stringify(e));
   }
 }
@@ -158,6 +178,18 @@ async function loadOverview() {
   $("parties").innerHTML = o.parties.map((p) => `<tr><td><b>${p.role}</b></td><td class="mono">${esc(short(p.address, 9, 5))}</td><td class="num">${q(p.balance)}</td>
     <td class="mono">${p.kem ? `<span class="${p.kem.matchesLocal === false ? "bad" : "ok"}">${p.kem.fp.slice(0, 10)}…</span>` : p.role === "operator" || p.role === "watcher" ? '<span class="mute">—</span>' : '<span class="warn">not registered</span>'}</td></tr>`).join("");
 }
+
+const ago = (n) => (n == null ? "–" : `${Number(n).toLocaleString("en-US")} blocks`);
+async function loadBoard() {
+  const r = await fetch("/api/board"), b = await r.json();
+  if (b.error) { $("board-meta").textContent = b.error; $("board").innerHTML = ""; return; }
+  $("board-meta").textContent = `snapshot ${new Date(b.at).toLocaleString()} · height ${b.height} · ${b.totals.rollups} rollups · ${b.totals.verified} batches verified · ${b.totals.fraud} frauds`;
+  $("board").innerHTML = b.rows.map((r) => `<tr><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
+    <td class="num">${r.verified ?? "–"}</td><td class="num ${r.fraud ? "bad" : ""}">${r.fraud ?? "–"}</td><td class="num mute">${ago(r.lastBatchAgo)}</td>
+    <td>${r.state === "verified" ? '<span class="ok">✓ all roots match</span>' : r.state === "fraud" ? '<span class="pill bad">FRAUD</span>' : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join("");
+}
+function tab(t) { $("main").classList.toggle("tab-board", t === "board"); $("t-dash").classList.toggle("on", t === "dash"); $("t-board").classList.toggle("on", t === "board"); if (t === "board") loadBoard().catch((e) => { $("board-meta").textContent = e.message; }); }
+$("t-dash").onclick = () => tab("dash"); $("t-board").onclick = () => tab("board");
 
 function inboxRow(r) {
   let body = "";
