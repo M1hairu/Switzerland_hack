@@ -199,6 +199,7 @@ bw verify evidence/receipt-*.json
 # the EVM side
 bw evm-setup && bw deploy                  # unified account, ML-DSA-87 key with proof of possession, contract
 bw settle                                  # the contract checks the anchor with pqcVerify (a forged root reverts)
+bw check-settlement bergwacht-1 0          # read-only, no key: the contract accepts the real anchor, reverts a one-bit-forged root
 bw prove ben 1                             # the contract verifies "ben held ≥ 1 QOR" against the settled root
 
 # confidentiality and drills
