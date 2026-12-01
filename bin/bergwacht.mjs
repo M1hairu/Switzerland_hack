@@ -11,19 +11,22 @@ import { writeFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  signQledgerTx, encodeQledgerTx, decodeQledgerTx, planQledgerBatch, postRollupDataMsg,
+  signQledgerTx, encodeQledgerTx, decodeQledgerTx, planQledgerBatch, postRollupDataMsg, signerFromEnv, createRdkRegistry,
+  verifyQledgerTx, qledgerKeypairFromSeed,
   qledgerWithdrawalProof, buildSettlementReceipt, verifySettlementReceipt, decodeRdkTxError,
   kemKeyFingerprint, QledgerLedger,
 } from "@qorechain/rdk";
 import {
   DIR, CHAIN, EXPLORER, rdk, rest, c, short, qor, sleep, ROLES, USERS, createAccount, loadAccount, hasAccount,
-  kemKeys, l2Keys, l2Owner, connect, check, waitBlocks, state, save, rollupId, ledgerFrom, ledgerToJson,
-  honestTip, log, bytesToHex, stripAnsi,
+  kemKeys, l2Keys, connect, check, waitBlocks, state, save, rollupId, log, bytesToHex, stripAnsi,
 } from "../src/lib.mjs";
 import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash } from "../src/sealed.mjs";
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
 import { wallet } from "../src/wallet.mjs";
-import { Replayer } from "../src/watchtower.mjs";
+import { Replayer, isFinal, isRejected, batchKey } from "../src/watchtower.mjs";
+import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
+import { makeTicket, checkTicket } from "../src/disclose.mjs";
+import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -34,8 +37,6 @@ const toUqor = (q) => {
   if (!Number.isFinite(v) || v <= 0) throw new Error(`bad amount: ${q}`);
   return v;
 };
-const isFinal = (s) => String(s).toUpperCase().includes("FINAL");
-const isRejected = (s) => String(s).toUpperCase().includes("REJECT");
 
 function flags(args) {
   const out = { _: [] };
@@ -49,16 +50,36 @@ function flags(args) {
   return out;
 }
 
-function nextNonce(user) {
-  state.nonces ??= {};
-  const n = state.nonces[user] ?? 0;
-  return n;
+const replayers = new Map();
+function replayer(id = rollupId()) {
+  if (!replayers.has(id)) replayers.set(id, new Replayer(id, { ours: new Set(ROLES.filter(hasAccount).map((r) => loadAccount(r).address)) }));
+  return replayers.get(id);
 }
-function bumpNonce(user) {
-  state.nonces ??= {};
-  state.nonces[user] = (state.nonces[user] ?? 0) + 1;
-  save();
+
+/** A user's next L2 nonce, from an independent replay of the inbox (batched and pending posts). */
+async function nonceOf(user) {
+  const pv = await replayer().preview();
+  return pv.ledger.get(l2Keys(user).accountId).nonce;
 }
+
+/**
+ * Executed flags and links for an inbox range, replayed from an empty state. Exact for our own
+ * accounts when the range starts before they first appear (as with `bw use`).
+ */
+function rangeContext(id, entries) {
+  const r = replayDetailed({ chainId: CHAIN, rollupId: id }, new QledgerLedger(), entries);
+  return { executed: r.executed, links: r.links };
+}
+const sinceSeq = () => Number(state.sinceSeq ?? 0);
+
+/** The last final batch that carried one of our posts. */
+async function ourLastFinalBatch(id) {
+  const tip = await replayer(id).sync();
+  const fin = tip.ourBatches.filter((o) => o.final).sort((x, y) => y.submittedAt - x.submittedAt);
+  if (!fin.length) throw new Error("none of our posts is in a final batch yet");
+  return fin[0].index;
+}
+const shared = () => Boolean(state.shared);
 
 /** Send [sealed instruction, L2 tx] as ONE hybrid-signed QoreChain transaction from `from`'s wallet. */
 async function postPair(from, id, post, txBytes, what) {
@@ -170,6 +191,37 @@ const cmds = {
     check(await tx.depositToRollup({ rollupId: id, account: l2Keys(user).accountId, amount: toUqor(amount) }, { fee: "auto" }), `deposit ${amount} QOR for ${user}`);
   },
 
+  // Run Bergwacht on an existing based qledger-v1 rollup: anyone may post, deposit, withdraw
+  // and challenge there; its operator batches our posts with ML-DSA-87 anchors.
+  async use(id) {
+    if (!id) throw new Error("usage: bergwacht use <rollup-id>   (or: bergwacht use own)");
+    if (id === "own") { delete state.shared; delete state.sinceSeq; delete state.rollupId; save(); console.log("back to our own rollup: bergwacht create"); return; }
+    const r = await rest.getRollup(id);
+    const inbox = await rest.getInbox(id);
+    if (inbox.sequencing !== "based") throw new Error(`${id} is not based-sequenced: we could not post to it`);
+    state.rollupId = id; state.shared = true; state.sinceSeq = inbox.headSequence; save();
+    console.log(`using ${c.b(id)} (operator ${short(r.creator)}), our posts start after #${inbox.headSequence}`);
+    console.log(c.d("replaying its history once so our watchtower has the full state (cached afterwards)…"));
+    const tip = await replayer(id).sync();
+    console.log(`  ${c.g("ok")}  replayed to inbox #${tip.inboxEnd}; ${tip.pending.length} batches still in their challenge window`);
+  },
+
+  // Each user links its QoreChain wallet to its L2 account: an ML-DSA-44 signature by the L2 key
+  // over the wallet address, posted from that wallet. Sealed instructions only bind through it.
+  async link() {
+    const id = rollupId();
+    const pv = await replayer(id).preview();
+    for (const u of USERS) {
+      const k = l2Keys(u);
+      if (pv.links.get(bytesToHex(k.accountId)) === addr(u)) { console.log(`  ${u.padEnd(4)} already linked`); continue; }
+      const w = await wallet(u);
+      const payload = encodeLink({ chainId: CHAIN, rollupId: id, poster: addr(u), publicKey: k.publicKey, secretKey: k.secretKey });
+      const res = await w.signAndBroadcast([postRollupDataMsg({ poster: addr(u), rollupId: id, data: payload })], "auto");
+      console.log(`  ${c.g("ok")}  ${u}: wallet ${short(addr(u))} ↔ L2 ${short(bytesToHex(k.accountId))} (ML-DSA-44 link, ${payload.length} B)  ${c.d(`${EXPLORER}${res.transactionHash}`)}`);
+      log({ kind: "tx", what: `${u} links wallet to L2 account`, height: res.height, hash: res.transactionHash });
+    }
+  },
+
   // ---------- payments ----------
   async pay(...args) {
     const f = flags(args);
@@ -178,13 +230,12 @@ const cmds = {
     const memo = String(f.memo ?? "");
     if (Buffer.byteLength(memo) > MAX_MEMO) throw new Error(`memo is limited to ${MAX_MEMO} bytes (the inbox takes 6 KiB per post)`);
     const id = rollupId();
-    const nonce = nextNonce(from);
+    const nonce = await nonceOf(from);
     const l2 = signQledgerTx({ chainId: CHAIN, rollupId: id, ...l2Keys(from), nonce, to: l2Keys(to).accountId, amount: toUqor(amount) });
     const txBytes = encodeQledgerTx(l2);
     const recipients = await recipientsFromChain(rest, [addr(from), addr(to), addr("auditor")]);
     const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref: String(f.ref ?? ""), memo, payer: from, payee: to } });
     await postPair(from, id, post, txBytes, `${from} pays ${to} ${amount} QOR  ${c.cy(`[sealed: ${f.ref ?? "no ref"}]`)}`);
-    bumpNonce(from);
   },
 
   // A user asks to leave the rollup: an L2 withdrawal to its own qor1 address, with a sealed reason.
@@ -192,24 +243,24 @@ const cmds = {
     const f = flags(args);
     const [user, amount] = f._;
     if (!USERS.includes(user) || !amount) throw new Error('usage: bergwacht exit <user> <QOR> --ref W-1 --memo "…"');
+    if (Buffer.byteLength(String(f.memo ?? "")) > MAX_MEMO) throw new Error(`memo is limited to ${MAX_MEMO} bytes`);
     const id = rollupId();
-    const nonce = nextNonce(user);
+    const nonce = await nonceOf(user);
     const l2 = signQledgerTx({ chainId: CHAIN, rollupId: id, ...l2Keys(user), nonce, recipient: addr(user), amount: toUqor(amount) });
     const txBytes = encodeQledgerTx(l2);
     const recipients = await recipientsFromChain(rest, [addr(user), addr("auditor")]);
     const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref: String(f.ref ?? ""), memo: String(f.memo ?? ""), payer: user, payee: addr(user) } });
     await postPair(user, id, post, txBytes, `${user} withdraws ${amount} QOR to QoreChain  ${c.cy(`[sealed: ${f.ref ?? "no ref"}]`)}`);
-    bumpNonce(user);
   },
 
   // ---------- sequencing and settlement ----------
-  // Operator re-executes the inbox from the last honest batch and submits the next batch;
-  // the RDK signs its anchor with ML-DSA-87.
+  // Operator re-executes the inbox from the last accepted batch and submits the next batch;
+  // the RDK signs its anchor with ML-DSA-87. Own rollup only: on a shared rollup the host batches.
   async batch() {
+    if (shared()) throw new Error("on a shared rollup the host's operator batches; run  bergwacht watch  to follow it");
     const id = rollupId();
     const tx = await connect("operator");
-    const tip = honestTip();
-    const parent = tip ? ledgerFrom(tip.accounts) : new QledgerLedger();
+    const parent = (await replayer(id).sync()).ledger;
     await waitBlocks(2);
     const plan = await planQledgerBatch(rest, { chainId: CHAIN, rollupId: id, submitter: tx.address, ledger: parent });
     if (!plan.entries.length) { console.log("inbox is empty: nothing to batch"); return; }
@@ -217,33 +268,21 @@ const cmds = {
     const l2 = plan.entries.filter((e) => decodeQledgerTx(e.payload)).length;
     check(await tx.submitBatch(plan.input, { fee: "auto" }),
       `batch ${plan.input.batchIndex}: ${plan.entries.length} posts (${l2} L2 txs, ${sealed} sealed instructions), anchor signed with ML-DSA-87`);
-    state.batches ??= {};
-    state.batches[String(plan.input.batchIndex)] = {
-      honest: true,
-      accounts: ledgerToJson(plan.ledger),
-      withdrawals: plan.result.withdrawals.map((w) => ({ index: String(w.index), recipient: w.recipient, amount: String(w.amount) })),
-      stateRoot: bytesToHex(plan.input.stateRoot),
-      at: new Date().toISOString(),
-    };
-    save();
     log({ kind: "batch", index: Number(plan.input.batchIndex), honest: true, posts: plan.entries.length, sealed, l2 });
   },
 
-  // A dishonest operator: the same honest plan, one bit of the state root flipped.
+  // A dishonest operator: the same honest plan, one bit of the state root flipped. Own rollup only.
   async cheat() {
+    if (shared()) throw new Error("cheat needs our own rollup (we cannot submit batches on a shared one)");
     const id = rollupId();
     const tx = await connect("operator");
-    const tip = honestTip();
-    const parent = tip ? ledgerFrom(tip.accounts) : new QledgerLedger();
+    const parent = (await replayer(id).sync()).ledger;
     await waitBlocks(2);
     const plan = await planQledgerBatch(rest, { chainId: CHAIN, rollupId: id, submitter: tx.address, ledger: parent });
     if (!plan.entries.length) throw new Error("inbox is empty: post a payment first (bergwacht pay …)");
     const wrong = plan.input.stateRoot.slice();
     wrong[31] ^= 1;
     check(await tx.submitBatch({ ...plan.input, stateRoot: wrong }, { fee: "auto", anchor: "off" }), c.y(`batch ${plan.input.batchIndex}: published with a WRONG state root`));
-    state.batches ??= {};
-    state.batches[String(plan.input.batchIndex)] = { honest: false, stateRoot: bytesToHex(wrong), at: new Date().toISOString() };
-    save();
     log({ kind: "batch", index: Number(plan.input.batchIndex), honest: false });
     console.log(c.d("  the operator's bond is now at stake: anyone may prove the root wrong during the challenge window"));
   },
@@ -251,60 +290,83 @@ const cmds = {
   async status() {
     const id = rollupId();
     const r = await rest.getRollup(id);
-    console.log(c.b(`rollup ${id}`) + `  ${r.status.replace("ROLLUP_STATUS_", "").toLowerCase()}, ${r.settlementMode.replace("SETTLEMENT_MODE_", "").toLowerCase()}, challenge window ${r.challengeWindowSec ?? 3600} s`);
+    console.log(c.b(`rollup ${id}`) + `${shared() ? c.cy("  (shared: hosted by another operator)") : ""}  ${r.status.replace("ROLLUP_STATUS_", "").toLowerCase()}, ${r.settlementMode.replace("SETTLEMENT_MODE_", "").toLowerCase()}, challenge window ${r.challengeWindowSec ?? 3600} s`);
     console.log(`  operator ${r.creator}   stake ${qor(r.stakeAmount)}   withdrawals pool ${qor(r.escrowBalance)}`);
-    const bond = await rest.getSubmitterBond(id, r.creator);
-    console.log(`  submitter bond ${qor(bond.amount)}   batches waiting for finality: ${bond.pending}`);
     const inbox = await rest.getInbox(id);
-    console.log(`  inbox: ${inbox.headSequence} posts, ${inbox.consumedSequence} settled in batches`);
-    const batches = await rest.listBatches(id);
-    for (const b of batches) {
-      const S = b.status.toUpperCase();
-      const col = S.includes("FINAL") ? c.g : S.includes("REJECT") || S.includes("CHALLENG") ? c.r : c.y;
-      console.log(`  batch ${b.batchIndex}  ${col(b.status.padEnd(28))} ${String(b.txCount).padStart(2)} posts  root ${b.stateRoot.slice(0, 16)}…  block ${b.submittedAt}${b.finalizedAt ? `, final at ${b.finalizedAt}` : ""}`);
+    console.log(`  inbox: ${inbox.headSequence} posts, ${inbox.consumedSequence} settled in batches${shared() ? c.d(`  (ours since #${sinceSeq() + 1})`) : ""}`);
+    const rp = replayer(id);
+    const tip = await rp.sync();
+    const all = (await rest.listBatches(id)).sort((x, y) => x.submittedAt - y.submittedAt);
+    const show = all.filter((b) => !shared() || b.inboxEnd > sinceSeq()).slice(-8);
+    for (const b of show) {
+      const v = rp.verdicts.get(batchKey(b));
+      const col = isFinal(b.status) ? c.g : isRejected(b.status) ? c.r : c.y;
+      const ver = v?.rejected ? "" : v?.valid ? c.g(" ✓ re-executed") : v ? c.r(" ✗ FRAUD") : "";
+      console.log(`  batch ${String(b.batchIndex).padStart(4)}  ${col(b.status.replace("BATCH_STATUS_", "").toLowerCase().padEnd(10))} ${String(b.txCount).padStart(3)} posts  inbox ${b.inboxStart}→${b.inboxEnd}  root ${b.stateRoot.slice(0, 12)}…${ver}`);
     }
-    if (!batches.length) console.log("  no batches yet");
-    const tip = honestTip();
-    if (tip) {
-      console.log(c.b("  L2 balances") + c.d(` (after batch ${tip.index})`));
-      for (const a of tip.accounts) {
-        const who = l2Owner(a.id);
-        if (who) console.log(`    ${who.padEnd(6)} ${qor(a.balance).padStart(14)}  nonce ${a.nonce}`);
-      }
+    if (!all.length) console.log("  no batches yet");
+    const pv = await rp.preview();
+    console.log(c.b("  L2 balances") + c.d(` (replayed independently, incl. ${pv.entries.length} posts not yet in a batch)`));
+    for (const u of USERS) {
+      if (!hasAccount(u)) continue;
+      const a = pv.ledger.get(l2Keys(u).accountId);
+      const linked = pv.links.get(bytesToHex(l2Keys(u).accountId)) === addr(u);
+      console.log(`    ${u.padEnd(6)} ${qor(a.balance).padStart(14)}  nonce ${a.nonce}  ${linked ? c.g("wallet linked") : c.y("not linked: bergwacht link")}`);
     }
+    const mine = Object.entries(tip.withdrawals).flatMap(([bi, ws]) => ws.filter((w) => ROLES.some((r) => hasAccount(r) && addr(r) === w.recipient)).map((w) => ({ bi, ...w })));
+    if (mine.length) console.log(c.b("  our withdrawals") + "  " + mine.map((w) => `#${w.index} ${qor(w.amount)} in batch ${w.bi}`).join(", "));
   },
 
-  // Pay a withdrawal of a final batch on QoreChain with a Merkle proof; a second try is refused.
-  async withdraw(batchArg, whichArg = "0") {
+  // Pay our withdrawals from final batches on QoreChain with Merkle proofs, each from the
+  // recipient's own wallet; a second try is refused. Withdrawals come from our own replay.
+  async withdraw(onlyIndex) {
     const id = rollupId();
-    const bi = Number(batchArg ?? honestTip()?.index ?? 0);
-    const rec = state.batches?.[String(bi)];
-    if (!rec?.withdrawals?.length) throw new Error(`batch ${bi} has no withdrawals we know of`);
-    const b = await rest.getBatch(id, bi);
-    if (!isFinal(b.status)) throw new Error(`batch ${bi} is ${b.status}: withdrawals are paid after the challenge window`);
-    const tx = await connect("operator");
-    const ws = rec.withdrawals.map((w) => ({ index: BigInt(w.index), recipient: w.recipient, amount: BigInt(w.amount) }));
-    const i = Number(whichArg);
-    if (!ws[i]) throw new Error(`batch ${bi} has ${ws.length} withdrawals (0 to ${ws.length - 1})`);
-    const before = BigInt(await rest.getBalance(ws[i].recipient));
-    const proof = qledgerWithdrawalProof(CHAIN, id, ws, i);
-    console.log(c.d(`  Merkle proof of withdrawal #${ws[i].index}: ${proof.length} hashes, checked by the chain against batch ${bi}'s withdrawals root`));
-    const input = { rollupId: id, batchIndex: bi, withdrawalIndex: ws[i].index, recipient: ws[i].recipient, denom: "uqor", amount: ws[i].amount, proof };
-    check(await tx.executeWithdrawal(input, { fee: "auto" }), `withdrawal #${ws[i].index}: ${qor(ws[i].amount)} → ${ws[i].recipient.slice(0, 14)}…`);
-    const after = BigInt(await rest.getBalance(ws[i].recipient));
-    console.log(`  recipient on QoreChain: ${qor(before)} → ${c.g(qor(after))}`);
-    try {
-      const again = await tx.executeWithdrawal(input, { fee: "auto" });
-      console.log(again.code === 0 ? c.r("  paid twice (should never happen)") : `  the same withdrawal again: ${c.g("REFUSED")} (${decodeRdkTxError({ code: again.code, codespace: again.codespace ?? "", rawLog: again.rawLog }).message})`);
-    } catch (e) {
-      console.log(`  the same withdrawal again: ${c.g("REFUSED")} by the chain (${e.message.split("\n")[0].slice(0, 120)})`);
+    const rp = replayer(id);
+    const tip = await rp.sync();
+    const byAddr = Object.fromEntries(ROLES.filter(hasAccount).map((r) => [addr(r), r]));
+    const all = (await rest.listBatches(id));
+    const status = new Map(all.map((b) => [String(b.batchIndex), b.status]));
+    let paid = 0, shown = false;
+    for (const [bi, list] of Object.entries(tip.withdrawals)) {
+      const ws = list.map((w) => ({ index: BigInt(w.index), recipient: w.recipient, amount: BigInt(w.amount) }));
+      for (let i = 0; i < ws.length; i++) {
+        const role = byAddr[ws[i].recipient];
+        if (!role || (onlyIndex !== undefined && String(ws[i].index) !== String(onlyIndex))) continue;
+        if (!isFinal(status.get(bi))) { console.log(c.y(`  withdrawal #${ws[i].index} (${qor(ws[i].amount)} → ${role}) is in batch ${bi}, ${status.get(bi)}: wait for the challenge window`)); continue; }
+        const proof = qledgerWithdrawalProof(CHAIN, id, ws, i);
+        const input = { rollupId: id, batchIndex: Number(bi), withdrawalIndex: ws[i].index, recipient: ws[i].recipient, denom: "uqor", amount: ws[i].amount, proof };
+        const tx = await connect(role);
+        const before = BigInt(await rest.getBalance(ws[i].recipient));
+        let res;
+        try { res = await tx.executeWithdrawal(input, { fee: "auto" }); } catch (e) { res = { code: -1, rawLog: e.message }; }
+        if (res.code !== 0) {
+          const msg = res.code === -1 ? res.rawLog : decodeRdkTxError({ code: res.code, codespace: res.codespace ?? "", rawLog: res.rawLog }).message;
+          console.log(c.d(`  withdrawal #${ws[i].index}: not paid (${String(msg).split("\n")[0].slice(0, 100)})`));
+          continue;
+        }
+        console.log(c.d(`  Merkle proof of withdrawal #${ws[i].index}: ${proof.length} hashes, checked by the chain against batch ${bi}'s withdrawals root`));
+        check(res, `${role} withdraws #${ws[i].index}: ${qor(ws[i].amount)} from the rollup to ${short(ws[i].recipient)}`);
+        const after = BigInt(await rest.getBalance(ws[i].recipient));
+        console.log(`  ${role} on QoreChain: ${qor(before)} → ${c.g(qor(after))} ${c.d("(fee paid from the same account)")}`);
+        paid++;
+        if (!shown) {
+          shown = true;
+          try {
+            const again = await tx.executeWithdrawal(input, { fee: "auto" });
+            console.log(again.code === 0 ? c.r("  paid twice (should never happen)") : `  the same withdrawal again: ${c.g("REFUSED")} (${decodeRdkTxError({ code: again.code, codespace: again.codespace ?? "", rawLog: again.rawLog }).message})`);
+          } catch (e) {
+            console.log(`  the same withdrawal again: ${c.g("REFUSED")} by the chain (${e.message.split("\n")[0].slice(0, 120)})`);
+          }
+        }
+      }
     }
+    if (!paid) console.log(c.d("  nothing paid"));
   },
 
   // A portable settlement receipt anyone can check against QoreChain; saved to evidence/.
   async receipt(batchArg) {
     const id = rollupId();
-    const bi = Number(batchArg ?? honestTip()?.index ?? 0);
+    const bi = Number(batchArg ?? (await ourLastFinalBatch(id)));
     const r = await buildSettlementReceipt(rdk, id, bi);
     mkdirSync(EVIDENCE, { recursive: true });
     const out = path.join(EVIDENCE, `receipt-${id}-batch${bi}.json`);
@@ -333,15 +395,16 @@ const cmds = {
 
   // ---------- confidentiality ----------
   // The auditor opens every sealed instruction in the inbox and reconciles it with its L2 tx.
-  async audit(fromArg = "0", toArg) {
+  async audit(fromArg, toArg) {
     const id = rollupId();
     const inbox = await rest.getInbox(id);
+    const from = Number(fromArg ?? sinceSeq());
     const to = Number(toArg ?? inbox.headSequence);
-    const entries = await entriesBetween(id, Number(fromArg), to);
-    const { pairs, unbound, bareTxs } = pairInstructions(entries);
+    const entries = await entriesBetween(id, from, to);
+    const { pairs, unbound, bareTxs } = pairInstructions(entries, rangeContext(id, entries));
     const me = addr("auditor");
     const dk = kemKeys("auditor").secretKey;
-    console.log(c.b(`auditor ${me}: inbox posts ${Number(fromArg) + 1}..${to} of ${id}`));
+    console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));
     const rows = [];
     for (const p of pairs) {
       let line;
@@ -364,10 +427,10 @@ const cmds = {
   },
 
   // What the public sees: the same inbox, read without any key.
-  async peek(fromArg = "0", toArg) {
+  async peek(fromArg, toArg) {
     const id = rollupId();
     const inbox = await rest.getInbox(id);
-    const entries = await entriesBetween(id, Number(fromArg), Number(toArg ?? inbox.headSequence));
+    const entries = await entriesBetween(id, Number(fromArg ?? sinceSeq()), Number(toArg ?? inbox.headSequence));
     console.log(c.b(`public view of ${id}: what anyone reading QoreChain sees`));
     for (const e of entries) {
       const s = parseInstructionPost(e.payload);
@@ -375,8 +438,84 @@ const cmds = {
       if (s) console.log(`  #${String(e.seq).padStart(3)}  ${c.cy("sealed instruction")}  ${e.payload.length} B, ML-KEM-1024 to ${s.members.length} keys, for L2 tx ${short(bytesToHex(s.txHash))}  ${c.d(bytesToHex(e.payload.slice(-24)))}`);
       else if (t) console.log(`  #${String(e.seq).padStart(3)}  L2 tx ${short(bytesToHex(l2TxHash(e.payload)))}  ${qor(t.amount)} ${t.to ? `→ L2 ${short(bytesToHex(t.to))}` : `→ withdraw ${short(t.recipient)}`}  nonce ${t.nonce}`);
       else if (e.poster.startsWith("deposit:")) console.log(`  #${String(e.seq).padStart(3)}  deposit from ${short(e.poster.slice(8))}`);
+      else if (isLinkPost(e.payload)) console.log(`  #${String(e.seq).padStart(3)}  link: wallet ${short(e.poster)} ↔ an L2 account (ML-DSA-44)`);
       else console.log(`  #${String(e.seq).padStart(3)}  other post (${e.payload.length} B) — ignored by execution`);
     }
+  },
+
+  // Open ONE payment for a regulator: a ticket with that envelope's content key only.
+  async disclose(...args) {
+    const f = flags(args);
+    const seq = Number(f._[0]);
+    if (!seq) throw new Error('usage: bergwacht disclose <inbox-seq> [--as auditor|ana|ben] [--note "…"]');
+    const id = rollupId();
+    const role = f.as ?? "auditor";
+    const [e] = await entriesBetween(id, seq - 1, seq);
+    const t = makeTicket({ chainId: CHAIN, rollupId: id, seq, payload: e.payload, member: addr(role), decapsulationKey: kemKeys(role).secretKey, issuer: addr(role), note: f.note });
+    mkdirSync(EVIDENCE, { recursive: true });
+    const out = path.join(EVIDENCE, `ticket-${id}-${seq}.json`);
+    writeFileSync(out, JSON.stringify(t, null, 2));
+    console.log(c.b(`disclosure ticket for post #${seq}`) + c.d(`  (${path.relative(ROOT, out)})`));
+    console.log(`  issued by ${role}; opens this one payment only: content key ${short(t.contentKey)}, no ML-KEM secret key leaves ${role}`);
+    console.log(c.d(`  hand it over; anyone checks it with: bergwacht check-ticket ${path.relative(ROOT, out)}`));
+    log({ kind: "ticket", seq, by: role });
+  },
+
+  // Check a disclosure ticket against QoreChain, trusting nothing in it but the key.
+  async "check-ticket"(file) {
+    if (!file) throw new Error("usage: bergwacht check-ticket <ticket.json>");
+    const { readFileSync } = await import("node:fs");
+    const t = JSON.parse(readFileSync(file, "utf8"));
+    const [sealedEntry, nextEntry] = await entriesBetween(t.rollupId, t.seq - 1, t.seq + 1);
+    const r = checkTicket(t, sealedEntry, nextEntry);
+    console.log(c.b(`ticket for ${t.rollupId} post #${t.seq}: ${r.valid ? c.g("VALID") : c.r("NOT VALID")}`));
+    for (const [k, ok] of Object.entries(r.checks)) console.log(`  ${ok ? c.g("✓") : c.r("✗")} ${k}`);
+    if (r.body) {
+      console.log(c.b("  disclosed:") + ` ${r.body.ref || "no ref"} · ${r.body.payer} → ${r.body.payee} · ${qor(r.body.amount)} (${r.body.kind})`);
+      if (r.body.memo) console.log(`  “${r.body.memo}”`);
+      console.log(c.d(`  sealed to: ${r.recipients.map(short).join(", ")}; every other payment stays sealed`));
+    }
+    if (!r.valid) process.exitCode = 2;
+  },
+
+  // Q-Day drill: assume secp256k1 is broken and Mallory holds Ana's classical key.
+  async qday() {
+    const ana = loadAccount("ana");
+    const id = state.rollupId;
+    console.log(c.r(c.b("▸ Q-Day: secp256k1 is broken. Mallory recovered Ana's classical private key.")));
+    const classical = await signerFromEnv({ QORE_MNEMONIC: ana.mnemonic });
+    const [acc] = await classical.getAccounts();
+    const mallory = await SigningStargateClient.connectWithSigner(rdk.network.endpoints.rpc, classical, { registry: createRdkRegistry(), gasPrice: GasPrice.fromString("0.15uqor") });
+    const before = await rest.getBalance(acc.address);
+    const fee = { amount: [{ denom: "uqor", amount: "60000" }], gas: "600000" };
+    const tries = [
+      ["drain Ana's wallet: send 2 QOR to Mallory", [{ typeUrl: "/cosmos.bank.v1beta1.MsgSend", value: { fromAddress: acc.address, toAddress: addr("watcher"), amount: [{ denom: "uqor", amount: "2000000" }] } }]],
+    ];
+    if (id) {
+      const fake = signQledgerTx({ chainId: CHAIN, rollupId: id, ...qledgerKeypairFromSeed(new Uint8Array(32).fill(7)), nonce: 0, to: l2Keys("ben").accountId, amount: 1 });
+      tries.push([`post to the rollup inbox as Ana (${id})`, [postRollupDataMsg({ poster: acc.address, rollupId: id, data: encodeQledgerTx(fake) })]]);
+    }
+    const results = [];
+    for (const [what, msgs] of tries) {
+      try {
+        const r = await mallory.signAndBroadcast(acc.address, msgs, fee, "q-day drill");
+        console.log(r.code === 0 ? c.r(`  ✗ ${what}: ACCEPTED (should never happen)`) : `  ${c.g("✓ refused")}  ${what}: code ${r.code} ${r.rawLog?.slice(0, 120)}`);
+        results.push({ what, refused: r.code !== 0 });
+      } catch (e) {
+        const m = /Log: (.*)$/.exec(e.message)?.[1] ?? e.message;
+        console.log(`  ${c.g("✓ refused")}  ${what}`);
+        console.log(c.d(`      chain: ${m.slice(0, 170)}`));
+        results.push({ what, refused: true, reason: m.slice(0, 200) });
+      }
+    }
+    const after = await rest.getBalance(acc.address);
+    console.log(`  Ana's balance: ${qor(before)} → ${qor(after)} ${before === after ? c.g("(untouched, not even a fee)") : ""}`);
+    // Inside the rollup: L2 accounts are ML-DSA-44 only; a classical key cannot sign for them at all.
+    const forged = signQledgerTx({ chainId: CHAIN, rollupId: id ?? "x", ...qledgerKeypairFromSeed(new Uint8Array(32).fill(9)), nonce: 0, to: l2Keys("ben").accountId, amount: 1 });
+    const stolen = { ...forged, publicKey: l2Keys("ana").publicKey };
+    console.log(`  ${c.g("✓")} inside the rollup: a transfer from Ana's L2 account without her ML-DSA-44 key verifies: ${verifyQledgerTx(stolen, CHAIN, id ?? "x") ? c.r("yes") : c.g("no")}; execution skips it`);
+    console.log(c.d("  Ana's sealed instructions stay sealed too: they use ML-KEM-1024, not the classical key."));
+    log({ kind: "qday", results, balanceUntouched: before === after });
   },
 
   // ---------- watchtower ----------
@@ -387,67 +526,63 @@ const cmds = {
     const f = flags(args);
     const id = rollupId();
     const tx = await connect("watcher");
-    const replay = new Replayer(id);
+    const rp = replayer(id);
     const auditorKey = hasAccount("auditor") ? await rest.getKemKey(addr("auditor")).catch(() => undefined) : undefined;
     const auditorFp = auditorKey ? bytesToHex(kemKeyFingerprint(auditorKey.publicKey)) : undefined;
-    const status = new Map();
+    const quiet = Boolean(f.quiet);
     console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
-    log({ kind: "watch-start", watcher: tx.address });
+    log({ kind: "watch-start", watcher: tx.address, rollup: id });
+    const onBatch = async (b, v, fresh) => {
+      const tag = `batch ${b.batchIndex}`;
+      if (v.rejected) {
+        console.log(`  ${tag}: ${c.r(b.status)}`);
+        log({ kind: "batch-status", index: b.batchIndex, status: b.status });
+        return;
+      }
+      if (!fresh) {
+        console.log(`  ${tag} is now ${isFinal(b.status) ? c.g(b.status) : b.status}`);
+        log({ kind: "batch-status", index: b.batchIndex, status: b.status });
+        return;
+      }
+      if (v.valid) {
+        const ours = v.entries.filter((e) => ROLES.some((r) => hasAccount(r) && e.poster.replace(/^deposit:/, "") === addr(r))).length;
+        if (!quiet || ours) console.log(`  ${tag}: ${v.entries.length} posts re-executed, root ${short(b.stateRoot)} ${c.g("matches")}${ours ? c.cy(`  (${ours} of ours)`) : ""}`);
+        log({ kind: "verified", index: b.batchIndex, posts: v.entries.length, ours });
+      } else {
+        console.log(`  ${tag}: published root ${c.r(short(b.stateRoot))}, honest root ${c.g(short(v.honestRoot))}  ${c.r("FRAUD")}`);
+        console.log(c.d(`    fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
+        log({ kind: "fraud-detected", index: b.batchIndex, root: b.stateRoot, honest: v.honestRoot });
+        if (isFinal(b.status)) console.log(c.r("    window already closed: too late to challenge"));
+        else if (!v.proofChecks) console.log(c.y("    not challenging: our proof does not check locally (it would forfeit the challenge)"));
+        else {
+          const before = BigInt(await rest.getBalance(tx.address));
+          try {
+            check(await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: v.proof }, { fee: "auto" }), `challenge ${tag}: the chain re-executes it`);
+            const after = BigInt(await rest.getBalance(tx.address));
+            console.log(`    operator bond slashed (half burned, half to us); watchtower ${qor(before)} → ${c.g(qor(after))}`);
+            log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
+          } catch (e) {
+            const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
+            if (nb && isRejected(nb.status)) { console.log(c.g("    already rejected: another watchtower proved it first")); log({ kind: "challenge", index: b.batchIndex, reward: "0", by: "another watchtower" }); }
+            else console.log(c.r(`    challenge failed: ${e.message.slice(0, 200)}`));
+          }
+        }
+        return;
+      }
+      // confidentiality coverage of OUR payments, without decrypting anything
+      const { pairs, unbound, bareTxs } = pairInstructions(v.entries, { executed: v.executed, links: v.links });
+      const mine = (p) => ROLES.some((r) => hasAccount(r) && p.poster === addr(r));
+      const P = pairs.filter(mine), U = unbound.filter(mine), B = bareTxs.filter(mine);
+      if (!P.length && !U.length && !B.length) return;
+      const toAuditor = auditorFp ? P.filter((p) => p.post.fingerprints.includes(auditorFp)).length : P.length;
+      const line = `${P.length}/${P.length + B.length} of our payments sealed and bound, ${toAuditor} open to the auditor`;
+      const warn = U.length || B.length || toAuditor < P.length;
+      console.log(`    ${warn ? c.y(line) : c.g(line)}${U.length ? c.y(`; unbound: ${U.map((u) => u.reason).join("; ")}`) : ""}`);
+      log({ kind: "coverage", index: b.batchIndex, sealed: P.length, bare: B.length, unbound: U.length, toAuditor });
+    };
     for (;;) {
       try {
-        const batches = (await rest.listBatches(id)).sort((a, b) => a.batchIndex - b.batchIndex || a.submittedAt - b.submittedAt);
-        for (const b of batches) {
-          const key = replay.key(b);
-          if (replay.done.has(key)) {
-            if (status.get(key) !== b.status) {
-              status.set(key, b.status);
-              console.log(`  batch ${b.batchIndex} is now ${isFinal(b.status) ? c.g(b.status) : isRejected(b.status) ? c.r(b.status) : b.status}`);
-              log({ kind: "batch-status", index: b.batchIndex, status: b.status });
-            }
-            continue;
-          }
-          replay.done.add(key);
-          status.set(key, b.status);
-          // (1) correctness: re-execute the inbox range on our own copy of the state
-          const r = await replay.check(b);
-          if (r.skipped) { console.log(c.d(`  batch ${b.batchIndex}: ${r.skipped}`)); continue; }
-          if (r.valid) {
-            console.log(`  batch ${b.batchIndex}: ${r.entries.length} posts re-executed, root ${short(b.stateRoot)} ${c.g("matches")}`);
-            log({ kind: "verified", index: b.batchIndex, posts: r.entries.length });
-          } else {
-            console.log(`  batch ${b.batchIndex}: published root ${c.r(short(b.stateRoot))}, honest root ${c.g(short(r.honestRoot))}  ${c.r("FRAUD")}`);
-            console.log(c.d(`    fraud proof ${r.proof.length} B, local check: ${r.proofChecks}`));
-            log({ kind: "fraud-detected", index: b.batchIndex, root: b.stateRoot, honest: r.honestRoot });
-            if (isFinal(b.status)) {
-              console.log(c.r("    window already closed: too late to challenge"));
-            } else {
-              const before = BigInt(await rest.getBalance(tx.address));
-              try {
-                check(await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: r.proof }, { fee: "auto" }), `challenge batch ${b.batchIndex}: the chain re-executes it`);
-                const after = BigInt(await rest.getBalance(tx.address));
-                const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
-                console.log(`    batch is now ${c.r(nb?.status ?? "rejected")}; operator bond slashed (half burned, half to us); watchtower ${qor(before)} → ${c.g(qor(after))}`);
-                log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
-              } catch (e) {
-                const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
-                if (nb && isRejected(nb.status)) {
-                  console.log(c.g("    already rejected: another watchtower proved it first"));
-                  log({ kind: "challenge", index: b.batchIndex, reward: "0", by: "another watchtower" });
-                } else console.log(c.r(`    challenge failed: ${e.message.slice(0, 200)}`));
-              }
-              const rec = state.batches?.[String(b.batchIndex)];
-              if (rec && !rec.honest) { rec.rejected = true; save(); }
-            }
-          }
-          // (2) confidentiality coverage, without decrypting anything
-          const { pairs, unbound, bareTxs } = pairInstructions(r.entries);
-          const toAuditor = auditorFp ? pairs.filter((p) => p.post.fingerprints.includes(auditorFp)).length : pairs.length;
-          const total = pairs.length + bareTxs.length;
-          const line = total === 0 ? "no payments in this batch" : `${pairs.length}/${total} payments sealed, ${toAuditor} open to the auditor`;
-          const warn = unbound.length || bareTxs.length || toAuditor < pairs.length;
-          console.log(`    ${warn ? c.y(line) : c.g(line)}${unbound.length ? c.y(`, ${unbound.length} unbound sealed posts`) : ""}`);
-          log({ kind: "coverage", index: b.batchIndex, sealed: pairs.length, bare: bareTxs.length, unbound: unbound.length, toAuditor });
-        }
+        await rp.sync({ onBatch });
       } catch (e) {
         console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
       }
@@ -501,6 +636,13 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
   watchtower
     watch [--once]               re-execute every batch, prove fraud, check sealed coverage
     cheat                        the operator publishes a batch with a wrong state root
+    disclose <seq> [--as role]   ticket opening ONE payment for a regulator (evidence/ticket-*.json)
+    check-ticket <file>          anyone checks a ticket against QoreChain
+  q-day
+    qday                         Mallory holds Ana's classical key: every attempt is refused
+  shared rollup
+    use <rollup-id>              run on an existing based qledger rollup (fees only)
+    link                         link each user's wallet to its L2 account (ML-DSA-44)
   demo                           pay → exit → peek → audit → batch → status
 `;
 

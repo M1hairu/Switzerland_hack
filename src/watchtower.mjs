@@ -1,57 +1,135 @@
 // Watchtower core: independent re-execution of a qledger-v1 rollup.
 //
-// The watchtower keeps its own copy of the rollup state, built only from data on QoreChain:
-// for every batch, in order, it reads the inbox range the batch consumed, re-executes it on top
-// of the last accepted state, and compares both roots (state and withdrawals) with what the
-// operator published. A mismatch yields a fraud proof the chain re-checks on its own.
+// The watchtower keeps its own copy of the rollup state, built only from data on QoreChain.
+// For every batch, in submission order, it reads the inbox range the batch consumed, re-executes
+// it on top of the last accepted state, and compares the state root and the withdrawals root with
+// what the operator published. A mismatch yields a fraud proof that is checked locally before it
+// is sent; the chain then re-executes the batch itself.
+//
+// The state after the last FINAL batch is saved to disk, so a rollup with a long history is
+// replayed once; batches still inside their challenge window are re-checked on every sync, and a
+// batch that the chain later rejects simply stops being applied.
 
-import { executeQledger, buildQledgerFraudProof, checkQledgerFraud, QledgerLedger, bytesToHex, hexToBytes } from "@qorechain/rdk";
-import { CHAIN, ledgerFrom, ledgerToJson } from "./lib.mjs";
-import { batchEntries, accAt } from "./inbox.mjs";
+import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import path from "node:path";
+import {
+  buildQledgerFraudProof, checkQledgerFraud, withdrawalsRootMatches, QledgerLedger, bytesToHex, hexToBytes,
+} from "@qorechain/rdk";
+import { CHAIN, DIR, rest, ensureDir, ledgerFrom, ledgerToJson } from "./lib.mjs";
+import { batchEntries, accAt, entriesBetween } from "./inbox.mjs";
+import { replayDetailed } from "./replay.mjs";
 
-const clone = (ledger) => ledgerFrom(ledgerToJson(ledger));
-const isRejected = (s) => String(s).toUpperCase().includes("REJECT");
+const upper = (s) => String(s).toUpperCase();
+export const isFinal = (s) => upper(s).includes("FINAL");
+export const isRejected = (s) => upper(s).includes("REJECT");
+const order = (a, b) => a.submittedAt - b.submittedAt || a.batchIndex - b.batchIndex;
+export const batchKey = (b) => `${b.batchIndex}@${b.submittedAt}`;
+
+const wJson = (ws) => ws.map((w) => ({ index: String(w.index), recipient: w.recipient, amount: String(w.amount) }));
 
 export class Replayer {
-  constructor(rollupId) {
+  /** @param {string} rollupId  @param {{ ours?: Set<string> }} [opts] addresses whose batches we remember */
+  constructor(rollupId, { ours = new Set() } = {}) {
     this.rollupId = rollupId;
+    this.ours = ours;
     this.env = { chainId: CHAIN, rollupId };
-    this.ledger = new QledgerLedger(); // state after the last accepted batch
-    this.done = new Set(); // `${index}@${submittedAt}`
-  }
-
-  key(b) {
-    return `${b.batchIndex}@${b.submittedAt}`;
-  }
-
-  /**
-   * Check one batch against independent re-execution.
-   * @returns {{ valid: boolean, skipped?: string, entries: object[], honestRoot?: string, proof?: Uint8Array, proofChecks?: boolean }}
-   */
-  async check(b) {
-    if (isRejected(b.status)) return { valid: false, skipped: "already rejected", entries: [] };
-    const entries = await batchEntries(this.rollupId, b);
-    const next = clone(this.ledger);
-    const r = executeQledger(this.env, next, entries);
-    const stateOk = bytesToHex(r.stateRoot) === b.stateRoot.toLowerCase();
-    const wOk = bytesToHex(r.withdrawalsRoot) === b.withdrawalsRoot.toLowerCase() || b.withdrawalsRootReduced;
-    if (stateOk && wOk) {
-      this.ledger = next;
-      return { valid: true, entries, honestRoot: bytesToHex(r.stateRoot) };
+    this.file = path.join(DIR, `replay-${rollupId}.json`);
+    this.final = { lastSubmittedAt: -1, inboxEnd: 0, ledger: [], links: [], withdrawals: {}, ourBatches: [] };
+    if (existsSync(this.file)) {
+      try { this.final = JSON.parse(readFileSync(this.file, "utf8")); } catch { /* start over */ }
     }
-    // Fraud: build the proof from the parent state and the exact inbox range the batch consumed.
+    this.verdicts = new Map(); // batchKey → { valid, ... } for batches seen this session
+  }
+
+  save() {
+    ensureDir();
+    writeFileSync(this.file, JSON.stringify(this.final), { mode: 0o600 });
+  }
+
+  /** Check one batch against `ledger`/`links` (mutated only when the batch is valid). */
+  async check(b, ledger, links) {
+    const entries = await batchEntries(this.rollupId, b);
+    const next = ledger.clone();
+    const nextLinks = new Map(links);
+    const r = replayDetailed(this.env, next, entries, nextLinks);
+    const stateOk = bytesToHex(r.stateRoot) === b.stateRoot.toLowerCase();
+    const wOk = withdrawalsRootMatches(b.withdrawalsRoot, r.withdrawalsRoot, Boolean(b.withdrawalsRootReduced));
+    if (stateOk && wOk) {
+      return { valid: true, entries, executed: r.executed, withdrawals: r.withdrawals, ledger: next, links: nextLinks, honestRoot: bytesToHex(r.stateRoot) };
+    }
     const accFrom = await accAt(this.rollupId, b.inboxStart);
-    const { proof, honest } = buildQledgerFraudProof(this.env, clone(this.ledger), accFrom, entries);
+    const { proof, honest } = buildQledgerFraudProof(this.env, ledger.clone(), accFrom, entries);
     const claim = {
       inboxStart: BigInt(b.inboxStart), inboxEnd: BigInt(b.inboxEnd), dataHash: hexToBytes(b.dataHash),
       prevStateRoot: hexToBytes(b.prevStateRoot), stateRoot: hexToBytes(b.stateRoot), withdrawalsRoot: hexToBytes(b.withdrawalsRoot),
     };
-    let proofChecks;
-    try {
-      proofChecks = checkQledgerFraud(this.env, claim, proof);
-    } catch {
-      proofChecks = undefined;
+    let proofChecks = false;
+    try { proofChecks = checkQledgerFraud(this.env, claim, proof) === true; } catch { proofChecks = false; }
+    return { valid: false, entries, stateOk, withdrawalsOk: wOk, honestRoot: bytesToHex(honest.stateRoot), proof, proofChecks };
+  }
+
+  /**
+   * Replay every batch in submission order.
+   * @param {{ onBatch?: (b: object, verdict: object, fresh: boolean) => void | Promise<void> }} [opts]
+   * @returns tip: the state after the last non-rejected batch, plus per-batch withdrawals
+   */
+  async sync({ onBatch } = {}) {
+    const batches = (await rest.listBatches(this.rollupId)).sort(order);
+    let ledger = ledgerFrom(this.final.ledger);
+    let links = new Map(this.final.links);
+    let inboxEnd = this.final.inboxEnd;
+    let canAdvance = true;
+    const withdrawals = { ...this.final.withdrawals };
+    const ourBatches = [...(this.final.ourBatches ?? [])];
+    const pending = [];
+    for (const b of batches) {
+      if (b.submittedAt <= this.final.lastSubmittedAt) continue;
+      const key = batchKey(b);
+      if (isRejected(b.status)) {
+        const fresh = !this.verdicts.has(key) || this.verdicts.get(key).status !== b.status;
+        this.verdicts.set(key, { ...(this.verdicts.get(key) ?? {}), status: b.status, rejected: true });
+        if (onBatch && fresh) await onBatch(b, this.verdicts.get(key), fresh);
+        continue;
+      }
+      const v = await this.check(b, ledger, links);
+      const fresh = !this.verdicts.has(key);
+      const prevStatus = this.verdicts.get(key)?.status;
+      this.verdicts.set(key, { ...v, status: b.status });
+      if (v.valid) {
+        ledger = v.ledger; links = v.links; inboxEnd = b.inboxEnd;
+        if (v.withdrawals.length) withdrawals[b.batchIndex] = wJson(v.withdrawals);
+        if (v.entries.some((e) => this.ours.has(e.poster.replace(/^deposit:/, "")))) {
+          ourBatches.push({ index: b.batchIndex, submittedAt: b.submittedAt, final: isFinal(b.status) });
+        }
+        if (canAdvance && isFinal(b.status)) {
+          this.final = { lastSubmittedAt: b.submittedAt, inboxEnd: b.inboxEnd, ledger: ledgerToJson(ledger), links: [...links], withdrawals, ourBatches: ourBatches.filter((o) => o.final) };
+        } else {
+          canAdvance = false;
+          pending.push(b.batchIndex);
+        }
+      } else {
+        canAdvance = false; // a fraudulent batch is never applied; later ones are judged on the honest state
+      }
+      if (onBatch && (fresh || prevStatus !== b.status)) await onBatch(b, this.verdicts.get(key), fresh);
     }
-    return { valid: false, entries, honestRoot: bytesToHex(honest.stateRoot), proof, proofChecks, stateOk, withdrawalsOk: wOk };
+    this.save();
+    this.tip = { ledger, links, inboxEnd, withdrawals, pending, ourBatches };
+    return this.tip;
+  }
+
+  /**
+   * The state including posts not yet in any batch: what the next batch will produce.
+   * Used for L2 nonces and balances.
+   */
+  async preview() {
+    const tip = this.tip ?? (await this.sync());
+    const inbox = await rest.getInbox(this.rollupId);
+    const entries = await entriesBetween(this.rollupId, tip.inboxEnd, inbox.headSequence);
+    const ledger = tip.ledger.clone();
+    const links = new Map(tip.links);
+    const r = replayDetailed(this.env, ledger, entries, links);
+    return { ledger, links, entries, executed: r.executed, head: inbox.headSequence };
   }
 }
+
+export { QledgerLedger };
