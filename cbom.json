@@ -138,6 +138,10 @@
           {
             "location": "src/sealed.mjs",
             "additionalContext": "v2 payer ML-DSA-44 over sealed JSON"
+          },
+          {
+            "location": "src/l2-session.mjs",
+            "additionalContext": "account key signs a session grant; verify checks the signature until expiry"
           }
         ]
       },
@@ -397,6 +401,10 @@
           {
             "location": "src/withdraw-passport.mjs",
             "additionalContext": "passport digest"
+          },
+          {
+            "location": "src/l2-session.mjs",
+            "additionalContext": "SHA-256 of the session-grant payload; qledgerAccountId binds the account key"
           }
         ]
       },
