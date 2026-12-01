@@ -32,12 +32,12 @@ cmd_check() {
   fi
   n="${BASH_REMATCH[1]}"
   me="$(gh api user -q .login 2>/dev/null)" || die "gh is not available or not logged in: cannot confirm issue #$n is taken"
-  json="$(gh issue view "$n" --json state,assignees 2>/dev/null)" || die "cannot read issue #$n"
+  json="$(cd "$top" && gh issue view "$n" --json state,assignees 2>/dev/null)" || die "cannot read issue #$n"
   verdict="$(node -e '
     const j = JSON.parse(process.argv[1]); const me = process.argv[2];
     if (j.state !== "OPEN") console.log("issue is " + j.state);
     else if (!j.assignees.some(a => a.login === me)) console.log("not assigned to " + me + " (" + (j.assignees.map(a => a.login).join(", ") || "nobody") + ")");
-  ' "$json" "$me")"
+  ' "$json" "$me" 2>/dev/null)" || die "#$n: cannot read the answer from gh, refusing"
   [ -z "$verdict" ] || die "#$n: $verdict. Run: bash scripts/issues.sh take $n"
   return 0
 }

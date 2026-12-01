@@ -8,8 +8,8 @@ set -uo pipefail
 input="$(cat)"
 HOOKS="$(cd "$(dirname "$0")" && pwd)"
 
-# Paths to check, one per line, from the tool call.
-mapfile -t targets < <(node -e '
+# Paths to check, one per line, from the tool call. Unparseable input fails closed.
+out="$(node -e '
   const i = JSON.parse(process.argv[1]);
   const cwd = i.cwd || ".";
   const t = i.tool_input || {};
@@ -30,9 +30,10 @@ mapfile -t targets < <(node -e '
     }
     segs.push(cur);
     let dir = cwd;
-    const unq = s => s.replace(/^["\x27]|["\x27]$/g, "");
+    const unq = s => s.replace(/^["\x27]|["\x27]$/g, "").replace(/^~(?=\/|$)/, process.env.HOME || "~");
     for (const raw of segs) {
-      const words = raw.trim().split(/\s+/).filter(Boolean);
+      // A subshell or group opens the segment: ( cd X && git commit ), { git push; }
+      const words = raw.trim().replace(/^[({]\s*/, "").split(/\s+/).filter(Boolean);
       while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
       if (words[0] === "cd" && words[1]) { dir = path.resolve(dir, unq(words[1])); continue; }
       if (words[0] !== "git") continue;
@@ -45,7 +46,8 @@ mapfile -t targets < <(node -e '
       if (words[w] === "commit" || words[w] === "push") console.log(at);
     }
   }
-' "$input")
+' "$input")" || { echo "check-issue: cannot read the tool call, refusing (node missing or malformed input)" >&2; exit 2; }
+mapfile -t targets <<< "$out"
 
 for target in "${targets[@]}"; do
   [ -n "$target" ] || continue

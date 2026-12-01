@@ -86,26 +86,37 @@ the agent:
   against the RDK's `sealEnvelope` source.
 - The humans checked the live testnet runs before they went into the video.
 
-### 6. Enforced workflow: issue → worktree → red test → PR → reviewer agent
+### 6. Workflow from #13 on: issue → worktree → red test → PR → reviewer agent
 
-From #13 on, the project runs the workflow our team uses at every hackathon, with the rules
-in `CLAUDE.md` and enforcement in the repository rather than in a prompt:
+From #13 on, the project runs the workflow our team uses at every hackathon. The rules are in
+`CLAUDE.md`; the parts below marked *enforced* are checked by code in the repository, the rest
+is followed by rule and visible in the GitHub history.
 
-- **No work without a taken issue.** `scripts/issues.sh take <N>` assigns the issue and opens a
-  dedicated git worktree on branch `worktree-<N>-<topic>`. A Claude Code PreToolUse hook
-  (`.claude/hooks/check-issue.sh`) refuses any file edit, `git commit` or `git push` outside the
-  worktree of an open issue assigned to the person running the agent; git hooks in `.githooks/`
-  do the same for humans. The guard itself is covered by `test/process.test.mjs`.
-- **Test first, visible in history.** Each issue lands as a `test(#N): … — red` commit followed
-  by the code that turns it green; logic gets a mutation pass (the implementation is broken in
-  several places and every break must fail a test). #13 itself was built this way: 11 tests
-  committed red, then the scripts, then 5 of 5 mutations caught.
-- **A Stop hook** (`.claude/hooks/check-tests.sh`) does not let the agent end a turn with red
-  `npm test`; CI runs `npm test` on every PR and on `main`.
+- **No work without a taken issue** (*enforced*). `scripts/issues.sh take <N>` assigns the
+  issue and opens a dedicated git worktree on branch `worktree-<N>-<topic>`. A Claude Code
+  PreToolUse hook (`.claude/hooks/check-issue.sh`) refuses Edit/Write tool calls, and
+  `git commit` / `git push` in shell commands (including `cd … &&` and subshells), outside the
+  worktree of an open issue assigned to the person running the agent; it fails closed on
+  unreadable input. Git hooks in `.githooks/` refuse commits and pushes for humans the same way.
+  It guards the agent's normal tools, not every possible shell write (`sed -i` is not checked).
+- **Test first, visible in history** (by rule). Each issue lands as a `test(#N): … — red` commit
+  followed by the code that turns it green. #13 itself: `fb75929` holds 10 tests of which 9
+  failed before any implementation existed; one more test came with the code. The reviewer
+  agent's findings on PR #14 came back the same way: 3 red tests first (`150d20e`), then the fix.
+- **Mutation pass** (reproducible): `bash scripts/mutations.sh` breaks the guard in 8 ways
+  (closed issue, foreign assignee, any branch, unreadable gh answer, ignored `cd`, ignored
+  subshell, unchecked `git commit`, malformed input) and checks that the tests turn red; all 8
+  are caught.
+- **Green tests** (*enforced*). A Stop hook (`.claude/hooks/check-tests.sh`) does not let the
+  agent end a turn with red `npm test`; CI (`.github/workflows/ci.yml`) runs `npm test` on
+  every PR and on `main`. CI caught a real bug on its first run: `node --test test/` fails on
+  Node 22.
 - **Three agent roles** in `.claude/agents/`: `builder` (one issue in its worktree, parallel
   across independent issues), `reviewer` (fresh context, sees only the diff and the issue,
-  verdict with file:line; a PR merges only on its `merge`), `jury` (the strictest Protocol
-  Builders judge, scores the repo from artifacts and arbitrates disputed reviews).
+  verdict with file:line; PRs are merged on its `merge` verdict, by rule), `jury` (the
+  strictest Protocol Builders judge, scores the repo from artifacts and arbitrates disputed
+  reviews). On PR #14 the reviewer returned `rework` with 2 blocking and 8 non-blocking
+  findings; they were fixed in the same PR before merge.
 - **Issues are the agents' shared memory**: progress notes (`done / next / blocker`) before a
   context compaction or the end of a session, so the next agent or teammate picks up from the
   issue, not from a chat log.

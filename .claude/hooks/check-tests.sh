@@ -3,6 +3,8 @@
 # checkout the agent worked in, skipped when nothing changed since the last green run.
 set -uo pipefail
 input="$(cat)"
+# Already blocked once in this stop: let the turn end, the red result is in the transcript.
+[ "$(node -e 'console.log(!!JSON.parse(process.argv[1]).stop_hook_active)' "$input" 2>/dev/null)" = true ] && exit 0
 cwd="$(node -e 'console.log(JSON.parse(process.argv[1]).cwd || ".")' "$input" 2>/dev/null || echo .)"
 cd "$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null)" 2>/dev/null || exit 0
 [ -f package.json ] && [ -d node_modules ] && [ -d test ] || exit 0
