@@ -30,7 +30,8 @@ import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { takeOverDecision } from "../src/escape.mjs";
-import { assertFinal } from "../src/settle.mjs";
+import { makeChallenger } from "../src/challenge.mjs";
+import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
@@ -771,7 +772,7 @@ const cmds = {
     assertFinal(bi, await rest.getBatch(id, bi).catch(() => null)); // T16: never attest a batch inside its challenge window
     const r = await buildSettlementReceipt(rdk, id, bi);
     const creatorEvm = qorToEvm(r.creator);
-    const args = [creatorEvm, r.layerId, BigInt(r.layerHeight), `0x${r.stateRoot}`, `0x${r.validatorSetHash ?? ""}`, BigInt(r.transactionCount), `0x${r.pqcSignature}`];
+    const args = attestArgs(r, creatorEvm);
     // dry run first: the contract checks the ML-DSA-87 signature in an eth_call, for free
     await publicClient.simulateContract({ address: acc.contract, abi: art.abi, functionName: "attest", args, account: acc.evm });
     console.log(`  ${c.g("✓")} eth_call: the contract accepts batch ${bi}'s anchor (ML-DSA-87 via pqcVerify, key via pqcKeyStatus)`);
@@ -789,6 +790,28 @@ const cmds = {
     log({ kind: "evm", what: `attest ${id} batch ${bi}`, hash, gas: String(rc.gasUsed) });
     state.evmSettled = { batch: bi, creator: creatorEvm, layerId: r.layerId, root: r.stateRoot };
     save();
+  },
+
+  // Read-only proof (no key, no tx): the contract accepts the real anchor, refuses a one-bit-forged root, and stores the same root.
+  async "check-settlement"(rollup, batchArg) {
+    if (!rollup || batchArg === undefined || !/^\d+$/.test(batchArg)) throw new Error("usage: bergwacht check-settlement <rollup-id> <batch>");
+    const bi = Number(batchArg);
+    const file = path.join(DIR, "settler.json"); // read directly: settler() would create a key
+    const fromFile = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).contract : null;
+    const onchain = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "evidence", "ONCHAIN.md");
+    const address = fromFile ?? (existsSync(onchain) ? contractFromOnchain(readFileSync(onchain, "utf8")) : null);
+    if (!address) throw new Error("no deployed BergwachtSettlement found (settler.json or evidence/ONCHAIN.md)");
+    assertFinal(bi, await rest.getBatch(rollup, bi).catch(() => null));
+    const r = await buildSettlementReceipt(rdk, rollup, bi);
+    const args = attestArgs(r, qorToEvm(r.creator));
+    const from = "0x0000000000000000000000000000000000000000"; // eth_call needs no signature
+    const res = await checkSettlement({ client: publicClient, address, abi: ARTIFACT().abi, args, from });
+    console.log(`  contract ${address}   ${rollup} batch ${bi} (final)   root ${short(r.stateRoot)}   read-only eth_call, no key, no tx`);
+    console.log(res.accepted ? `  ${c.g("✓")} accepted: the contract takes the real anchor (ML-DSA-87 via pqcVerify)` : `  ${c.r("✗")} real anchor refused: ${res.acceptError}`);
+    console.log(res.forgedRevertedAsExpected ? `  ${c.g("✓")} forged: reverts BadAnchorSignature (one bit of the root flipped)` : `  ${c.r("✗")} forged root: ${res.forgedReverted ? `reverted with ${res.forgedError}, not BadAnchorSignature` : "ACCEPTED (should not happen)"}`);
+    console.log(!res.stored ? `  ${c.y("-")} stored root: none yet (batch not attested on this contract; run bergwacht settle)`
+      : res.storedMatches ? `  ${c.g("✓")} stored root ${short(res.storedRoot)} equals the chain's root` : `  ${c.r("✗")} stored root ${short(res.storedRoot)} differs from the chain's ${short(`0x${r.stateRoot}`)}`);
+    if (!res.accepted || !res.forgedRevertedAsExpected || (res.stored && !res.storedMatches)) process.exitCode = 1;
   },
 
   // Prove an L2 balance to the contract: a qledger-v1 witness against the attested root.
@@ -918,6 +941,25 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
     const quiet = Boolean(f.quiet);
     console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
     log({ kind: "watch-start", watcher: tx.address, rollup: id });
+    let before = 0n;
+    const challenger = makeChallenger({
+      keyOf: batchKey, isRejected, isFinal, fetchBatch: (i) => rest.getBatch(id, i),
+      send: async (b, v) => {
+        before = BigInt(await rest.getBalance(tx.address));
+        const seen = eventAt.get(`${b.batchIndex}@${b.submittedAt}`);
+        const res = await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: v.proof }, { fee: "auto" });
+        check(res, `challenge batch ${b.batchIndex}: the chain re-executes it` + (seen ? c.d(`  (${Date.now() - seen} ms after the event, block ${res.height})`) : ""));
+      },
+      onResult: async (b, r) => {
+        if (r.kind === "sent") {
+          const after = BigInt(await rest.getBalance(tx.address));
+          console.log(`    batch ${b.batchIndex}: operator bond slashed (half burned, half to us); watchtower ${qor(before)} → ${c.g(qor(after))}`);
+          log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
+        } else if (r.kind === "byOther") { console.log(c.g(`    batch ${b.batchIndex}: ${r.reason}`)); log({ kind: "challenge", index: b.batchIndex, reward: "0", by: "another watchtower" }); }
+        else if (r.kind === "failed") console.log(c.r(`    batch ${b.batchIndex}: challenge failed: ${r.error.slice(0, 200)}; retrying after each sync while the window is open`));
+        else console.log(c.y(`    batch ${b.batchIndex}: not challenging: ${r.reason}`));
+      },
+    });
     const eventAt = new Map(); // `${batchIndex}@${height}` → when the WebSocket event arrived (indices are reused)
     const onBatch = async (b, v, fresh) => {
       const tag = `batch ${b.batchIndex}`;
@@ -942,23 +984,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
         console.log(`  ${tag}: published root ${c.r(short(b.stateRoot))}, honest root ${c.g(short(v.honestRoot))}  ${c.r("FRAUD")}`);
         console.log(c.d(`    fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
         log({ kind: "fraud-detected", index: b.batchIndex, root: b.stateRoot, honest: v.honestRoot });
-        if (isFinal(b.status)) console.log(c.r("    window already closed: too late to challenge"));
-        else if (!v.proofChecks) console.log(c.y("    not challenging: our proof does not check locally (it would forfeit the challenge)"));
-        else {
-          const before = BigInt(await rest.getBalance(tx.address));
-          try {
-            const seen = eventAt.get(`${b.batchIndex}@${b.submittedAt}`);
-            const res = await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: v.proof }, { fee: "auto" });
-            check(res, `challenge ${tag}: the chain re-executes it` + (seen ? c.d(`  (${Date.now() - seen} ms after the event, block ${res.height})`) : ""));
-            const after = BigInt(await rest.getBalance(tx.address));
-            console.log(`    operator bond slashed (half burned, half to us); watchtower ${qor(before)} → ${c.g(qor(after))}`);
-            log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
-          } catch (e) {
-            const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
-            if (nb && isRejected(nb.status)) { console.log(c.g("    already rejected: another watchtower proved it first")); log({ kind: "challenge", index: b.batchIndex, reward: "0", by: "another watchtower" }); }
-            else console.log(c.r(`    challenge failed: ${e.message.slice(0, 200)}`));
-          }
-        }
+        await challenger.handle(b, v);
         return;
       }
       // confidentiality coverage of OUR payments, without decrypting anything
@@ -1020,7 +1046,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
       if (syncing) { rerun = true; return syncing; }
       syncing = (async () => {
         try {
-          do { rerun = false; await rp.sync({ onBatch }); } while (rerun);
+          do { rerun = false; await rp.sync({ onBatch }); await challenger.retry(rp.verdicts); } while (rerun);
         } catch (e) {
           console.log(c.d(`  (sync error: ${e.message.slice(0, 160)})`));
         } finally { syncing = null; }
@@ -1106,6 +1132,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
   evm (BergwachtSettlement)
     evm-setup [QOR]              fund the unified EVM account, register its ML-DSA-87 key
     deploy                       deploy the contract through a hybrid-opened EVM window
+    check-settlement <rollup> <batch>  read-only: contract accepts the real anchor, refuses a forged root
     settle [batch]               attest a batch anchor on the EVM (pqcVerify + pqcKeyStatus)
     prove <user> [atLeast]       prove an L2 balance against the attested root (SHA-256 witness)
   q-day
