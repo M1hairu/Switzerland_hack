@@ -29,18 +29,12 @@ export const batchKey = (b) => `${b.batchIndex}@${b.submittedAt}`;
  * Every batch of a rollup, rejected ones included. The chain's batch listing leaves rejected
  * batches out, so a watchtower that only lists would never see a batch another watchtower already
  * proved wrong. We fill the gaps and probe past the last listed index until the first 404.
- * Rejected batches are terminal, so they are fetched once and remembered.
+ * An index is not terminal: the chain reuses a rejected batch's index for the resubmission, which
+ * can be rejected in turn. So nothing is cached; each gap costs one getBatch per sync.
  */
-const rejectedSeen = new Map(); // `${rollup}/${index}` → batch
 export async function allBatches(rollupId) {
   const have = new Map((await rest.listBatches(rollupId)).map((b) => [b.batchIndex, b]));
-  const get = async (i) => {
-    const k = `${rollupId}/${i}`;
-    if (rejectedSeen.has(k)) return rejectedSeen.get(k);
-    const b = await rest.getBatch(rollupId, i).catch(() => null);
-    if (b && isRejected(b.status)) rejectedSeen.set(k, b);
-    return b;
-  };
+  const get = (i) => rest.getBatch(rollupId, i).catch(() => null);
   const max = Math.max(-1, ...have.keys());
   for (let i = 0; i < max; i++) if (!have.has(i)) { const b = await get(i); if (b) have.set(i, b); }
   for (let i = max + 1; ; i++) { const b = await get(i); if (!b) break; have.set(i, b); }
