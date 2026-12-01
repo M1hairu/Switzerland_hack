@@ -288,15 +288,28 @@ function readBody(req, max) {
   });
 }
 
-function evmReadOnly(body) {
+const RPC_FIELDS = ["jsonrpc", "id", "method", "params"];
+/**
+ * The EVM request the upstream gets: rebuilt from the checked fields only, never the client's bytes.
+ * geth matches JSON keys case-insensitively, last one wins, so `{"method":"eth_chainId","Method":"eth_sendRawTransaction"}`
+ * would run the second method if forwarded raw. A key that case-folds onto a field but is not spelled
+ * exactly is refused outright; other keys are dropped.
+ */
+export function evmReadOnly(body) {
   let msg;
   try { msg = JSON.parse(body.toString("utf8")); } catch { throw fail(400, "EVM proxy: body is not JSON"); }
-  const calls = Array.isArray(msg) ? msg : [msg];
+  const batch = Array.isArray(msg);
+  const calls = batch ? msg : [msg];
   if (calls.length === 0 || calls.length > 20) throw fail(400, "EVM proxy: 1 to 20 calls per request");
-  for (const c of calls) {
-    if (!c || typeof c.method !== "string") throw fail(400, "EVM proxy: a call without a method");
+  const clean = calls.map((c) => {
+    if (!c || typeof c !== "object" || Array.isArray(c) || typeof c.method !== "string") throw fail(400, "EVM proxy: a call without a method");
+    const odd = Object.keys(c).find((k) => RPC_FIELDS.includes(k.toLowerCase()) && !RPC_FIELDS.includes(k));
+    if (odd) throw fail(400, `EVM proxy: ambiguous key "${odd}"`);
     if (!EVM_READ.has(c.method)) throw fail(403, `EVM proxy: ${c.method} is not a read method`);
-  }
+    if (c.params !== undefined && (typeof c.params !== "object" || c.params === null)) throw fail(400, "EVM proxy: params must be an array or object");
+    return { jsonrpc: "2.0", id: c.id ?? null, method: c.method, params: c.params ?? [] };
+  });
+  return JSON.stringify(batch ? clean : clean[0]);
 }
 
 /** Same-origin read-only proxy: GET to REST / CometBFT read routes, POST of EVM read calls; fixed upstreams. */
@@ -310,12 +323,12 @@ async function proxy(req, res, url, { upstreams, limits, allow, inflight }) {
     if (req.method !== "POST") throw fail(405, "EVM proxy: POST a JSON-RPC read call");
   } else {
     if (req.method !== "GET" && req.method !== "HEAD") throw fail(405, `${kind} proxy is read-only: GET only`);
-    if (kind === "tm" && !TM_READ.has(rest.slice(1).split("/")[0])) throw fail(403, `CometBFT proxy: ${rest || "/"} is not a read route`);
+    // CometBFT routes are one plain segment (/status, /block?height=…): no sub-paths, no encoded slashes.
+    if (kind === "tm" && !(/^\/[a-z_]+$/.test(rest) && TM_READ.has(rest.slice(1)))) throw fail(403, `CometBFT proxy: ${rest || "/"} is not a read route`);
   }
   if (!allow(clientIp(req))) throw fail(429, `over ${limits.perMinute} proxy requests a minute`);
   if (kind === "evm") {
-    const body = await readBody(req, limits.bodyBytes);
-    evmReadOnly(body);
+    const body = evmReadOnly(await readBody(req, limits.bodyBytes));
     Object.assign(init, { method: "POST", body, headers: { ...init.headers, "content-type": "application/json" } });
   }
   const base = new URL(upstreams[kind]);
@@ -335,7 +348,8 @@ async function proxy(req, res, url, { upstreams, limits, allow, inflight }) {
       if (n > limits.responseBytes) { ctrl.abort(); throw fail(502, `upstream answer over ${limits.responseBytes} bytes`); }
       chunks.push(c);
     }
-    res.writeHead(r.status, { "content-type": r.headers.get("content-type") ?? "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" });
+    // Whatever the upstream (or a CDN in front of it) sends, it is data on our origin, never a page.
+    res.writeHead(r.status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "content-security-policy": "default-src 'none'; sandbox" });
     return res.end(Buffer.concat(chunks));
   } finally {
     clearTimeout(timer);

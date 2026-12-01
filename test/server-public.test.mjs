@@ -217,6 +217,9 @@ test("rpc proxy: the EVM upstream gets only the checked fields, re-serialised (n
       for (const c of calls) assert.deepEqual(Object.keys(c).sort(), ["id", "jsonrpc", "method", "params"], body);
     }
   }
+  // a key that case-folds onto a JSON-RPC field but is not spelled exactly is refused outright
+  assert.equal((await req("/rpc/evm", { method: "POST", body: smuggles[0] })).status, 400);
+  assert.equal((await req("/rpc/evm", { method: "POST", body: '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","Params":[]}' })).status, 400);
   // the shape is kept: one call stays an object, a batch stays an array
   seen.length = 0;
   await req("/rpc/evm", { method: "POST", body: '{"jsonrpc":"2.0","id":7,"method":"eth_chainId","params":[],"extra":1}' });
