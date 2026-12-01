@@ -290,6 +290,26 @@ for (const { name, rejected, resub } of cases) {
   });
 }
 
+test("rejected, resubmitted with wrong roots, rejected again under the same index: the second rejection is reported", async () => {
+  const id = freshId();
+  const env = { chainId: CHAIN, rollupId: id };
+  const c = new FakeChain(id, [dep(ana, 3_000_000), pay(env, 0, 500_000), pay(env, 1, 100_000)]).install();
+  const b0 = c.batch({ index: 0, from: 0, to: 2, parent: new QledgerLedger(), status: FINAL, submittedAt: 10 });
+  c.batch({ index: 1, from: 2, to: 3, parent: b0.ledger, status: REJECTED, submittedAt: 20, tamper: { state: true } });
+  const rp = new Replayer(id);
+  const events = [];
+  const onBatch = (b, v) => events.push([b.batchIndex, b.submittedAt, Boolean(v.rejected)]);
+  await rp.sync({ onBatch });
+  c.batch({ index: 1, from: 2, to: 3, parent: b0.ledger, status: PENDING, submittedAt: 30, tamper: { state: true } });
+  await rp.sync({ onBatch });
+  c.batch({ index: 1, from: 2, to: 3, parent: b0.ledger, status: REJECTED, submittedAt: 30, tamper: { state: true } });
+  events.length = 0;
+  const tip = await rp.sync({ onBatch });
+  assert.deepEqual(events, [[1, 30, true]], "1@30 is now rejected, and said so");
+  assert.equal(tip.standingFraud, false);
+  assert.equal(rootOf(tip.ledger), rootOf(b0.ledger));
+});
+
 test("a batch rejected before the replayer ever saw it is still found and skipped", async () => {
   const id = freshId();
   const env = { chainId: CHAIN, rollupId: id };
