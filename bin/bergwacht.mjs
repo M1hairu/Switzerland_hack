@@ -27,7 +27,7 @@ import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watc
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
-import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054 } from "../src/compliance.mjs";
+import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { takeOverDecision } from "../src/escape.mjs";
 import { assertFinal } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
@@ -165,11 +165,19 @@ async function auditRows(fromArg, toArg, xmlOut) {
       if (keyNo > 0) r.body.memo = `${r.body.memo ?? ""} [opened with rotated-out key #${keyNo}]`.trim();
       const ok = r.valid ? c.g("reconciled") : c.r(`MISMATCH ${JSON.stringify(r.checks)}`);
       const payee = USERS.includes(r.body.payee) ? r.body.payee : short(r.body.payee);
-      // Travel Rule: the sealed originator wallet must be the wallet that signed the post
+      // Travel Rule: re-validated here (the payer's client may not be ours), and the sealed
+      // originator wallet must be the wallet that signed the post. Sealed text is printed with
+      // control characters replaced, so a memo cannot drive the terminal.
       const tr = r.body.tr;
-      const trNote = tr ? `  ${c.d(`TR ${partyName(tr.o)} → ${partyName(tr.b)}`)}${tr.o.a === p.poster ? "" : c.r(" (TR originator wallet ≠ poster)")}` : "";
+      let trNote = "";
+      if (tr !== undefined) {
+        const errs = checkTravelRule(tr);
+        trNote = errs.length
+          ? `  ${c.r(`TR INVALID: ${printable(errs.join("; ")).slice(0, 120)}`)}`
+          : `  ${c.d(`TR ${printable(partyName(tr.o))} → ${printable(partyName(tr.b))}`)}${tr.o.a === p.poster ? "" : c.r(" (TR originator wallet ≠ poster)")}`;
+      }
       const rf = rfValid(r.body.ref) ? c.d(" RF✓") : "";
-      line = `  #${String(entries[p.i].seq).padStart(3)}  ${String(r.body.payer).padEnd(4)} → ${String(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(String(r.body.ref).padEnd(14))}${rf} ${r.body.memo ? `"${r.body.memo}"` : ""}${trNote}  ${ok}  ${stageOf(p.i + 1)}`;
+      line = `  #${String(entries[p.i].seq).padStart(3)}  ${printable(r.body.payer).padEnd(4)} → ${printable(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(printable(r.body.ref).padEnd(14))}${rf} ${r.body.memo ? `"${printable(r.body.memo)}"` : ""}${trNote}  ${ok}  ${stageOf(p.i + 1)}`;
       rows.push({ seq: entries[p.i].seq, ...r.body, valid: r.valid, stage: stage(p.i + 1).stage });
     } catch (e) {
       line = `  #${String(entries[p.i].seq).padStart(3)}  ${c.r("cannot open")}: ${e.message.slice(0, 80)}`;
@@ -184,31 +192,16 @@ async function auditRows(fromArg, toArg, xmlOut) {
   return rows;
 }
 
-/** Display name of a role from its Travel Rule profile, else the role. */
-function roleName(role) {
-  const p = profiles()[role];
-  if (!p) return role;
-  return p.type === "natural" ? [p.given, p.family].filter(Boolean).join(" ") : p.name;
-}
-
 /** camt.054 for the reconciled rows: one notification per user account, written to evidence/ or stdout. */
 function writeCamt054(id, rows, out) {
   const createdAt = new Date().toISOString().replace(/\.\d+Z$/, "Z");
-  // payer is a user role; payee is a user role (transfer) or a qor1 address (exit, fast exit to the LP)
-  const roleOf = (who) => (USERS.includes(who) ? who : ROLES.find((r) => hasAccount(r) && addr(r) === who));
-  const side = (who, trParty) => {
-    const role = roleOf(who);
-    return { name: trParty ? partyName(trParty) : role ? roleName(role) : who, account: role ? addr(role) : who };
-  };
-  const entry = (r) => {
-    const debtor = side(r.payer, r.tr?.o);
-    const creditor = side(r.payee, r.tr?.b);
-    return { seq: r.seq, amount: r.amount, ref: r.ref, memo: r.memo, l2Tx: r.l2Tx, status: r.stage === "final" || r.stage === "withdrawn" ? "BOOK" : "PDNG", debtor, creditor };
-  };
+  // payer is a user role; payee is a user role (transfer) or a qor1 address (exit, fast exit).
+  // Names come only from the sealed Travel Rule record (camtEntry); accounts are wallet addresses.
+  const accountOf = (who) => (USERS.includes(who) ? addr(who) : who);
   const ok = rows.filter((r) => r.valid);
   const notifications = USERS.filter(hasAccount).map((u) => ({
-    id: `${id}-${u}`.slice(0, 35), account: addr(u), owner: roleName(u),
-    entries: ok.filter((r) => r.payer === u || r.payee === u).map(entry),
+    id: `${id}-${u}`.slice(0, 35), account: addr(u),
+    entries: ok.filter((r) => r.payer === u || r.payee === u).map((r) => camtEntry(r, accountOf)),
   }));
   const xml = camt054({ msgId: `BW-${id}-${Date.now().toString(36)}`.slice(0, 35), createdAt, notifications });
   if (out === "-") { process.stdout.write(xml); return; }
@@ -610,9 +603,7 @@ const cmds = {
   // The auditor opens every sealed instruction in the inbox and reconciles it with its L2 tx.
   // --iso20022 [file|-]: the same rows as an ISO 20022 camt.054 notification per user account.
   async audit(...args) {
-    const f = flags(args);
-    const [fromArg, toArg] = f._;
-    const xmlOut = f.iso20022;
+    const { range: [fromArg, toArg], iso: xmlOut } = auditArgs(args);
     const say = console.log;
     if (xmlOut === "-") console.log = (...a) => console.error(...a); // stdout carries the XML only
     try {

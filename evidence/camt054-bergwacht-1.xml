@@ -2,12 +2,12 @@
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.054.001.08">
   <BkToCstmrDbtCdtNtfctn>
     <GrpHdr>
-      <MsgId>BW-bergwacht-1-mx5883ee</MsgId>
-      <CreDtTm>2026-12-01T21:46:12Z</CreDtTm>
+      <MsgId>BW-bergwacht-1-mx58ko50</MsgId>
+      <CreDtTm>2026-12-01T21:55:59Z</CreDtTm>
     </GrpHdr>
     <Ntfctn>
       <Id>bergwacht-1-ana</Id>
-      <CreDtTm>2026-12-01T21:46:12Z</CreDtTm>
+      <CreDtTm>2026-12-01T21:55:59Z</CreDtTm>
       <Acct>
         <Id>
           <Othr>
@@ -15,9 +15,6 @@
           </Othr>
         </Id>
         <Ccy>QOR</Ccy>
-        <Ownr>
-          <Nm>Ana Alpenrose</Nm>
-        </Ownr>
       </Acct>
       <Ntry>
         <NtryRef>5</NtryRef>
@@ -42,7 +39,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -54,7 +51,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -96,7 +93,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -108,7 +105,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>watcher</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -132,7 +129,7 @@
         <Amt Ccy="QOR">0.1</Amt>
         <CdtDbtInd>DBIT</CdtDbtInd>
         <Sts>
-          <Cd>PDNG</Cd>
+          <Cd>BOOK</Cd>
         </Sts>
         <BkTxCd>
           <Prtry>
@@ -150,7 +147,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -162,7 +159,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -186,7 +183,7 @@
         <Amt Ccy="QOR">0.05</Amt>
         <CdtDbtInd>DBIT</CdtDbtInd>
         <Sts>
-          <Cd>PDNG</Cd>
+          <Cd>BOOK</Cd>
         </Sts>
         <BkTxCd>
           <Prtry>
@@ -204,7 +201,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -216,7 +213,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -258,7 +255,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -270,7 +267,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -312,7 +309,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -324,7 +321,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -366,7 +363,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -378,7 +375,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -420,7 +417,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -432,7 +429,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -454,7 +451,7 @@
     </Ntfctn>
     <Ntfctn>
       <Id>bergwacht-1-ben</Id>
-      <CreDtTm>2026-12-01T21:46:12Z</CreDtTm>
+      <CreDtTm>2026-12-01T21:55:59Z</CreDtTm>
       <Acct>
         <Id>
           <Othr>
@@ -462,9 +459,6 @@
           </Othr>
         </Id>
         <Ccy>QOR</Ccy>
-        <Ownr>
-          <Nm>Ben&apos;s Fromagerie GmbH</Nm>
-        </Ownr>
       </Acct>
       <Ntry>
         <NtryRef>5</NtryRef>
@@ -489,7 +483,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -501,7 +495,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -543,7 +537,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -555,7 +549,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -579,7 +573,7 @@
         <Amt Ccy="QOR">0.1</Amt>
         <CdtDbtInd>CRDT</CdtDbtInd>
         <Sts>
-          <Cd>PDNG</Cd>
+          <Cd>BOOK</Cd>
         </Sts>
         <BkTxCd>
           <Prtry>
@@ -597,7 +591,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -609,7 +603,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -633,7 +627,7 @@
         <Amt Ccy="QOR">0.05</Amt>
         <CdtDbtInd>CRDT</CdtDbtInd>
         <Sts>
-          <Cd>PDNG</Cd>
+          <Cd>BOOK</Cd>
         </Sts>
         <BkTxCd>
           <Prtry>
@@ -651,7 +645,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -663,7 +657,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -705,7 +699,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -717,7 +711,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -759,7 +753,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -771,7 +765,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -813,7 +807,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -825,7 +819,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>
@@ -867,7 +861,7 @@
             <RltdPties>
               <Dbtr>
                 <Pty>
-                  <Nm>Ana Alpenrose</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Dbtr>
               <DbtrAcct>
@@ -879,7 +873,7 @@
               </DbtrAcct>
               <Cdtr>
                 <Pty>
-                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                  <Nm>NOTPROVIDED</Nm>
                 </Pty>
               </Cdtr>
               <CdtrAcct>

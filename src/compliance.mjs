@@ -48,10 +48,16 @@ function mod97(s) {
 const RF_SHAPE = /^RF[0-9]{2}[A-Z0-9]{1,21}$/;
 const rfCompact = (ref) => String(ref ?? "").replace(/\s+/g, "").toUpperCase();
 
-/** ISO 11649: "RF" + 2 check digits + 1–21 letters/digits; body + "RF" + check digits ≡ 1 (mod 97). */
+/**
+ * ISO 11649: "RF" + 2 check digits (02–98) + 1–21 letters/digits; body + "RF" + check digits ≡ 1
+ * (mod 97). 00, 01 and 99 also satisfy the congruence (aliases of 97, 98, 02) but are never issued
+ * and strict bank validators refuse them, so we do too.
+ */
 export function rfValid(ref) {
   const r = rfCompact(ref);
   if (!RF_SHAPE.test(r)) return false;
+  const cd = Number(r.slice(2, 4));
+  if (cd < 2 || cd > 98) return false;
   return mod97(r.slice(4) + r.slice(0, 4)) === 1;
 }
 
@@ -132,6 +138,48 @@ export function travelRule({ originator, beneficiary }) {
   return { o: party(originator, "originator"), b: party(beneficiary, "beneficiary") };
 }
 
+const PARTY_KEYS = { natural: ["f", "g", "c", "a"], legal: ["n", "l", "c", "a"] };
+
+/** Compact party → profile, or an error string. */
+function compactToProfile(p, role) {
+  if (!p || typeof p !== "object" || Array.isArray(p)) return `Travel Rule: no ${role}`;
+  if (p.f !== undefined && p.n !== undefined) return `Travel Rule: ${role} has both a family name and a legal name`;
+  const natural = p.f !== undefined;
+  const allowed = PARTY_KEYS[natural ? "natural" : "legal"];
+  const extra = Object.keys(p).filter((k) => !allowed.includes(k));
+  if (extra.length) {
+    if (natural && extra.includes("l")) return `Travel Rule: ${role} is a natural person and cannot have an LEI`;
+    return `Travel Rule: ${role} has unknown fields ${extra.join(", ")}`;
+  }
+  const str = (v) => (v === undefined || typeof v === "string" ? v : String(v));
+  return natural
+    ? { type: "natural", family: str(p.f), given: str(p.g), country: p.c, account: str(p.a) }
+    : { type: "legal", name: str(p.n), lei: p.l, country: p.c, account: str(p.a) };
+}
+
+/**
+ * Re-validate a Travel Rule record opened from a sealed post: the payer's client may not be ours.
+ * @returns {string[]} problems; empty when the record passes every rule `travelRule` applies.
+ */
+export function checkTravelRule(tr) {
+  if (!tr || typeof tr !== "object" || Array.isArray(tr)) return ["Travel Rule: not an object"];
+  const errs = [];
+  const extra = Object.keys(tr).filter((k) => k !== "o" && k !== "b");
+  if (extra.length) errs.push(`Travel Rule: unknown fields ${extra.join(", ")}`);
+  for (const [k, role] of [["o", "originator"], ["b", "beneficiary"]]) {
+    const r = compactToProfile(tr[k], role);
+    if (typeof r === "string") errs.push(r);
+    else {
+      for (const f of Object.keys(r)) if (r[f] === undefined) delete r[f];
+      try { party(r, role); } catch (e) { errs.push(e.message); }
+    }
+  }
+  return errs;
+}
+
+/** Text for a terminal: C0, DEL and C1 control characters (escape sequences) → U+FFFD. */
+export const printable = (s) => String(s ?? "").replace(/[\u0000-\u001F\u007F-\u009F]/g, "\uFFFD");
+
 /** Display name of a compact party. */
 export const partyName = (p) => (isNatural(p) ? [p.g, p.f].filter(Boolean).join(" ") : p.n);
 const isNatural = (p) => p.f !== undefined;
@@ -207,6 +255,38 @@ export function uqorToDecimal(u) {
   const a = neg ? -v : v;
   const frac = String(a % 1_000_000n).padStart(6, "0").replace(/0+$/, "");
   return `${neg ? "-" : ""}${a / 1_000_000n}${frac ? `.${frac}` : ""}`;
+}
+
+/**
+ * A reconciled audit row → a camt.054 entry. Names come ONLY from the sealed Travel Rule record,
+ * and only when it passes re-validation; otherwise NOTPROVIDED (never the auditor's local profiles).
+ * @param {object} r  { seq, amount, ref, memo, l2Tx, payer, payee, stage, tr? }
+ * @param {(who: string) => string} accountOf  role or address → wallet address
+ */
+export function camtEntry(r, accountOf = (w) => w) {
+  const tr = r.tr !== undefined && checkTravelRule(r.tr).length === 0 ? r.tr : undefined;
+  const side = (who, p) => ({ name: p ? partyName(p) : "NOTPROVIDED", account: accountOf(who) });
+  return {
+    seq: r.seq, amount: r.amount, ref: r.ref, memo: r.memo, l2Tx: r.l2Tx,
+    status: r.stage === "final" || r.stage === "withdrawn" ? "BOOK" : "PDNG",
+    debtor: side(r.payer, tr?.o), creditor: side(r.payee, tr?.b),
+  };
+}
+
+/**
+ * `audit [from] [to] [--iso20022 [-|file.xml]]`: the flag takes a value only when it is "-" or a
+ * path ending in .xml, so `--iso20022 0 22` keeps 0 and 22 as the inbox range.
+ */
+export function auditArgs(args) {
+  const range = [];
+  let iso;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === "--iso20022") {
+      const v = args[i + 1];
+      if (v !== undefined && (v === "-" || /\.xml$/i.test(v))) { iso = v; i++; } else iso = true;
+    } else range.push(args[i]);
+  }
+  return { range, iso };
 }
 
 /** Split text into pieces of at most n characters (code points), before escaping. */

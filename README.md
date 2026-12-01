@@ -185,25 +185,32 @@ What a bank or a VASP needs next to a payment, carried in the sealed instruction
 ([`src/compliance.mjs`](src/compliance.mjs), pure functions; tests in `test/compliance.test.mjs`):
 
 - **ISO 11649 RF creditor reference** — the structured reference of the Swiss QR-bill (`SCOR`):
-  `RF` + 2 check digits + up to 21 letters/digits, ISO 7064 mod 97. Any `--ref` that starts with
+  `RF` + 2 check digits (02–98; the aliases 00, 01, 99 are refused) + up to 21 letters/digits,
+  ISO 7064 mod 97. Any `--ref` that starts with
   `RF` and two digits must pass the check (spaces and lower case are normalised to the electronic
   form); otherwise the payment is refused before a key is read. Other references stay free text,
   up to 35 bytes (ISO 20022 `EndToEndId` is Max35Text). `bw rf <invoice>` makes one.
 - **FATF Travel Rule (R.16, EU TFR) in IVMS101 shape** — originator and beneficiary: a natural
   person (family and given name, country of residence) or a legal person (legal name, LEI checked
-  with ISO 17442 mod 97, country of registration), plus the wallet address. Names come from
-  per-role profiles: `config/travel-rule-profiles.json` (fictional: "Ana Alpenrose", "Ben's
+  with ISO 17442 mod 97, country of registration), plus the wallet address. The payer's client
+  takes the names from per-role profiles: `config/travel-rule-profiles.json` (fictional: "Ana Alpenrose", "Ben's
   Fromagerie GmbH" with a made-up LEI `BERGWACHTDEMO0000019`), overridden by
   `~/.config/bergwacht/profiles.json`. Sealed as a compact record (`{f,g,c,a}` / `{n,l,c,a}`)
   that `toIvms101` expands to IVMS101 `originator.originatorPersons[]` /
-  `beneficiary.beneficiaryPersons[]` + `accountNumber[]` and back without loss. The auditor's view
-  flags a record whose originator wallet is not the wallet that signed the post.
+  `beneficiary.beneficiaryPersons[]` + `accountNumber[]` and back without loss. The checks above
+  run on the sender's side; `bw audit` runs them again on every opened record (the payer's client
+  may not be ours), prints `TR INVALID: …` for a record that fails, flags one whose originator
+  wallet is not the wallet that signed the post, and replaces control characters in any sealed
+  text before printing it.
 - **ISO 20022 camt.054** — `bw audit --iso20022` writes the reconciled payments as a
   `BkToCstmrDbtCdtNtfctn` (camt.054.001.08 element names), one `Ntfctn` per user account: `Ntry`
   with `Amt Ccy="QOR"`, `CdtDbtInd` from that account's side, `Sts` BOOK (final) or PDNG,
   `Refs/EndToEndId` = the ref, `RmtInf/Strd/CdtrRefInf` (SCOR) for a valid RF ref, else
-  `RmtInf/Ustrd`, `RltdPties` with the Travel Rule names and wallet addresses. All user text is
-  XML-escaped; characters XML 1.0 cannot carry become U+FFFD. Sample from the live rollup:
+  `RmtInf/Ustrd`, `RltdPties` with names and wallet addresses. Names in the XML come **only from
+  the sealed Travel Rule record** and only when it passes re-validation; a payment without one
+  (older posts, exits, fast exits) gets `<Nm>NOTPROVIDED</Nm>`, never a name from the auditor's
+  local profiles. `--iso20022` takes `-` (stdout) or a path ending in `.xml`; anything else after
+  it stays the inbox range (`audit --iso20022 0 22`). All user text is XML-escaped; characters XML 1.0 cannot carry become U+FFFD. Sample from the live rollup:
   [`evidence/camt054-bergwacht-1.xml`](evidence/camt054-bergwacht-1.xml).
 
 **Size.** Three ML-KEM-1024 ciphertexts already take ~5.4 KB of the 6 KiB a qledger-v1 post may
@@ -253,6 +260,10 @@ THREAT_MODEL.md       assets, actors, 19 threats, residual risks
   official XSD.
 - Travel Rule data is what the payer's profile says; nothing verifies the identity behind it
   (no VASP-to-VASP protocol such as TRISA/TRP, no KYC).
+- The record has IVMS101 shape but is not a complete IVMS101 Travel Rule dataset: a natural-person
+  originator carries no geographic address, national ID, customer ID or date and place of birth
+  (IVMS101 constraint C1 needs one of them), and a legal person may have no LEI (C6 asks for
+  one where it exists). There is no room for them in a 3-recipient post at 6 KiB.
 
 ## Credits
 
