@@ -158,12 +158,15 @@ export function openInstruction({ chainId, rollupId, post, member, decapsulation
  * Pair every sealed instruction in a list of inbox entries with its L2 transaction.
  *
  * An instruction at position i is bound to entry i+1 only when ALL hold:
- *   1. entry i+1 is the L2 transaction whose SHA-256 the instruction names;
+ *   1. there is an entry after it;
  *   2. both were posted by the same wallet (one hybrid-signed QoreChain tx);
- *   3. that L2 transaction actually executed (a replayed copy never pairs);
- *   4. the wallet is the one linked to the tx's L2 account by a link post
+ *   3. entry i+1 is an L2 transaction;
+ *   4. its SHA-256 is the one the instruction names;
+ *   5. both are in the same L1 transaction (when both carry an L1 tx hash);
+ *   6. that L2 transaction actually executed (a replayed copy never pairs);
+ *   7. the wallet is the one linked to the tx's L2 account by a link post
  *      (ML-DSA-44 signature by the L2 key over the wallet address).
- * Without `executed`/`links` (e.g. offline), rules 3 and 4 are reported as unchecked.
+ * Without `executed`/`links` (e.g. offline), rules 6 and 7 are skipped and the pair has `ownerChecked: false`.
  *
  * @param {{poster: string, payload: Uint8Array}[]} entries in inbox order
  * @param {{ executed?: boolean[], links?: Map<string,string> }} [ctx]
