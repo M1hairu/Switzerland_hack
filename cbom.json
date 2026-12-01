@@ -4,7 +4,7 @@
   "serialNumber": "urn:uuid:bddd0dba-d0ff-4fe6-8225-c18d70ae4f7c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-01T21:38:43.677Z",
+    "timestamp": "2026-12-01T21:46:01.361Z",
     "component": {
       "type": "application",
       "bom-ref": "bergwacht",
@@ -15,11 +15,15 @@
     "properties": [
       {
         "name": "bergwacht:scope",
-        "value": "src/*.mjs, bin/bergwacht.mjs, contracts/*.sol, plus what @qorechain/rdk and @qorechain/sdk run for them"
+        "value": "src/*.mjs, bin/bergwacht.mjs, contracts/*.sol, plus what @qorechain/rdk and @qorechain/sdk run for them (hybrid signing, envelope, qledger roots, HD derivation)"
       },
       {
         "name": "bergwacht:guard",
-        "value": "test/cbom.test.mjs fails when source uses a primitive not listed here, or any classical key exchange"
+        "value": "test/cbom.test.mjs: allowlist of crypto imports and builtins, fails on anything unmapped, on a stale entry, or on any classical key exchange"
+      },
+      {
+        "name": "bergwacht:out-of-scope",
+        "value": "primitives that dependencies import but Bergwacht code never reaches (for example ed25519 point checks inside @qorechain/sdk)"
       }
     ]
   },
@@ -28,7 +32,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-ml-dsa-87",
       "name": "ML-DSA-87",
-      "description": "FIPS 204 ML-DSA-87: second signature of every hybrid QoreChain tx, signature on every batch anchor, LP fast-exit receipts, proof of possession for the EVM key; verified on chain by the PQC precompile 0x0a01",
+      "description": "FIPS 204 ML-DSA-87: the post-quantum half of every hybrid QoreChain transaction, the signature on every batch anchor, LP fast-exit receipts and the proof of possession for the EVM account's PQC key. Hybrid native transactions are verified by the chain's ante handler; only BergwachtSettlement.sol calls the precompile 0x0a01.",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -38,9 +42,9 @@
           "implementationPlatform": "generic",
           "nistQuantumSecurityLevel": 5,
           "cryptoFunctions": [
+            "keygen",
             "sign",
-            "verify",
-            "keygen"
+            "verify"
           ]
         },
         "oid": "2.16.840.1.101.3.4.3.19"
@@ -49,23 +53,23 @@
         "occurrences": [
           {
             "location": "bin/bergwacht.mjs",
-            "additionalContext": "pqcSign/pqcVerify for LP fast-exit receipts; every tx hybrid-signed; batch anchor signed with ML-DSA-87"
+            "additionalContext": "pqcSign/pqcVerify for LP fast-exit receipts; every command's transaction is hybrid-signed (verified by the chain's ante handler); batch anchors signed with ML-DSA-87"
           },
           {
             "location": "src/evm.mjs",
-            "additionalContext": "proof of possession and hybrid-signed native tx that opens the scoped EVM window"
+            "additionalContext": "proof of possession and the hybrid-signed native tx that opens the scoped EVM window"
           },
           {
             "location": "src/lib.mjs",
-            "additionalContext": "RDK tx client signs every transaction hybrid (secp256k1 + ML-DSA-87)"
+            "additionalContext": "RDK tx client signs every transaction hybrid (secp256k1 + ML-DSA-87); ML-DSA-87 key from pqcKeypairFromEnv"
           },
           {
             "location": "src/wallet.mjs",
-            "additionalContext": "multi-message hybrid-signed transactions, PQC key registration"
+            "additionalContext": "multi-message hybrid-signed transactions and PQC key registration"
           },
           {
             "location": "contracts/BergwachtSettlement.sol",
-            "additionalContext": "pqcVerify precompile 0x0a01 checks the creator's ML-DSA-87 anchor signature before a state root is stored"
+            "additionalContext": "the only caller of the PQC precompile 0x0a01 (verify) and 0x0a02 (key lookup): checks the creator's ML-DSA-87 anchor signature before a state root is stored"
           }
         ]
       },
@@ -76,7 +80,7 @@
         },
         {
           "name": "bergwacht:provided-by",
-          "value": "@qorechain/rdk 0.9.0, @qorechain/sdk (pqcSign/pqcVerify, hybrid TxClient); chain-side precompile in contracts/BergwachtSettlement.sol"
+          "value": "@qorechain/rdk 0.9.0 and @qorechain/sdk (pqcSign, pqcVerify, hybrid signing); verified on chain by the ante handler, and in the contract by precompile 0x0a01"
         }
       ]
     },
@@ -84,7 +88,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-ml-dsa-44",
       "name": "ML-DSA-44",
-      "description": "FIPS 204 ML-DSA-44: L2 account signature on every qledger-v1 transaction and on wallet-to-L2-account link posts",
+      "description": "FIPS 204 ML-DSA-44: L2 account signature on every qledger-v1 transaction and on the wallet to L2-account link posts",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -94,9 +98,9 @@
           "implementationPlatform": "generic",
           "nistQuantumSecurityLevel": 2,
           "cryptoFunctions": [
+            "keygen",
             "sign",
-            "verify",
-            "keygen"
+            "verify"
           ]
         },
         "oid": "2.16.840.1.101.3.4.3.17"
@@ -105,15 +109,15 @@
         "occurrences": [
           {
             "location": "bin/bergwacht.mjs",
-            "additionalContext": "signQledgerTx signs L2 transfers, withdrawals and fast exits; also forged-tx demos"
+            "additionalContext": "signQledgerTx signs L2 transfers, withdrawals and fast exits (and the forged ones in the Q-Day drill)"
           },
           {
             "location": "src/lib.mjs",
-            "additionalContext": "L2 account keys (ML-DSA-44) derived from the wallet seed"
+            "additionalContext": "L2 account keys derived from a per-user seed (qledgerKeypairFromSeed)"
           },
           {
             "location": "src/replay.mjs",
-            "additionalContext": "ml_dsa44.sign/verify on link posts (wallet <-> L2 account)"
+            "additionalContext": "ml_dsa44.sign/verify on link posts (wallet to L2 account)"
           }
         ]
       },
@@ -132,7 +136,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-ml-kem-1024",
       "name": "ML-KEM-1024",
-      "description": "FIPS 203 ML-KEM-1024: seals payment instructions to payer, payee and auditor (RDK envelope), keys from the on-chain KEM registry; decapsulation in sealed opening and disclosure tickets",
+      "description": "FIPS 203 ML-KEM-1024: the only key establishment used for confidentiality. Seals payment instructions to payer, payee and auditor with keys from the on-chain KEM registry; decapsulation opens them and disclosure tickets.",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -142,9 +146,9 @@
           "implementationPlatform": "generic",
           "nistQuantumSecurityLevel": 5,
           "cryptoFunctions": [
+            "keygen",
             "encapsulate",
-            "decapsulate",
-            "keygen"
+            "decapsulate"
           ]
         },
         "oid": "2.16.840.1.101.3.4.4.3"
@@ -157,15 +161,15 @@
           },
           {
             "location": "src/disclose.mjs",
-            "additionalContext": "ml_kem1024.decapsulate to open a wrapped content key for a disclosure ticket"
+            "additionalContext": "ml_kem1024.decapsulate opens a wrapped content key for a disclosure ticket"
           },
           {
             "location": "src/lib.mjs",
-            "additionalContext": "kemKeypairFromSeed: ML-KEM-1024 key pairs for rollup users, public half registered in the KEM registry"
+            "additionalContext": "kemKeypairFromSeed: ML-KEM-1024 key pairs for users, public half registered in the KEM registry"
           },
           {
             "location": "src/sealed.mjs",
-            "additionalContext": "sealEnvelope/openEnvelope: instruction sealed to each recipient's registered ML-KEM-1024 key"
+            "additionalContext": "sealEnvelope/openEnvelope: the instruction is sealed to each recipient's registered ML-KEM-1024 key"
           },
           {
             "location": "src/server.mjs",
@@ -179,10 +183,6 @@
           "value": "FIPS 203"
         },
         {
-          "name": "bergwacht:confidentiality",
-          "value": "the only key establishment used for confidentiality"
-        },
-        {
           "name": "bergwacht:provided-by",
           "value": "@noble/post-quantum ml_kem1024 (src/disclose.mjs); @qorechain/rdk sealEnvelope/openEnvelope"
         }
@@ -192,7 +192,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-aes-256-gcm",
       "name": "AES-256-GCM",
-      "description": "Content key wrap (key from HKDF over the ML-KEM shared secret) and instruction body encryption with the 32-byte content key; used inside the RDK envelope and re-done in disclosure checks",
+      "description": "Wraps the content key (key from HKDF over the ML-KEM shared secret) and encrypts the instruction body with the 32-byte content key, inside the RDK envelope; src/disclose.mjs decrypts the same way for tickets.",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -200,7 +200,7 @@
           "parameterSetIdentifier": "AES-256-GCM",
           "executionEnvironment": "software-plain-ram",
           "implementationPlatform": "generic",
-          "nistQuantumSecurityLevel": 1,
+          "nistQuantumSecurityLevel": 5,
           "cryptoFunctions": [
             "encrypt",
             "decrypt"
@@ -213,6 +213,10 @@
           {
             "location": "src/disclose.mjs",
             "additionalContext": "gcm(): unwrap the content key and decrypt the instruction body"
+          },
+          {
+            "location": "src/sealed.mjs",
+            "additionalContext": "body encryption and key wrap inside sealEnvelope/openEnvelope"
           }
         ]
       },
@@ -223,7 +227,7 @@
         },
         {
           "name": "bergwacht:note",
-          "value": "symmetric, 256-bit key: Grover leaves 128-bit security, NIST level 1"
+          "value": "NIST category 5 is defined by AES-256 key search, so a 256-bit AES key is the reference for level 5"
         }
       ]
     },
@@ -239,7 +243,7 @@
           "parameterSetIdentifier": "HKDF-SHA-256",
           "executionEnvironment": "software-plain-ram",
           "implementationPlatform": "generic",
-          "nistQuantumSecurityLevel": 1,
+          "nistQuantumSecurityLevel": 2,
           "cryptoFunctions": [
             "keyderive"
           ]
@@ -250,7 +254,11 @@
         "occurrences": [
           {
             "location": "src/disclose.mjs",
-            "additionalContext": "hkdf(sha256, sharedSecret, ..., info, 32) wrapKey"
+            "additionalContext": "hkdf(sha256, sharedSecret, undefined, info, 32): wrapKey"
+          },
+          {
+            "location": "src/sealed.mjs",
+            "additionalContext": "inside sealEnvelope/openEnvelope"
           }
         ]
       },
@@ -258,6 +266,10 @@
         {
           "name": "bergwacht:provided-by",
           "value": "@noble/hashes hkdf (src/disclose.mjs); @qorechain/rdk envelope"
+        },
+        {
+          "name": "bergwacht:note",
+          "value": "rated with SHA-256 (32-byte output, category 2)"
         }
       ]
     },
@@ -265,7 +277,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-sha-256",
       "name": "SHA-256",
-      "description": "L2 transaction ids and instruction binding hashes, key commitments, link-post message hash, post hashes in tickets; the qledger-v1 account state tree in the Solidity state witness",
+      "description": "L2 transaction ids and instruction binding, key commitments and KEM key fingerprints, inbox accumulator and posted-data hashes, qledger account ids, the qledger-v1 account state tree and fraud-proof roots, and the Solidity state witness",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -273,7 +285,7 @@
           "parameterSetIdentifier": "SHA-256",
           "executionEnvironment": "software-plain-ram",
           "implementationPlatform": "generic",
-          "nistQuantumSecurityLevel": 1,
+          "nistQuantumSecurityLevel": 2,
           "cryptoFunctions": [
             "digest"
           ]
@@ -283,27 +295,47 @@
       "evidence": {
         "occurrences": [
           {
+            "location": "bin/bergwacht.mjs",
+            "additionalContext": "withdrawal proofs, account ids and KEM fingerprints through the RDK"
+          },
+          {
             "location": "src/disclose.mjs",
             "additionalContext": "key commitment, post hash in tickets, HKDF hash"
           },
           {
+            "location": "src/inbox.mjs",
+            "additionalContext": "qledgerAccumulate/postedDataHash: the inbox accumulator that binds each batch to its posts (threat T2)"
+          },
+          {
             "location": "src/replay.mjs",
-            "additionalContext": "link-post message hash"
+            "additionalContext": "link-post message hash; executeQledger state tree; qledgerAccountId"
           },
           {
             "location": "src/sealed.mjs",
-            "additionalContext": "l2TxHash: SHA-256 of the encoded L2 tx a sealed instruction binds to"
+            "additionalContext": "l2TxHash: SHA-256 of the encoded L2 tx a sealed instruction binds to; the envelope's key commitment"
+          },
+          {
+            "location": "src/server.mjs",
+            "additionalContext": "qledgerAccountId and kemKeyFingerprint for the dashboard"
+          },
+          {
+            "location": "src/watchtower.mjs",
+            "additionalContext": "buildQledgerFraudProof: state-tree roots re-computed for the fraud proof"
           },
           {
             "location": "contracts/BergwachtSettlement.sol",
-            "additionalContext": "SHA-256 state tree: leaf/node hashing in the state witness"
+            "additionalContext": "SHA-256 state tree: leaf and node hashing in the on-chain state witness"
           }
         ]
       },
       "properties": [
         {
           "name": "bergwacht:provided-by",
-          "value": "node:crypto createHash('sha256') and @noble/hashes sha2 in src; sha256() in Solidity"
+          "value": "node:crypto createHash('sha256') and @noble/hashes sha2 in src; @qorechain/rdk; sha256() in Solidity"
+        },
+        {
+          "name": "bergwacht:note",
+          "value": "32-byte hash: category 2 (SHA-256 collision search)"
         }
       ]
     },
@@ -311,7 +343,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-shake-256",
       "name": "SHAKE-256",
-      "description": "Withdrawals Merkle tree and batch hashes computed by the RDK (withdrawals root, proofs, transition roots, DA commitments)",
+      "description": "Withdrawals Merkle tree and batch roots computed by the RDK, and the derivation of the ML-DSA-87 key seed: shake256('qorechain:pqc:v1|address|mnemonic', 32)",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -319,9 +351,10 @@
           "parameterSetIdentifier": "SHAKE-256 (32-byte output)",
           "executionEnvironment": "software-plain-ram",
           "implementationPlatform": "generic",
-          "nistQuantumSecurityLevel": 1,
+          "nistQuantumSecurityLevel": 2,
           "cryptoFunctions": [
-            "digest"
+            "digest",
+            "keyderive"
           ]
         },
         "oid": "2.16.840.1.101.3.4.2.12"
@@ -330,11 +363,23 @@
         "occurrences": [
           {
             "location": "bin/bergwacht.mjs",
-            "additionalContext": "qledgerWithdrawalProof: Merkle proof checked by the chain"
+            "additionalContext": "qledgerWithdrawalProof (Merkle proof the chain checks) and pqcKeypairFromEnv"
+          },
+          {
+            "location": "src/evm.mjs",
+            "additionalContext": "deriveUnifiedAccount derives the account's PQC key the same way"
+          },
+          {
+            "location": "src/lib.mjs",
+            "additionalContext": "pqcKeypairFromEnv: ML-DSA-87 seed = SHAKE-256 over address and mnemonic"
           },
           {
             "location": "src/replay.mjs",
             "additionalContext": "qledgerWithdrawalsRoot of the replayed batch"
+          },
+          {
+            "location": "src/wallet.mjs",
+            "additionalContext": "pqcKeypairFromEnv: same derivation for the hybrid signer"
           },
           {
             "location": "src/watchtower.mjs",
@@ -345,7 +390,11 @@
       "properties": [
         {
           "name": "bergwacht:provided-by",
-          "value": "@qorechain/rdk (shake256 from @noble/hashes/sha3)"
+          "value": "@qorechain/rdk and @qorechain/sdk (shake256 from @noble/hashes/sha3; derivePqcCanonical)"
+        },
+        {
+          "name": "bergwacht:note",
+          "value": "32-byte output: category 2"
         }
       ]
     },
@@ -353,7 +402,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-keccak-256",
       "name": "Keccak-256",
-      "description": "Settled-batch key keccak256(creator, layerId, batchIndex) in the EVM contract; EVM address and ABI hashing",
+      "description": "Settled-batch key keccak256(creator, layerId, batchIndex) in the EVM contract; EIP-55 checksum and address derivation for the EVM account",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -361,7 +410,7 @@
           "parameterSetIdentifier": "Keccak-256",
           "executionEnvironment": "software-plain-ram",
           "implementationPlatform": "generic",
-          "nistQuantumSecurityLevel": 1,
+          "nistQuantumSecurityLevel": 2,
           "cryptoFunctions": [
             "digest"
           ]
@@ -369,6 +418,10 @@
       },
       "evidence": {
         "occurrences": [
+          {
+            "location": "src/evm.mjs",
+            "additionalContext": "EVM account: deriveUnifiedAccount (EIP-55) and viem privateKeyToAccount derive the 0x address by Keccak-256"
+          },
           {
             "location": "contracts/BergwachtSettlement.sol",
             "additionalContext": "mapping key of settled batches"
@@ -378,7 +431,61 @@
       "properties": [
         {
           "name": "bergwacht:note",
-          "value": "an index, not a security boundary"
+          "value": "an index and an address checksum, not a security boundary"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg-ripemd-160",
+      "name": "RIPEMD-160",
+      "description": "Native QoreChain addresses: ripemd160(sha256(secp256k1 public key)), as in Cosmos accounts",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "hash",
+          "parameterSetIdentifier": "RIPEMD-160",
+          "executionEnvironment": "software-plain-ram",
+          "implementationPlatform": "generic",
+          "nistQuantumSecurityLevel": 0,
+          "cryptoFunctions": [
+            "digest"
+          ]
+        },
+        "oid": "1.3.36.3.2.1"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "bin/bergwacht.mjs",
+            "additionalContext": "Native QoreChain addresses: ripemd160(sha256(secp256k1 public key)), as in Cosmos accounts"
+          },
+          {
+            "location": "src/evm.mjs",
+            "additionalContext": "Native QoreChain addresses: ripemd160(sha256(secp256k1 public key)), as in Cosmos accounts"
+          },
+          {
+            "location": "src/lib.mjs",
+            "additionalContext": "Native QoreChain addresses: ripemd160(sha256(secp256k1 public key)), as in Cosmos accounts"
+          },
+          {
+            "location": "src/wallet.mjs",
+            "additionalContext": "Native QoreChain addresses: ripemd160(sha256(secp256k1 public key)), as in Cosmos accounts"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "bergwacht:classical",
+          "value": "true"
+        },
+        {
+          "name": "bergwacht:why-acceptable",
+          "value": "Only shortens a public key into an address; the key itself is checked by the hybrid signature, which also needs ML-DSA-87. 160-bit output is below NIST category 1, so level 0, and it protects no confidentiality."
+        },
+        {
+          "name": "bergwacht:provided-by",
+          "value": "@qorechain/sdk deriveNativeAccount, called by signerFromEnv and deriveUnifiedAccount"
         }
       ]
     },
@@ -396,6 +503,7 @@
           "implementationPlatform": "generic",
           "nistQuantumSecurityLevel": 0,
           "cryptoFunctions": [
+            "keygen",
             "sign",
             "verify"
           ]
@@ -410,19 +518,15 @@
           },
           {
             "location": "src/evm.mjs",
-            "additionalContext": "EVM account (viem privateKeyToAccount) signs only inside a scoped window"
+            "additionalContext": "EVM account (deriveUnifiedAccount, viem privateKeyToAccount) signs only inside a scoped window"
           },
           {
             "location": "src/lib.mjs",
             "additionalContext": "signerFromEnv: secp256k1 half of the hybrid tx signature"
           },
           {
-            "location": "src/sealed.mjs",
-            "additionalContext": "named in the binding rule: the instruction and the L2 tx travel in one hybrid-signed (secp256k1 + ML-DSA-87) transaction"
-          },
-          {
             "location": "src/wallet.mjs",
-            "additionalContext": "signerFromEnv for multi-message hybrid tx"
+            "additionalContext": "signerFromEnv for multi-message hybrid transactions"
           }
         ]
       },
@@ -433,11 +537,155 @@
         },
         {
           "name": "bergwacht:why-acceptable",
-          "value": "Classical and broken by a quantum computer (NIST level 0), kept deliberately: every native transaction is hybrid, the chain also requires the ML-DSA-87 signature, so forging secp256k1 alone moves nothing (`bergwacht qday` drill). EVM ECDSA is used only inside a scoped EVM window (one contract, a few hundred blocks, opened by a hybrid-signed tx). Never used for key exchange or confidentiality."
+          "value": "Classical and broken by a quantum computer (NIST level 0), kept on purpose: every native transaction is hybrid and the chain also requires the ML-DSA-87 signature, so forging secp256k1 alone moves nothing (`bergwacht qday` shows it). EVM ECDSA is used only inside a scoped EVM window (one contract, a few hundred blocks, opened by a hybrid-signed tx). Never used for key exchange or confidentiality."
         },
         {
           "name": "bergwacht:provided-by",
-          "value": "@cosmjs/crypto, viem (privateKeyToAccount), @qorechain/rdk signerFromEnv"
+          "value": "@qorechain/rdk signerFromEnv, @qorechain/sdk, viem privateKeyToAccount, EVM ecrecover on chain"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg-hmac-sha512",
+      "name": "HMAC-SHA512",
+      "description": "BIP32 key derivation of the secp256k1 account key from the BIP39 seed (m/44'/..), inside @scure/bip32",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "mac",
+          "parameterSetIdentifier": "HMAC-SHA-512",
+          "executionEnvironment": "software-plain-ram",
+          "implementationPlatform": "generic",
+          "nistQuantumSecurityLevel": 2,
+          "cryptoFunctions": [
+            "keyderive"
+          ]
+        },
+        "oid": "1.2.840.113549.2.11"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "bin/bergwacht.mjs",
+            "additionalContext": "BIP32 key derivation of the secp256k1 account key from the BIP39 seed (m/44'/..), inside @scure/bip32"
+          },
+          {
+            "location": "src/evm.mjs",
+            "additionalContext": "BIP32 key derivation of the secp256k1 account key from the BIP39 seed (m/44'/..), inside @scure/bip32"
+          },
+          {
+            "location": "src/lib.mjs",
+            "additionalContext": "BIP32 key derivation of the secp256k1 account key from the BIP39 seed (m/44'/..), inside @scure/bip32"
+          },
+          {
+            "location": "src/wallet.mjs",
+            "additionalContext": "BIP32 key derivation of the secp256k1 account key from the BIP39 seed (m/44'/..), inside @scure/bip32"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "bergwacht:provided-by",
+          "value": "@qorechain/sdk deriveNativeAccount / deriveUnifiedAccount via @scure/bip32; reached from signerFromEnv"
+        },
+        {
+          "name": "bergwacht:note",
+          "value": "local key derivation from the user's own mnemonic, offline"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg-pbkdf2-hmac-sha512",
+      "name": "PBKDF2-HMAC-SHA512",
+      "description": "BIP39 mnemonic to seed; the 24-word mnemonic itself comes from the CSPRNG (src/lib.mjs, 256 bits of entropy)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "kdf",
+          "parameterSetIdentifier": "PBKDF2-HMAC-SHA-512, 2048 iterations (BIP39)",
+          "executionEnvironment": "software-plain-ram",
+          "implementationPlatform": "generic",
+          "nistQuantumSecurityLevel": 1,
+          "cryptoFunctions": [
+            "keyderive"
+          ]
+        },
+        "oid": "1.2.840.113549.1.5.12"
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "bin/bergwacht.mjs",
+            "additionalContext": "BIP39 mnemonic to seed; the 24-word mnemonic itself comes from the CSPRNG (src/lib.mjs, 256 bits of entropy)"
+          },
+          {
+            "location": "src/evm.mjs",
+            "additionalContext": "BIP39 mnemonic to seed; the 24-word mnemonic itself comes from the CSPRNG (src/lib.mjs, 256 bits of entropy)"
+          },
+          {
+            "location": "src/lib.mjs",
+            "additionalContext": "Bip39.encode(Random.getBytes(32)): new 24-word mnemonic; signerFromEnv derives the seed"
+          },
+          {
+            "location": "src/wallet.mjs",
+            "additionalContext": "BIP39 mnemonic to seed; the 24-word mnemonic itself comes from the CSPRNG (src/lib.mjs, 256 bits of entropy)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "bergwacht:provided-by",
+          "value": "@cosmjs/crypto Bip39 (src/lib.mjs); @scure/bip39 via @qorechain/sdk"
+        },
+        {
+          "name": "bergwacht:note",
+          "value": "strength is bounded by the mnemonic's entropy, not by PBKDF2"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "alg-csprng",
+      "name": "CSPRNG",
+      "description": "Randomness for mnemonics, L2 and KEM seeds, the per-instruction content key and ML-KEM encapsulation randomness",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "drbg",
+          "parameterSetIdentifier": "OS CSPRNG (crypto.getRandomValues)",
+          "executionEnvironment": "software-plain-ram",
+          "implementationPlatform": "generic",
+          "cryptoFunctions": [
+            "generate"
+          ]
+        }
+      },
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/evm.mjs",
+            "additionalContext": "generateMnemonic for the settler account"
+          },
+          {
+            "location": "src/lib.mjs",
+            "additionalContext": "Random.getBytes: mnemonic entropy, L2 seeds (32 bytes), KEM seeds (64 bytes)"
+          },
+          {
+            "location": "src/sealed.mjs",
+            "additionalContext": "sealEnvelope draws the content key and KEM randomness (getRandomValues)"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "bergwacht:note",
+          "value": "no NIST quantum level applies to a random source"
+        },
+        {
+          "name": "bergwacht:provided-by",
+          "value": "@cosmjs/crypto Random.getBytes (src/lib.mjs); globalThis.crypto.getRandomValues in @qorechain/rdk sealEnvelope; generateMnemonic in @qorechain/sdk"
         }
       ]
     }
