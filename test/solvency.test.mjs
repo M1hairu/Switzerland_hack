@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { QLEDGER_WITHDRAWAL_COUNTER_ID } from "@qorechain/rdk";
 import { checkSolvency } from "../src/solvency.mjs";
 
 // escrow = what the chain says the rollup still holds of user deposits (deposit_pool, uqor)
@@ -44,4 +45,13 @@ test("paid indices compare as strings, numbers and bigints alike", () => {
 
 test("empty rollup is solvent", () => {
   assert.equal(checkSolvency({ escrow: 0n, accounts: [], withdrawals: [], paid: new Set() }).ok, true);
+});
+
+test("the ledger's withdrawal counter pseudo-account is not money", () => {
+  // qledger-v1 keeps "withdrawals created so far" as the balance of a reserved account id
+  const counter = { id: QLEDGER_WITHDRAWAL_COUNTER_ID, balance: 2n, nonce: 0n };
+  const real = { id: new Uint8Array(32).fill(7), balance: 6_450_000n, nonce: 1n };
+  const s = checkSolvency({ escrow: 6_450_000n, accounts: [real, counter], withdrawals: [], paid: new Set() });
+  assert.equal(s.balances, 6_450_000n);
+  assert.equal(s.ok, true);
 });
