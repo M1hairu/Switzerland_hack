@@ -599,7 +599,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-pbkdf2-hmac-sha512",
       "name": "PBKDF2-HMAC-SHA512",
-      "description": "BIP39 mnemonic to seed; the 24-word mnemonic itself comes from the CSPRNG (src/lib.mjs, 256 bits of entropy)",
+      "description": "BIP39 mnemonic to seed. Bergwacht's own accounts use 24-word mnemonics from the CSPRNG (src/lib.mjs, 256 bits of entropy); the EVM settler's mnemonic comes from the SDK's generateMnemonic() default (src/evm.mjs: 12 words, 128 bits)",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -622,7 +622,7 @@
           },
           {
             "location": "src/evm.mjs",
-            "additionalContext": "BIP39 mnemonic to seed; the 24-word mnemonic itself comes from the CSPRNG (src/lib.mjs, 256 bits of entropy)"
+            "additionalContext": "deriveUnifiedAccount: BIP39 seed of the settler's 12-word mnemonic (SDK generateMnemonic() default, 128 bits of entropy), which also seeds its ML-DSA-87 key via SHAKE-256; strength of the settler's keys is capped at 128 bits (about category 1)"
           },
           {
             "location": "src/lib.mjs",
@@ -641,7 +641,7 @@
         },
         {
           "name": "bergwacht:note",
-          "value": "PRF/KDF, 256-bit key search, SP 800-57 Table 3; capped by the mnemonic's 256-bit entropy"
+          "value": "PRF/KDF, 256-bit key search, SP 800-57 Table 3; capped by the mnemonic's entropy: 256 bits for Bergwacht's accounts, 128 bits for the EVM settler (src/evm.mjs)"
         }
       ]
     },
