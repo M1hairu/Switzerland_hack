@@ -1,0 +1,8 @@
+[1mwatchtower qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x on bergwacht-1[0m[2m  (independent re-execution every 5s; Ctrl-C to stop)[0m
+[2m  events: subscribed (wss://rpc-testnet.qore.host/websocket)[0m
+  [32msolvency: escrow 6.45 QOR ≥ liabilities 6.45 QOR (balances 6.45 QOR + unpaid withdrawals 0 QOR)[0m
+[33m  escape hatch: posts #23..#24 unbatched for 265 blocks (limit 60): the watchtower batches instead of the operator[0m
+[2m  event: batch 6 submitted in block 11110951 (894C0114…D7C55C02)[0m
+  [32mok[0m  watchtower submits batch 6: 2 posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18)  [2mblock 11110951  https://explore.qore.network/qorechain-diana/tx/894C0114E651E35F7EC892ABD0A15D1E769F31B29ED19546A9BA8183D7C55C02[0m
+  batch 6: 2 posts re-executed, root f5d8d7e8…7b512370 [32mmatches[0m[36m  (2 of ours)[0m
+[2m  escape hatch: nothing pending[0m
