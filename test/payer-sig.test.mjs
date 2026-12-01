@@ -66,6 +66,9 @@ test("(b) a signature by a key other than the L2 tx sender is rejected", () => {
 test("(c) zeroed, truncated and bit-flipped signatures are rejected", () => {
   assertRejected(forge(cat(new Uint8Array(PAYER_SIG_LEN), jsonBytes)), "zeroed");
   const sig = ml_dsa44.sign(jsonBytes, ana.secretKey);
+  // Truncated and missing signatures shift the JSON, so opening fails at JSON.parse (sealed.mjs:129)
+  // before payerSig is checked. These stay green under a verify→true mutant; the zeroed and
+  // bit-flipped cases, plus (a) and (b), are the ones that kill it.
   assertRejected(forge(cat(sig.slice(0, PAYER_SIG_LEN - 100), jsonBytes)), "truncated");
   assertRejected(forge(jsonBytes), "signature missing");
   const flipped = sig.slice(); flipped[10] ^= 1;
