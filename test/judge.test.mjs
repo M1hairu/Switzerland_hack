@@ -1,0 +1,55 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx } from "../src/judge-checks.mjs";
+
+const H = "1506DF0148".padEnd(64, "A");
+const md = `| 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup | [1506DF0148…](https://explore.qore.network/qorechain-diana/tx/${H}) |\n` +
+  `| x | watcher withdraws #1: 0.3 QOR | [8EFB…](https://explore.qore.network/qorechain-diana/tx/${"B".repeat(64)}) |`;
+
+test("every check has a kind of chain or file; 4 and 6 are file-only", () => {
+  for (let i = 1; i <= 6; i++) assert.match(CHECK_KINDS[i], /^(chain|file)$/);
+  assert.equal(CHECK_KINDS[2], "chain");
+  assert.equal(CHECK_KINDS[4], "file");
+  assert.equal(CHECK_KINDS[6], "file");
+});
+
+test("a file-only check never prints PASS", () => {
+  assert.equal(label({ kind: "file", pass: true }), "file present");
+  assert.equal(label({ kind: "chain", pass: true }), "PASS");
+  assert.equal(label({ kind: "chain", pass: false }), "FAIL");
+  assert.equal(label({ kind: "file", pass: false }), "FAIL");
+  assert.equal(label({ kind: "chain", pass: true, skipped: true }), "skipped (offline)");
+});
+
+test("summary counts chain and file checks separately and never says all six PASS", () => {
+  const s = summarize([
+    { kind: "chain", pass: true }, { kind: "chain", pass: true, skipped: true }, { kind: "chain", pass: false },
+    { kind: "file", pass: true }, { kind: "file", pass: true }, { kind: "file", pass: false },
+  ]);
+  assert.match(s, /chain: 1 PASS, 1 skipped \(offline\), 1 FAIL/);
+  assert.match(s, /file: 2 present, 1 FAIL/);
+  assert.doesNotMatch(s, /all six PASS/);
+});
+
+test("findWithdrawalTx picks the tx of withdrawal #0", () => {
+  assert.equal(findWithdrawalTx(md, 0), H);
+  assert.equal(findWithdrawalTx(md, 1), "B".repeat(64));
+  assert.equal(findWithdrawalTx("nothing", 0), null);
+});
+
+test("readWithdrawalTx returns height and hash from the chain", async () => {
+  const f = async (url) => {
+    assert.ok(url.endsWith(`/cosmos/tx/v1beta1/txs/${H}`));
+    return { ok: true, status: 200, json: async () => ({ tx_response: { height: "12345", txhash: H, code: 0 } }) };
+  };
+  assert.deepEqual(await readWithdrawalTx(H, { fetch: f, base: "http://x" }), { height: 12345, hash: H });
+});
+
+test("readWithdrawalTx: failed tx and 404 throw; network error is skipped", async () => {
+  const bad = async () => ({ ok: true, status: 200, json: async () => ({ tx_response: { height: "1", txhash: H, code: 5 } }) });
+  await assert.rejects(readWithdrawalTx(H, { fetch: bad, base: "http://x" }), /code 5/);
+  const nf = async () => ({ ok: false, status: 404, json: async () => ({}) });
+  await assert.rejects(readWithdrawalTx(H, { fetch: nf, base: "http://x" }), /404/);
+  const off = async () => { throw new TypeError("fetch failed"); };
+  assert.deepEqual(await readWithdrawalTx(H, { fetch: off, base: "http://x" }), { skipped: true });
+});
