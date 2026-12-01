@@ -97,3 +97,34 @@ test("same L1 tx: both entries in one L1 transaction bind with sameL1Tx", () => 
   assert.equal(r.pairs[0].sameL1Tx, true);
   assert.equal(r.pairs[0].l1Tx, "L1-AAA");
 });
+
+const base = () => { const t0 = pay(0, 500_000); return { t0, pre: [dep(ana, 3_000_000), link(ana, W.ana)] }; };
+
+test("rule: no entry after the instruction → unbound 'no entry after it'", () => {
+  const { t0, pre } = base();
+  const r = run([...pre, { poster: W.ana, payload: seal(t0, "INV-1") }]);
+  assert.equal(r.pairs.length, 0);
+  assert.deepEqual(r.unbound.map((u) => u.reason), ["no entry after it"]);
+});
+
+test("rule: same poster — next entry from another wallet → unbound", () => {
+  const { t0, pre } = base();
+  const r = run([...pre, { poster: W.ana, payload: seal(t0, "INV-1") }, { poster: W.mallory, payload: t0 }]);
+  assert.equal(r.pairs.length, 0);
+  assert.deepEqual(r.unbound.map((u) => u.reason), ["next entry has another poster"]);
+});
+
+test("rule: next entry is not an L2 transaction → unbound", () => {
+  const { t0, pre } = base();
+  const r = run([...pre, { poster: W.ana, payload: seal(t0, "INV-1") }, { poster: W.ana, payload: new Uint8Array([1, 2, 3]) }]);
+  assert.equal(r.pairs.length, 0);
+  assert.deepEqual(r.unbound.map((u) => u.reason), ["next entry is not an L2 transaction"]);
+});
+
+test("rule: instruction names another hash than the next L2 tx → unbound", () => {
+  const { t0, pre } = base();
+  const other = pay(1, 700_000);
+  const r = run([...pre, { poster: W.ana, payload: seal(other, "INV-1") }, { poster: W.ana, payload: t0 }]);
+  assert.equal(r.pairs.length, 0);
+  assert.deepEqual(r.unbound.map((u) => u.reason), ["next L2 transaction has another hash"]);
+});
