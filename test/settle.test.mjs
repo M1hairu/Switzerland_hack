@@ -33,3 +33,9 @@ test("a missing status is refused", () => {
 test("a status that names both rejection and finality is still refused", () => {
   assert.throws(() => assertFinal(3, B(3, "BATCH_STATUS_REJECTED_FINAL")), /not final/);
 });
+
+// Live strings, as the testnet sends them (GET /qorechain/rdk/v1/batch/bergwacht-1/{0,1}, checked in review of PR #28).
+test("live statuses: 'finalized' passes, 'submitted' is refused", () => {
+  assert.doesNotThrow(() => assertFinal(0, B(0, "finalized")));
+  assert.throws(() => assertFinal(1, B(1, "submitted")), /not final/);
+});
