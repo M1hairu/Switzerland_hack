@@ -28,10 +28,12 @@ import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
+import { takeOverDecision } from "../src/escape.mjs";
+import { assertFinal } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
-import { pqcKeypairFromEnv } from "@qorechain/rdk";
+import { pqcKeypairFromEnv, isRestNotFound } from "@qorechain/rdk";
 import { settler, saveSettler, registerPqc, openWindow, windowStatus, walletFor, publicClient, ARTIFACT } from "../src/evm.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -692,6 +694,7 @@ const cmds = {
     if (!acc.contract) throw new Error("deploy first: bergwacht deploy");
     const art = ARTIFACT();
     const bi = Number(batchArg ?? (await ourLastFinalBatch(id)));
+    assertFinal(bi, await rest.getBatch(id, bi).catch(() => null)); // T16: never attest a batch inside its challenge window
     const r = await buildSettlementReceipt(rdk, id, bi);
     const creatorEvm = qorToEvm(r.creator);
     const args = [creatorEvm, r.layerId, BigInt(r.layerHeight), `0x${r.stateRoot}`, `0x${r.validatorSetHash ?? ""}`, BigInt(r.transactionCount), `0x${r.pqcSignature}`];
@@ -784,15 +787,15 @@ const cmds = {
     const { LOG_FILE } = await import("../src/lib.mjs");
     const evs = existsSync(LOG_FILE()) ? readFileSync(LOG_FILE(), "utf8").trim().split("\n").map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
     const acc = await settler().catch(() => null);
-    evs.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
-    const rows = [];
-    for (const e of evs) {
-      if (e.kind === "tx" && e.hash) rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | ${e.what} | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |`);
-      if (e.kind === "evm" && e.hash) rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | EVM: ${e.what}${e.gas ? ` (gas ${e.gas})` : ""} | \`${e.hash.slice(0, 18)}…\` |`);
-      if (e.kind === "qday") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | Q-Day drill: ${e.results.map((r) => `${r.what}: ${r.refused ? "refused" : "ACCEPTED"}`).join("; ")}; balance untouched: ${e.balanceUntouched} | – |`);
-      if (e.kind === "fraud-upheld") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | **chain rejects wrong root of batch ${e.index}** ${e.height - e.submittedAt} block(s) after submission; challenger ${short(e.challenger)} (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |`);
-      if (e.kind === "challenge") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | watchtower challenge on batch ${e.index} (reward ${qor(e.reward)}) | – |`);
-    }
+    // Times come from the chain (block time), not from when the event was logged.
+    const { evidenceRows, fetchChainTimes } = await import("../src/evidence.mjs");
+    const times = await fetchChainTimes(evs.filter((e) => e.hash).map((e) => e.hash), {
+      rest: rdk.network.endpoints.rest,
+      evm: async (h) => { const rc = await publicClient.getTransactionReceipt({ hash: h }); return new Date(Number((await publicClient.getBlock({ blockNumber: rc.blockNumber })).timestamp) * 1000).toISOString(); },
+    });
+    const rows = evidenceRows(evs, times);
+    const unresolved = new Set(evs.filter((e) => e.hash && !times[e.hash]).map((e) => e.hash)).size;
+    if (unresolved) console.error(`evidence: ${unresolved} tx time(s) not read from the chain; those rows say "(logged)". Regenerate with the chain reachable.`);
     const accounts = ROLES.filter(hasAccount).map((r) => `| ${r} | \`${addr(r)}\` |`);
     if (acc) accounts.push(`| settler (EVM, unified) | \`${acc.cosmos}\` / \`${acc.evm}\` |`);
     const md = `# On-chain evidence (testnet \`qorechain-diana\`)
@@ -899,6 +902,44 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
       console.log(`    ${warn ? c.y(line) : c.g(line)}${U.length ? c.y(`; unbound: ${U.map((u) => u.reason).join("; ")}`) : ""}`);
       log({ kind: "coverage", index: b.batchIndex, sealed: P.length, bare: B.length, unbound: U.length, toAuditor, stale: stale.length });
     };
+    // Escape hatch (--takeover <blocks>): if posts wait longer than that and no wrong batch is
+    // standing, the watchtower bonds itself and submits the batch its own replay computed.
+    const stallBlocks = f.takeover === undefined ? undefined : Number(f.takeover === true ? 120 : f.takeover);
+    if (stallBlocks !== undefined && !(Number.isInteger(stallBlocks) && stallBlocks > 0)) throw new Error("usage: --takeover <blocks>, a positive whole number");
+    let lastReason = "";
+    const escape = async (tip) => {
+      const inbox = await rest.getInbox(id);
+      const head = Number(inbox.headSequence);
+      const unresolvedFraud = Boolean(tip.standingFraud);
+      let oldestPendingHeight;
+      if (head > tip.inboxEnd) {
+        const first = (await entriesBetween(id, tip.inboxEnd, tip.inboxEnd + 1).catch(() => []))[0];
+        if (first) oldestPendingHeight = Number(first.height);
+      }
+      const d = takeOverDecision({ head, consumed: tip.inboxEnd, oldestPendingHeight, tipHeight: await rest.getLatestHeight(), stallBlocks, unresolvedFraud });
+      if (!d.takeOver) {
+        const r = d.reason.replace(/\d+ more blocks/, "time left");
+        if (r !== lastReason) console.log(c.d(`  escape hatch: ${d.reason}`));
+        lastReason = r;
+        return;
+      }
+      console.log(c.y(`  escape hatch: ${d.reason}: the watchtower batches instead of the operator`));
+      const params = await rest.getParams();
+      const have = BigInt((await rest.getSubmitterBond(id, tx.address).catch((e) => { if (isRestNotFound(e)) return { amount: "0" }; throw e; })).amount);
+      if (have < BigInt(params.minSubmitterBond)) {
+        check(await tx.bondRollupSubmitter({ rollupId: id, amount: (BigInt(params.minSubmitterBond) - have).toString() }, { fee: "auto" }),
+          `watchtower bonds as a submitter (${qor(BigInt(params.minSubmitterBond) - have)})`);
+      }
+      // build only on the exact state we verified: the chain must have consumed what our tip did
+      const now = await rest.getInbox(id);
+      if (Number(now.consumedSequence) !== Number(tip.inboxEnd)) { console.log(c.d(`  escape hatch: the chain moved (consumed #${now.consumedSequence}, our tip #${tip.inboxEnd}); re-sync first`)); return; }
+      const plan = await planQledgerBatch(rest, { chainId: CHAIN, rollupId: id, submitter: tx.address, ledger: tip.ledger.clone() });
+      if (!plan.entries.length) return;
+      check(await tx.submitBatch(plan.input, { fee: "auto" }),
+        `watchtower submits batch ${plan.input.batchIndex}: ${plan.entries.length} posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18)`);
+      log({ kind: "escape", index: Number(plan.input.batchIndex), posts: plan.entries.length, submitter: tx.address, reason: d.reason });
+      lastReason = "";
+    };
     // One sync at a time: the poll loop and WebSocket events share the replayer.
     let syncing = null, rerun = false;
     const runSync = async () => {
@@ -922,8 +963,13 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
       }, { onState: (st) => console.log(c.d(`  events: ${st} (${wsUrl})`)) });
     }
     for (;;) {
-      await runSync();
-      await solvency(rp, id, true).catch((e) => console.log(c.d(`  (solvency check error: ${e.message.slice(0, 160)})`)));
+      try {
+        await runSync();
+        await solvency(rp, id, true);
+        if (stallBlocks !== undefined && rp.tip) await escape(rp.tip);
+      } catch (e) {
+        console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
+      }
       if (f.once) return;
       await sleep(Number(f.interval ?? 4) * 1000);
     }
