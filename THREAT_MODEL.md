@@ -137,6 +137,10 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Residual:** a compromised wallet can also rotate its KEM key; later instructions then go to
   the attacker's key. The watchtower shows every rotation, but cannot tell an honest rotation from
   a malicious one.
+- **Residual (STALE check):** the chain's KEM registry serves only the current key, with no history
+  by height. The watchtower therefore resolves STALE against the current key and the rotations it
+  recorded itself (`state.rotations`). That covers the drill's single rotation, but not a history
+  of several rotations made by someone else.
 
 ### T9. Data availability of instructions
 
