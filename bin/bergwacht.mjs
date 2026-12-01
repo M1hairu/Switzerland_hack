@@ -771,7 +771,7 @@ const cmds = {
     assertFinal(bi, await rest.getBatch(id, bi).catch(() => null)); // T16: never attest a batch inside its challenge window
     const r = await buildSettlementReceipt(rdk, id, bi);
     const creatorEvm = qorToEvm(r.creator);
-    const args = [creatorEvm, r.layerId, BigInt(r.layerHeight), `0x${r.stateRoot}`, `0x${r.validatorSetHash ?? ""}`, BigInt(r.transactionCount), `0x${r.pqcSignature}`];
+    const args = attestArgs(r, creatorEvm);
     // dry run first: the contract checks the ML-DSA-87 signature in an eth_call, for free
     await publicClient.simulateContract({ address: acc.contract, abi: art.abi, functionName: "attest", args, account: acc.evm });
     console.log(`  ${c.g("✓")} eth_call: the contract accepts batch ${bi}'s anchor (ML-DSA-87 via pqcVerify, key via pqcKeyStatus)`);

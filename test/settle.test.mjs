@@ -128,3 +128,10 @@ test("checkSettlement: a real anchor the contract refuses is accepted:false", as
   assert.equal(r.accepted, false);
   assert.equal(r.acceptError, "BadAnchorSignature");
 });
+
+test("checkSettlement: a failing key() read surfaces its error, not settled(null)", async () => {
+  const client = mock();
+  const rc = client.readContract;
+  client.readContract = async (req) => { if (req.functionName === "key") throw new Error("rpc down"); return rc(req); };
+  await assert.rejects(run(client), /rpc down/);
+});

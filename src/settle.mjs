@@ -47,7 +47,7 @@ export async function checkSettlement({ client, address, abi, args, from }) {
   const forged = [...args]; forged[3] = flipBit(args[3]);
   try { await sim(forged); out.forgedReverted = false; } catch (e) { out.forgedReverted = true; out.forgedError = errName(e); }
   out.forgedRevertedAsExpected = out.forgedReverted && out.forgedError === "BadAnchorSignature";
-  const k = await client.readContract({ address, abi, functionName: "key", args: [args[0], args[1], args[2]] }).catch(() => null);
+  const k = await client.readContract({ address, abi, functionName: "key", args: [args[0], args[1], args[2]] });
   const s = await client.readContract({ address, abi, functionName: "settled", args: [k] });
   out.storedRoot = Array.isArray(s) ? s[0] : s.stateRoot;
   out.stored = out.storedRoot !== ZERO32;
