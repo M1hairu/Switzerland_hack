@@ -33,9 +33,12 @@ What to expect:
 - `verify`: the settlement receipt of batch 0 checked against the chain (anchor on chain, creator's
   ML-DSA-87 key read from the chain, signature, chain id). Change one hex digit of `stateRoot` in a
   copy of the file and it says NOT VALID.
-- `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment with Travel
-  Rule data): the content key matches the on-chain commitment, the body decrypts, and it binds to
-  the L2 transfer that follows it. No ML-KEM secret key is in the ticket.
+- `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment): prints
+  `VALID` with six ticks (post on chain, content key matches the on-chain commitment, body
+  decrypts, bound to the next L2 transfer, same wallet, amount and payee), then the disclosed line
+  `RF18539007547034 · ana → ben · 0.03 QOR (transfer)`, the note, and the three auditor addresses
+  it was sealed to. It prints no separate Travel Rule fields beyond that. No ML-KEM secret key is
+  in the ticket.
 - `check-settlement`: read-only `eth_call`s to BergwachtSettlement on QoreChain's EVM (chain id 9800):
   the real batch-0 anchor is accepted (ML-DSA-87 via the `pqcVerify` precompile), the same anchor
   with one bit of the root flipped reverts `BadAnchorSignature`, and the root the contract stored
@@ -215,10 +218,12 @@ bw rotate auditor                          # new ML-KEM-1024 key on chain; old p
 bw pay ana ben 0.05 --ref X --stale-auditor   # the watchtower flags it STALE
 bw qday                                    # a stolen secp256k1 key moves nothing
 
-bw board                                   # re-execute every based rollup on the testnet (read-only; the committed
+bw board                                   # ~9 min; re-execute every based rollup on the testnet (read-only; the committed
                                            #   evidence/network-board.json lists other teams' rollups as net-NN)
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
+
+ExitVault, instant-exit and exit-relayer are modules with tests, not deployed and not in the CLI.
 
 `bw demo` runs pay → exit → peek → audit → batch → status in one go.
 

@@ -228,6 +228,13 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   a contract-side finality check would need a chain query precompile that the testnet lacks.
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.
+- **Residual (overwrite):** `attest` is open to anyone and the last call wins: it writes
+  `settled[creator, layerId, batchIndex]` unconditionally. A validly signed anchor for a root that
+  the chain later rejected, at a reused batch index, can overwrite an honest stored root. Pinned
+  as current behaviour in `test/settle.test.mjs`. Fix: an `AlreadyAttested` revert when the slot
+  is already filled. That changes the contract, so it needs a redeploy; not done, nothing was
+  deployed for this. Until then read the root with `check-settlement` (it compares the stored
+  root with the chain's).
 
 ### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
 
