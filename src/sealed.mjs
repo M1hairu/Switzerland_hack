@@ -44,13 +44,34 @@ export function l2TxHash(txOrBytes) {
   return sha256(bytes);
 }
 
-/** Canonical JSON (sorted keys) so the signed body hash is stable. */
+/** Canonical JSON (sorted keys) so the signed body hash is stable.
+ *  Throws TypeError on undefined, bigint, NaN, ±Infinity and cycles: values
+ *  JSON.stringify would drop or turn into null, which would change a signed body. */
 export function canonical(obj) {
-  if (Array.isArray(obj)) return `[${obj.map(canonical).join(",")}]`;
-  if (obj && typeof obj === "object") {
-    return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(",")}}`;
-  }
-  return JSON.stringify(obj);
+  const stack = new WeakSet();
+  const walk = (value) => {
+    if (value === undefined) throw new TypeError("canonical: undefined");
+    if (typeof value === "bigint") throw new TypeError("canonical: bigint");
+    if (typeof value === "number" && !Number.isFinite(value)) {
+      throw new TypeError("canonical: non-finite number");
+    }
+    if (typeof value === "object" && value !== null) {
+      if (stack.has(value)) throw new TypeError("canonical: cycle");
+      stack.add(value);
+      try {
+        if (Array.isArray(value)) {
+          const parts = [];
+          for (let i = 0; i < value.length; i++) parts.push(walk(value[i]));
+          return `[${parts.join(",")}]`;
+        }
+        return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${walk(value[k])}`).join(",")}}`;
+      } finally {
+        stack.delete(value);
+      }
+    }
+    return JSON.stringify(value);
+  };
+  return walk(obj);
 }
 
 /**

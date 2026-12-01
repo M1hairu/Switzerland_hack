@@ -24,9 +24,9 @@ test("canonical throws TypeError on undefined, bigint, non-finite numbers and cy
   assert.throws(() => canonical({ a: 1, b: undefined }), TypeError);
   assert.throws(() => canonical([undefined]), TypeError);
   assert.throws(() => canonical([1, , 2]), TypeError);
-  assert.throws(() => canonical(1n), TypeError);
-  assert.throws(() => canonical({ a: 1n }), TypeError);
-  assert.throws(() => canonical([1n]), TypeError);
+  assert.throws(() => canonical(1n), (err) => err instanceof TypeError && err.message === "canonical: bigint");
+  assert.throws(() => canonical({ a: 1n }), (err) => err instanceof TypeError && err.message === "canonical: bigint");
+  assert.throws(() => canonical([1n]), (err) => err instanceof TypeError && err.message === "canonical: bigint");
   assert.throws(() => canonical(NaN), TypeError);
   assert.throws(() => canonical({ a: NaN }), TypeError);
   assert.throws(() => canonical([NaN]), TypeError);
