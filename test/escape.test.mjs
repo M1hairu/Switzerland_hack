@@ -1,0 +1,36 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { takeOverDecision } from "../src/escape.mjs";
+
+// Defaults: inbox head #18, the live batches consumed up to #16, the oldest unbatched post landed
+// at block 1000, now is block 1200, take over after 120 blocks.
+const base = { head: 18, consumed: 16, oldestPendingHeight: 1000, tipHeight: 1200, stallBlocks: 120, unresolvedFraud: false };
+
+test("the operator has stalled past the limit: take over", () => {
+  assert.deepEqual(takeOverDecision(base), { takeOver: true, reason: "posts #17..#18 unbatched for 200 blocks (limit 120)" });
+});
+
+test("nothing pending: never take over", () => {
+  assert.equal(takeOverDecision({ ...base, head: 16 }).takeOver, false);
+  assert.equal(takeOverDecision({ ...base, head: 16 }).reason, "nothing pending");
+});
+
+test("the operator still has time: wait, and say how long", () => {
+  const d = takeOverDecision({ ...base, tipHeight: 1119 });
+  assert.equal(d.takeOver, false);
+  assert.equal(d.reason, "operator has 1 more blocks");
+});
+
+test("exactly at the limit counts as stalled", () => {
+  assert.equal(takeOverDecision({ ...base, tipHeight: 1120 }).takeOver, true);
+});
+
+test("a fraudulent batch is still standing: challenge it first, never build on top of it", () => {
+  const d = takeOverDecision({ ...base, unresolvedFraud: true });
+  assert.equal(d.takeOver, false);
+  assert.equal(d.reason, "a wrong batch is still standing: challenge first");
+});
+
+test("the oldest pending post height is unknown (index not caught up): wait", () => {
+  assert.equal(takeOverDecision({ ...base, oldestPendingHeight: undefined }).takeOver, false);
+});
