@@ -775,6 +775,8 @@ const cmds = {
       evm: async (h) => { const rc = await publicClient.getTransactionReceipt({ hash: h }); return new Date(Number((await publicClient.getBlock({ blockNumber: rc.blockNumber })).timestamp) * 1000).toISOString(); },
     });
     const rows = evidenceRows(evs, times);
+    const unresolved = new Set(evs.filter((e) => e.hash && !times[e.hash]).map((e) => e.hash)).size;
+    if (unresolved) console.error(`evidence: ${unresolved} tx time(s) not read from the chain; those rows say "(logged)". Regenerate with the chain reachable.`);
     const accounts = ROLES.filter(hasAccount).map((r) => `| ${r} | \`${addr(r)}\` |`);
     if (acc) accounts.push(`| settler (EVM, unified) | \`${acc.cosmos}\` / \`${acc.evm}\` |`);
     const md = `# On-chain evidence (testnet \`qorechain-diana\`)
