@@ -13,7 +13,7 @@ a file in `evidence/` — not from prose alone.
 The design choice that separates this entry from "we used ChatGPT a lot" is
 simple: **the process is code**. Agents cannot talk their way past it. Hooks in
 this repository refuse edits outside a taken issue's worktree, refuse ending a
-turn with a red `npm test`, and a mutation script breaks the guard eleven ways to
+turn with a red `npm test`, and a mutation script breaks the guard twelve ways to
 prove the refusals still fire. A fresh-context reviewer agent sees only the
 diff. A jury agent scores the repo from artifacts. Issues are the shared memory
 between sessions, so progress survives context compaction.
@@ -81,7 +81,7 @@ becomes issues, not unreviewed merges to `main`.
 | Green tests before stop | `.claude/hooks/check-tests.sh` (Stop) | Does not let an agent end a turn with a red `npm test`. |
 | CI | `.github/workflows/ci.yml` | Runs `npm test` on every PR and on `main`. First CI run caught a real bug: `node --test test/` fails on Node 22. |
 | Branch protection on `main` | GitHub settings (not a file in the repo) | Changes land only through a PR with green CI; applies to admins; force-push and deletion are off. Check with `gh api repos/M1hairu/Switzerland_hack/branches/main/protection` when authenticated as a maintainer. |
-| Process mutations | `bash scripts/mutations.sh` | Breaks the issue guard in 11 ways (closed issue, foreign assignee, any branch, unreadable `gh`, ignored `cd`, ignored subshell, unexpanded `~`, unchecked `git commit`, malformed input, `npm ci` allowed on the shared `node_modules`, `npm ci` not recognised). All 11 must turn the tests red. |
+| Process mutations | `bash scripts/mutations.sh` | Breaks the issue guard in 12 ways (closed issue, foreign assignee, any branch, unreadable `gh`, ignored `cd`, ignored subshell, unexpanded `~`, unchecked `git commit`, malformed input, `npm ci` allowed on the shared `node_modules`, `npm ci` not recognised, `(cd … && npm ci)` not recognised). All 12 must turn the tests red. |
 | Logic mutations | by rule on crypto / binding / arithmetic | Break the implementation in 3–5 places; every break must turn a test red. A surviving mutation is a missing test. |
 
 The PreToolUse guard covers the agent's normal tools, not every possible shell
@@ -186,7 +186,7 @@ history.
   `fb75929` holds 10 tests of which 9 failed before any implementation
   existed. Reviewer findings on PR #14 came back the same way: 3 red tests
   first (`150d20e`), then the fix.
-- **Mutations** — process guard via `scripts/mutations.sh` (11/11 killed); logic
+- **Mutations** — process guard via `scripts/mutations.sh` (12/12 killed); logic
   mutations on sealing, binding, watchtower and settlement as above.
 - **Three agent roles** — `builder` / `reviewer` / `jury` as in the table.
   On PR #14 the reviewer returned `rework` with 2 blocking and 8 non-blocking
@@ -306,7 +306,7 @@ Recorded because this is the useful part of an AI-native disclosure:
 
 ```sh
 npm test                                      # offline suite; read ℹ tests / pass / fail
-bash scripts/mutations.sh                     # 11/11 process mutations killed
+bash scripts/mutations.sh                     # 12/12 process mutations killed
 git log --oneline --grep='test(#'             # red-test commits visible in history
 git show fb75929 --stat                       # #13 red tests before the guard existed
 git show 34b2eed --stat && git show 2b0ce9c   # example: red → fix from the bugs table
