@@ -4,10 +4,17 @@ import { EXPLORER, short, qor } from "./lib.mjs";
 /** Table rows, oldest first. `chainTimes` maps tx hash → ISO block time (from the chain); a row
  *  with no chain time falls back to the time the event was logged. */
 export function evidenceRows(evs, chainTimes = {}) {
-  const sorted = [...evs].sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
+  // The chain's block time is the truth: some rows were back-filled into the log with placeholder
+  // times (:00.000Z) that do not match when the tx landed. Compare as instants, not as strings.
+  const at = (e) => {
+    const iso = (e.hash && chainTimes[e.hash]) || e.t;
+    return { iso, ms: Date.parse(iso) };
+  };
+  const sorted = evs.map((e, i) => ({ e, i, ...at(e) }))
+    .sort((a, b) => a.ms - b.ms || a.i - b.i);
   const rows = [];
-  for (const e of sorted) {
-    const when = e.t.slice(0, 16).replace("T", " ");
+  for (const { e, iso } of sorted) {
+    const when = iso.slice(0, 16).replace("T", " ");
     if (e.kind === "tx" && e.hash) rows.push(`| ${when} | ${e.what} | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |`);
     if (e.kind === "evm" && e.hash) rows.push(`| ${when} | EVM: ${e.what}${e.gas ? ` (gas ${e.gas})` : ""} | \`${e.hash.slice(0, 18)}…\` |`);
     if (e.kind === "qday") rows.push(`| ${when} | Q-Day drill: ${e.results.map((r) => `${r.what}: ${r.refused ? "refused" : "ACCEPTED"}`).join("; ")}; balance untouched: ${e.balanceUntouched} | – |`);
@@ -15,4 +22,20 @@ export function evidenceRows(evs, chainTimes = {}) {
     if (e.kind === "challenge") rows.push(`| ${when} | watchtower challenge on batch ${e.index} (reward ${qor(e.reward)}) | – |`);
   }
   return rows;
+}
+
+/** Block time (ISO) of each tx hash, read-only from the chain: REST for native txs, EVM RPC for 0x… ones.
+ *  A hash that cannot be resolved is simply absent (the row then uses its logged time). */
+export async function fetchChainTimes(hashes, { rest, evm }) {
+  const out = {};
+  await Promise.all([...new Set(hashes)].map(async (h) => {
+    try {
+      if (h.startsWith("0x")) out[h] = await evm(h);
+      else {
+        const j = await (await fetch(`${rest}/cosmos/tx/v1beta1/txs/${h}`)).json();
+        if (j.tx_response?.timestamp) out[h] = j.tx_response.timestamp;
+      }
+    } catch { /* offline or pruned: fall back to the logged time */ }
+  }));
+  return out;
 }
