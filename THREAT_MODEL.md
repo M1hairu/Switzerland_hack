@@ -100,7 +100,7 @@ This document lists what we protect, against whom, how, and what we do **not** p
 Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-FAKE".
 
 - **Mitigation, seven rules** (`pairInstructions` in `src/sealed.mjs`, checked in this order; each
-  has a unit test in `test/binding.test.mjs` asserting its exact refusal reason). An instruction
+  has a unit test in `test/binding.test.mjs` asserting its refusal reason). An instruction
   binds to a payment only when:
   1. there is an entry after it ("no entry after it");
   2. that next entry has the same poster (wallet) as the instruction;
