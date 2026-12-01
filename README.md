@@ -8,7 +8,29 @@ off it unseen. Here the mountain is a rollup.
 Built for **Build Before Q-Day: The QoreChain Developer Fest**, category **Protocol Builders**.
 Testnet only (`qorechain-diana`).
 
-<!-- TESTNET-ADDRESSES -->
+## Live on the testnet
+
+| | |
+|---|---|
+| Rollup | `bergwacht-1`: optimistic, `qledger-v1`, based sequencing, 1-hour challenge window |
+| Operator | `qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx` (stake 10,000 QOR, submitter bond 1,000 QOR) |
+| Watchtower | `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x` |
+| BergwachtSettlement (EVM, chain id 9800) | `0x6feb4dbd8862cf19fae74cd4c77598631e243dea` |
+| Every transaction, with explorer links | [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md) |
+
+Two things the live run showed:
+
+- **Wrong roots die in one or two blocks.** We published two batches with a deliberately wrong
+  state root (`bergwacht cheat`). Independent watchtowers on the testnet proved them wrong one and
+  two blocks later; the chain rejected both batches, rolled the inbox back and slashed our
+  submitter bond (1,000 QOR each time). Our own watchtower re-executed both and reached the same
+  verdict, with a fraud proof that checks locally. The next honest batch re-included the rolled-back
+  payments and settled normally.
+- **The chain's batch listing hides rejected batches**, so a watchtower that only lists batches
+  never sees one somebody else already proved wrong. Ours fills the gaps (`allBatches` in
+  [`src/watchtower.mjs`](src/watchtower.mjs)), and keys verdicts by `index@height`, because the
+  chain reuses the index of a rejected batch.
+
 
 ## The problem
 
@@ -68,8 +90,8 @@ commits to the sealed post, so the chain keeps it available and ordered next to 
 |---|---|
 | ML-DSA-signed batches | `bergwacht batch`: the RDK signs each batch anchor with ML-DSA-87; every tx is hybrid-signed |
 | Withdrawal | `bergwacht exit` (L2 withdrawal + sealed reason) → `bergwacht withdraw` (Merkle proof; second try refused) |
-| Verified settlement receipt | `bergwacht receipt` builds and verifies one against the chain; `evidence/` holds them; `bergwacht verify <file>` |
-| Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof, `challengeBatch`, plus sealed-coverage monitoring |
+| Verified settlement receipt | `bergwacht receipt` builds and verifies one against the chain; `evidence/` holds them; `bergwacht verify <file>`. Also on the EVM: `bergwacht settle` makes a Solidity contract check the batch anchor's ML-DSA-87 signature with `pqcVerify` |
+| Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof checked locally, `challengeBatch`, rejected batches included, sealed-coverage and stale-key monitoring; `bergwacht board` re-executes every based rollup on the testnet |
 | ML-KEM data protection | [`src/sealed.mjs`](src/sealed.mjs): ML-KEM-1024 sealed instructions in the inbox, keys from the on-chain registry |
 | Threat model | [`THREAT_MODEL.md`](THREAT_MODEL.md) |
 
@@ -88,39 +110,58 @@ that lifecycle and adds:
 | **Crypto-agility drill**: rotate the auditor's ML-KEM key; watchtower flags payments sealed to the retired key | — |
 | **Q-Day drill**: a stolen secp256k1 key gets nothing (chain refuses classical-only txs) | — |
 | Runs on our own rollup **or as an app layer on any based qledger-v1 rollup** (`bw use <id>`) | own rollup |
+| **Fast exit**: a liquidity provider pays at once against its own replay, signs an ML-DSA-87 receipt, collects after the window | wait one hour |
+| **EVM settlement check**: `BergwachtSettlement.sol` checks the anchor with `pqcVerify`, reads the creator key with `pqcKeyStatus`, then proves an L2 balance with a SHA-256 state witness | — |
+| **Network board**: our watchtower re-executes every based qledger-v1 rollup on the testnet | — |
 | Dashboard: the same inbox in public view and auditor view | CLI only |
 
 ## Run it
 
 Requirements: Node.js 20+, test QOR (the operator needs ~12,100: rollup stake 10,000, submitter
-bond 1,000, fees).
+bond 1,000, fees). Without that much, run on any existing based rollup: `bw use <rollup-id>`.
 
 ```sh
 npm install
-npm test                                   # offline tests: sealing, binding, execution ignores sealed posts
+npm test                                   # offline tests: sealing, binding, replay/front-run, disclosure
 
 alias bw="node bin/bergwacht.mjs"
 bw init                                    # operator, watcher, auditor, ana, ben (keys in ~/.config/bergwacht, 0600)
-# fund the operator (faucet / fest grant), then:
-bw fund                                    # fee money for the other accounts
-bw keys                                    # auditor, ana, ben publish ML-KEM-1024 keys on chain
+bw fund 10                                 # fee money for the other accounts
+bw keys                                    # auditor, watcher, ana, ben publish ML-KEM-1024 keys on chain
 bw create                                  # rollup: optimistic, qledger-v1, based; bond the submitter
-bw deposit ana 3 && bw deposit ben 1
+bw link                                    # each wallet ↔ L2 account link (ML-DSA-44)
+bw deposit ana 5 && bw deposit ben 2
 
-bw watch                                   # in a second terminal: the watchtower
-npm run dashboard                          # in a third: http://127.0.0.1:8787
+bw watch                                   # second terminal: the watchtower
+npm run dashboard                          # third: http://127.0.0.1:8787
 
 bw pay ana ben 0.75 --ref INV-2026-0042 --memo "12 wheels Gruyere AOP, net 30"
 bw exit ben 0.25 --ref W-0007 --memo "payroll top-up"
+bw fastexit ana 0.3 && bw lp               # LP pays now, collects after the window
 bw peek                                    # what the public sees
 bw audit                                   # what the auditor sees, reconciled
-bw batch                                   # settle on QoreChain
-# after the 1-hour challenge window:
-bw withdraw 0 0                            # Merkle proof; a second try is refused
-bw receipt 0                               # settlement receipt, verified, saved to evidence/
+bw batch                                   # settle on QoreChain (anchor signed with ML-DSA-87)
+bw cheat                                   # a wrong root: watched, proved, rejected, bond slashed
 
-bw pay ana ben 0.1 --ref INV-2026-0043
-bw cheat                                   # operator lies about the root; the watchtower proves it
+# after the 1-hour challenge window:
+bw withdraw                                # Merkle proofs, each from the recipient's own wallet; a second try is refused
+bw receipt                                 # settlement receipt, verified, saved to evidence/
+bw verify evidence/receipt-*.json
+
+# the EVM side
+bw evm-setup && bw deploy                  # unified account, ML-DSA-87 key with proof of possession, contract
+bw settle                                  # the contract checks the anchor with pqcVerify (a forged root reverts)
+bw prove ben 1                             # the contract verifies "ben held ≥ 1 QOR" against the settled root
+
+# confidentiality and drills
+bw disclose <seq> --note "for the regulator" # one payment's content key, nothing else
+bw check-ticket evidence/ticket-*.json     # anyone checks it against the chain
+bw rotate auditor                          # new ML-KEM-1024 key on chain; old payments still open
+bw pay ana ben 0.05 --ref X --stale-auditor   # the watchtower flags it STALE
+bw qday                                    # a stolen secp256k1 key moves nothing
+
+bw board                                   # re-execute every based rollup on the testnet
+bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 
 `bw demo` runs pay → exit → peek → audit → batch → status in one go.
@@ -134,11 +175,16 @@ src/watchtower.mjs    independent re-execution and fraud proofs
 src/inbox.mjs         reading the based inbox back from QoreChain
 src/lib.mjs           accounts, hybrid-signing RDK clients, state, event log
 src/wallet.mjs        multi-message hybrid transactions (the atomic pair), bank sends
+src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
+src/disclose.mjs      disclosure tickets: make and check against the chain
+src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
+contracts/            BergwachtSettlement.sol (pqcVerify, pqcKeyStatus, SHA-256 state witness)
+media/                cover, demo-video builder (scenes from real command output)
 src/server.mjs        local dashboard API (127.0.0.1 only)
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
 test/                 node:test suite (offline)
 evidence/             settlement receipts anyone can verify
-THREAT_MODEL.md       assets, actors, 11 threats, residual risks
+THREAT_MODEL.md       assets, actors, 16 threats, residual risks
 ```
 
 ## Honest limits

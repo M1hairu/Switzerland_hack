@@ -480,6 +480,7 @@ const cmds = {
     const me = addr("auditor");
     const ring = kemKeyring("auditor");
     console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));
+    evs.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const rows = [];
     for (const p of pairs) {
       let line;
@@ -715,6 +716,7 @@ const cmds = {
     const maxPosts = Number(f["max-posts"] ?? 6000);
     const tip = await rest.getLatestHeight();
     const all = (await rest.listRollups()).filter((r) => String(r.status).toUpperCase().includes("ACTIVE"));
+    evs.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const rows = [];
     console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes each one`));
     for (const r of all) {
@@ -752,11 +754,13 @@ const cmds = {
     const { LOG_FILE } = await import("../src/lib.mjs");
     const evs = existsSync(LOG_FILE()) ? readFileSync(LOG_FILE(), "utf8").trim().split("\n").map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
     const acc = await settler().catch(() => null);
+    evs.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const rows = [];
     for (const e of evs) {
       if (e.kind === "tx" && e.hash) rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | ${e.what} | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |`);
       if (e.kind === "evm" && e.hash) rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | EVM: ${e.what}${e.gas ? ` (gas ${e.gas})` : ""} | \`${e.hash.slice(0, 18)}…\` |`);
       if (e.kind === "qday") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | Q-Day drill: ${e.results.map((r) => `${r.what}: ${r.refused ? "refused" : "ACCEPTED"}`).join("; ")}; balance untouched: ${e.balanceUntouched} | – |`);
+      if (e.kind === "fraud-upheld") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | **chain rejects wrong root of batch ${e.index}** ${e.height - e.submittedAt} block(s) after submission; challenger ${short(e.challenger)} (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |`);
       if (e.kind === "challenge") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | watchtower challenge on batch ${e.index} (reward ${qor(e.reward)}) | – |`);
     }
     const accounts = ROLES.filter(hasAccount).map((r) => `| ${r} | \`${addr(r)}\` |`);

@@ -1,38 +1,112 @@
 # AI usage
 
-Bergwacht was built with an AI coding agent (Claude Code, Claude Opus) working in the
-repository next to a human developer. This file states what the AI did, what the human did, and
-how the output was checked.
+Bergwacht was built by a two-person student team working with an AI coding agent
+(Claude Code, Claude Opus) as the main implementer. The humans set direction, made the
+decisions, ran the testnet operations and reviewed the result; the agent did research,
+planning, code, tests and documentation. This file states how that process was organised,
+what each side did, and how the output was checked. Every claim below can be traced to the
+GitHub issues and the commit history of this repository.
+
+## The process
+
+```
+ research agents ──► prototype ──► parallel review round (4 agents) ──► human picks scope
+                                                                              │
+        ┌─────────────────────────────────────────────────────────────────────┘
+        ▼
+  GitHub issues with checklists ──► plan issue (order of work) ──► agent implements one
+  (#1–#7, #9–#12)                    (#8)                          issue at a time
+                                                                              │
+        ┌─────────────────────────────────────────────────────────────────────┘
+        ▼
+  offline tests + replay against the live testnet ──► human runs the demo ──► commit
+```
+
+### 1. Research with dedicated agents
+
+Before any code, separate web-fetch agents read the hackathon site, the rules and categories
+of the "Build Before Q-Day" fest, the participant list, and every route to testnet funds other
+than the web faucet. The main agent read QoreChain's SDKs straight from the installed packages
+(`@qorechain/rdk` 0.9.0 type definitions and source, `@qorechain/sdk` 0.10.0) and the
+Workshop 4 rollup example. The humans chose the Protocol Builders track from that research.
+
+### 2. Prototype
+
+The first commits (skeleton, sealed instructions over ML-KEM-1024, a first watchtower, PQC key
+registration, the binding rules) were a working prototype to have something concrete to
+attack.
+
+### 3. Multi-agent review round
+
+The team then ran four agents in parallel, each with its own role and brief:
+
+| Agent | Brief |
+|---|---|
+| Competitor analyst | Every other Protocol Builders entry: what they ship, where they are weak |
+| Platform capability scout | QoreChain features (PQC precompiles, EVM windows, KEM registry, based rollups) no one else uses |
+| Strictest juror | Score the repository as the hardest judge on the panel and list what would lose points |
+| Adjacent-fields strategist | Ideas from payments compliance, market making and incident response |
+
+The juror scored the prototype 69/100 and listed concrete defects (withdrawals-root check,
+marking a batch done before it was verified, local nonce counter, no replayer tests). The
+other three produced the feature candidates: disclosure tickets for a regulator, a Q-Day
+drill, auditor key rotation, a network-wide watchtower, an EVM settlement verifier on
+`pqcVerify`, a fast exit through a liquidity provider. The humans decided which of these go in.
+
+### 4. Issue-driven implementation
+
+The decisions became GitHub issues, each with a checklist of acceptance items:
+
+- #1 fixes from the juror review, item by item
+- #2–#6, #9–#12 one feature each (shared rollup mode, Q-Day switch, disclosure ticket,
+  crypto-agility drill, network watchtower, Solidity settlement verifier, fast exit,
+  network health board, payment lifecycle)
+- #7 the submission checklist against the deadline
+- #8 the plan: the order of work and the blockers on the human side
+
+The agent then worked through the plan one issue at a time, each landing as its own commit
+("Binding hardened…", "Replay-based watchtower…", "BergwachtSettlement…", "Fast exit through
+an LP…", "Network board…"). The threat model and README were updated in the same pass so the
+documents state what the code does, not what was planned.
+
+### 5. Verification on every step
+
+The agent was not trusted on its own word; each step had to pass checks that do not depend on
+the agent:
+
+- `npm test`: 17 offline tests, including adversarial ones (front-running, replayed and
+  re-paired posts, tampering, outsiders trying to open a sealed instruction, identical state
+  roots with and without sealed posts).
+- Live testnet: the watchtower re-executes other teams' rollups and must reproduce the chain's
+  roots byte for byte. On the last run it re-executed 13 rollups, 363 batches, 0 mismatches.
+- Measurements over assumptions: when the first design (an ML-DSA-44 signature inside the
+  envelope) came out at 10.2 KB, over the 6 KiB inbox limit, the agent measured it, reported
+  it and replaced it with the two-message binding.
+- Source over documentation: the threat model's claims about the envelope format were checked
+  against the RDK's `sealEnvelope` source.
+- The humans checked the live testnet runs before they went into the video.
 
 ## What the AI did
 
-- Read QoreChain's SDKs from the installed packages (`@qorechain/rdk` 0.9.0 type definitions and
-  source, `@qorechain/sdk` 0.10.0) and the Workshop 4 rollup example to learn the `rdk` module.
-- Found the property the design rests on by reading `executeQledger`: qledger-v1 execution skips
-  any inbox post that is not a well-formed L2 transaction. That lets sealed instructions share
+- Research: rules, competitors, platform capabilities, SDK source.
+- Found the property the design rests on by reading `executeQledger`: qledger-v1 execution
+  skips any inbox post that is not a well-formed L2 transaction, so sealed instructions share
   the inbox without changing the state root or breaking fraud proofs.
-- Measured the first design (instruction with an ML-DSA-44 signature inside the envelope:
-  10.2 KB, over the 6 KiB inbox limit) and replaced the signature with the atomic
-  same-poster, two-message transaction binding described in the README and threat model.
-- Wrote the code (`bin/`, `src/`, `web/`), the tests, the README and the threat model.
 - Found that the RDK's generic `transitionRootValidator` flags honest qledger-v1 batches as
-  invalid on the testnet, confirmed that a local `executeQledger` replay reproduces the chain's
-  roots byte for byte on live rollups, and wrote the watchtower around that replay instead.
+  invalid on the testnet, confirmed that a local `executeQledger` replay matches the chain's
+  roots on live rollups, and built the watchtower on that replay instead.
+- Wrote the code (`bin/`, `src/`, `web/`, `contracts/`), the tests, the README, the threat
+  model, the issues and the plan.
 
-## What the human did
+## What the humans did
 
-- Chose the hackathon category and the goal (a Protocol Builders entry), registered, handled
-  wallet and funding steps, and ran the demo on the testnet.
-- Reviewed the design and the product framing.
+- Chose the hackathon, the track and the goal; decided which ideas from the review round go in
+  and in what order.
+- Registration, team, wallets, testnet funding and contact with the organisers.
+- Checked the live testnet runs, reviewed the design, the product framing and the video.
 
-## How the output was checked
+## What we did not do
 
-- `npm test`: offline tests for sealing, opening by each recipient, refusal for outsiders,
-  tamper detection, binding to the rollup id, front-running and pairing rules, and identical
-  state roots with or without sealed posts.
-- The watchtower was run read-only against other teams' live testnet rollups; every batch it
-  re-executed matched the published roots.
-- The threat model's statements about the envelope format were checked against the RDK's
-  `sealEnvelope` source (fresh content key, AES-256-GCM with the header as associated data,
-  per-recipient key wrap from the ML-KEM-1024 shared secret bound to chain, rollup, epoch and
-  member).
+- Tests were written alongside the code, in the same commit, not strictly test-first.
+- No pull requests or CI: under the deadline the agent committed to `main` after the
+  checks above passed.

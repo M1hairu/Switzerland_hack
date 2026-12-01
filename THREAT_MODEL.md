@@ -45,8 +45,15 @@ This document lists what we protect, against whom, how, and what we do **not** p
   after the check succeeded; a fraudulent batch is never applied, so later batches are judged on
   the honest state.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
+- **Live result:** we published two wrong roots on `bergwacht-1`. Independent testnet
+  watchtowers proved them wrong one and two blocks later (txs `3F0EBF0B…`, `A07740C7…` in
+  `evidence/ONCHAIN.md`); the chain rejected both, rolled the inbox back and slashed 1,000 QOR of
+  bond each time. Our watchtower reached the same verdict with a locally checked proof.
+- **Rejected batches are not listed** by the chain's batch query, and a rejected batch's index is
+  reused by the next submission. The watchtower fills listing gaps with direct queries and keys
+  verdicts by `index@submission height`, so neither hides a batch from it.
 - **Residual:** safety needs at least one honest, live watchtower within the window. The testnet
-  already runs independent ones, and anyone can run ours.
+  already runs several, and anyone can run ours.
 
 ### T2. Operator reorders, censors or invents transactions
 
@@ -174,6 +181,33 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   deposit, withdraw and challenge there. The host's operator then sequences and anchors our
   batches. Our watchtower still re-executes every host batch from its own replay, so a wrong root
   is provable no matter who submitted it; the host can delay settlement (liveness) but not steal.
+
+### T15. Fast exit through a liquidity provider
+
+- **How it works:** the user withdraws on L2 to the LP's address, with a sealed instruction naming
+  the user's QoreChain address and the fee. The LP pays at once on QoreChain, checking first with
+  its own replay that the L2 withdrawal executed and is bound to the instruction (rules of T6), and
+  signs an ML-DSA-87 receipt over the payout. It collects the withdrawal after the window.
+- **Risk to the LP:** if the batch carrying the withdrawal is proved wrong, the withdrawal is
+  re-executed in the next honest batch from the same inbox post, so it still exists; the LP only
+  waits longer. The LP pays only for withdrawals its replay executed, never on the operator's word.
+- **Risk to the user:** none beyond waiting: if the LP does not pay, the withdrawal still goes to
+  the LP's address and the user has a sealed, on-chain record of the agreed payout to claim.
+- **Residual:** the LP's liquidity and honesty about paying; the fee is visible to the auditor.
+
+### T16. The EVM settlement contract trusting a wrong root
+
+- **Mitigation:** `BergwachtSettlement.attest` stores a root only if the batch anchor's ML-DSA-87
+  signature verifies with `pqcVerify` against the key the chain's registry holds for the rollup
+  creator (`pqcKeyStatus`, possession proven). A forged root reverts (shown live). EVM
+  transactions run in a scoped EVM window (a few transactions, a value cap, our contract as the
+  only target) opened by a hybrid-signed native transaction, so a leaked ECDSA key of the settler
+  can do almost nothing.
+- **Residual:** the anchor proves *who signed* the root, not that it is *final*. Callers must use
+  roots of batches past their challenge window (`bergwacht settle` only attests final batches);
+  a contract-side finality check would need a chain query precompile that the testnet lacks.
+  The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
+  account balances, not withdrawals.
 
 ## Out of scope
 
