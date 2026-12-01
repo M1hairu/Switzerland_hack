@@ -12,6 +12,7 @@ import {
 } from "@qorechain/rdk";
 import { sealInstruction, openInstruction } from "../src/sealed.mjs";
 import {
+  checkTravelRule, camtEntry, printable, auditArgs,
   rfValid, rfMake, checkRef, checkMemo, leiValid, travelRule, toIvms101, fromIvms101, sealedBytes,
   camt054, xmlEscape, uqorToDecimal, partyName, MEMO_MAX, REF_MAX, NAME_MAX, LEGAL_NAME_MAX, ACCOUNT_MAX,
 } from "../src/compliance.mjs";
@@ -41,6 +42,19 @@ test("RF: every wrong check digit, a changed body digit, a transposition, bad sh
   assert.equal(rfValid("RF18-5390-0754-7034"), false); // hyphen is not in the alphabet
   assert.equal(rfValid("XX18539007547034"), false);
   assert.equal(rfValid(""), false);
+});
+
+test("RF: check digits 00, 01 and 99 are refused even where mod 97 holds (aliases of 97, 98, 02)", () => {
+  // same bodies, the canonical check digits (computed with a separate Python mod-97) pass
+  assert.equal(rfValid("RF02INV26"), true);
+  assert.equal(rfValid("RF97INV62"), true);
+  assert.equal(rfValid("RF98INV44"), true);
+  assert.equal(rfValid("RF99INV26"), false);
+  assert.equal(rfValid("RF00INV62"), false);
+  assert.equal(rfValid("RF01INV44"), false);
+  assert.throws(() => checkRef("RF99INV26"), /check digit/);
+  assert.equal(rfMake("INV26"), "RF02INV26");
+  assert.equal(rfMake("INV44"), "RF98INV44");
 });
 
 test("RF: made from an invoice number, round-trips through the check", () => {
@@ -136,6 +150,76 @@ test("IVMS101: the full record maps to the compact sealed form and back, unchang
   assert.deepEqual(ivms.beneficiary.accountNumber, [benWallet]);
   assert.deepEqual(fromIvms101(ivms), tr);
   assert.deepEqual(toIvms101(fromIvms101(ivms)), ivms);
+});
+
+test("IVMS101: exact shape of a natural originator and a legal beneficiary", () => {
+  const tr = travelRule({
+    originator: { type: "natural", family: "Alpenrose", given: "Ana", country: "CH", account: anaWallet },
+    beneficiary: { type: "legal", name: "Ben's Fromagerie GmbH", lei: "BERGWACHTDEMO0000019", country: "LI", account: benWallet },
+  });
+  assert.deepEqual(toIvms101(tr), {
+    originator: {
+      originatorPersons: [{ naturalPerson: {
+        name: { nameIdentifier: [{ primaryIdentifier: "Alpenrose", secondaryIdentifier: "Ana", nameIdentifierType: "LEGL" }] },
+        countryOfResidence: "CH",
+      } }],
+      accountNumber: [anaWallet],
+    },
+    beneficiary: {
+      beneficiaryPersons: [{ legalPerson: {
+        name: { nameIdentifier: [{ legalPersonName: "Ben's Fromagerie GmbH", legalPersonNameIdentifierType: "LEGL" }] },
+        nationalIdentification: { nationalIdentifier: "BERGWACHTDEMO0000019", nationalIdentifierType: "LEIX" },
+        countryOfRegistration: "LI",
+      } }],
+      accountNumber: [benWallet],
+    },
+  });
+  // and the other way round: a legal originator, a natural beneficiary without optional fields
+  const tr2 = travelRule({
+    originator: { type: "legal", name: "Ben's Fromagerie GmbH", account: benWallet },
+    beneficiary: { type: "natural", family: "Alpenrose", account: anaWallet },
+  });
+  assert.deepEqual(toIvms101(tr2), {
+    originator: { originatorPersons: [{ legalPerson: { name: { nameIdentifier: [{ legalPersonName: "Ben's Fromagerie GmbH", legalPersonNameIdentifierType: "LEGL" }] } } }], accountNumber: [benWallet] },
+    beneficiary: { beneficiaryPersons: [{ naturalPerson: { name: { nameIdentifier: [{ primaryIdentifier: "Alpenrose", nameIdentifierType: "LEGL" }] } } }], accountNumber: [anaWallet] },
+  });
+});
+
+test("IVMS101: a national identifier other than an LEI (RAID) is refused, not carried as one", () => {
+  const tr = travelRule({ originator: { ...PROFILES.ana, account: anaWallet }, beneficiary: { ...PROFILES.ben, account: benWallet } });
+  const ivms = toIvms101(tr);
+  ivms.beneficiary.beneficiaryPersons[0].legalPerson.nationalIdentification.nationalIdentifierType = "RAID";
+  assert.throws(() => fromIvms101(ivms), /LEI/);
+});
+
+test("checkTravelRule: an opened record is re-validated (the payer's client may not be ours)", () => {
+  const tr = travelRule({ originator: { ...PROFILES.ana, account: anaWallet }, beneficiary: { ...PROFILES.ben, account: benWallet } });
+  assert.deepEqual(checkTravelRule(tr), []);
+  const bad = (mut, re) => {
+    const t = structuredClone(tr);
+    mut(t);
+    const errs = checkTravelRule(t);
+    assert.ok(errs.length > 0 && errs.some((e) => re.test(e)), `${JSON.stringify(t)} → ${JSON.stringify(errs)}`);
+  };
+  bad((t) => { t.o.f = "Alpen\u001b[31mrose"; }, /control/);
+  bad((t) => { t.o.f = "x".repeat(NAME_MAX + 1); }, /35/);
+  bad((t) => { t.b.n = "x".repeat(LEGAL_NAME_MAX + 1); }, /50/);
+  bad((t) => { t.b.l = "BERGWACHTDEMO0000018"; }, /LEI/);
+  bad((t) => { t.o.l = "BERGWACHTDEMO0000019"; }, /LEI/); // a natural person has no LEI
+  bad((t) => { t.o.a = "qor1<script>"; }, /account/);
+  bad((t) => { t.o.c = "che"; }, /country/);
+  bad((t) => { t.o.x = "extra"; }, /unknown/);
+  bad((t) => { t.o.n = "Both"; }, /both/);
+  bad((t) => { delete t.b; }, /beneficiary/);
+  assert.ok(checkTravelRule("not an object").length > 0);
+  assert.ok(checkTravelRule(null).length > 0);
+  assert.ok(checkTravelRule({ o: tr.o, b: tr.b, z: 1 }).some((e) => /unknown/.test(e)));
+});
+
+test("printable: control characters (C0, DEL, C1) cannot reach the terminal", () => {
+  assert.equal(printable("a\u001b[31mb\u0007c\u009bd\u007f"), "a\uFFFD[31mb\uFFFDc\uFFFDd\uFFFD");
+  assert.equal(printable("Gruyère 🧀 ok"), "Gruyère 🧀 ok");
+  assert.equal(printable(undefined), "");
 });
 
 // ---------- sealing: round trip and the inbox size limit ----------
@@ -286,6 +370,40 @@ test("camt.054: a 280-byte memo is split into 140-character remittance lines, ne
   const addl = [...rf.matchAll(/<AddtlRmtInf>([^<]*)<\/AddtlRmtInf>/g)].map((m) => m[1].replaceAll("&amp;", "&"));
   assert.ok(addl.length >= 2 && addl.length <= 3);
   assert.equal(addl.join(""), memo);
+});
+
+test("camtEntry: names only from a valid sealed Travel Rule record, otherwise NOTPROVIDED", () => {
+  const accountOf = (who) => ({ ana: anaWallet, ben: benWallet })[who] ?? who;
+  const tr = travelRule({ originator: { ...PROFILES.ana, account: anaWallet }, beneficiary: { ...PROFILES.ben, account: benWallet } });
+  const base = { seq: 5, amount: "750000", ref: "RF73INV20260042", memo: "m", l2Tx: "ab".repeat(32), payer: "ana", payee: "ben", kind: "transfer" };
+  let e = camtEntry({ ...base, tr, stage: "final" }, accountOf);
+  assert.deepEqual(e.debtor, { name: "Ana Alpenrose", account: anaWallet });
+  assert.deepEqual(e.creditor, { name: "Ben's Fromagerie GmbH", account: benWallet });
+  assert.equal(e.status, "BOOK");
+  e = camtEntry({ ...base, stage: "in batch" }, accountOf); // no sealed record: no names from anywhere else
+  assert.deepEqual(e.debtor, { name: "NOTPROVIDED", account: anaWallet });
+  assert.deepEqual(e.creditor, { name: "NOTPROVIDED", account: benWallet });
+  assert.equal(e.status, "PDNG");
+  assert.equal(camtEntry({ ...base, stage: "withdrawn" }, accountOf).status, "BOOK");
+  assert.equal(camtEntry({ ...base, stage: "posted" }, accountOf).status, "PDNG");
+  const forged = structuredClone(tr); forged.o.f = "x".repeat(NAME_MAX + 1);
+  e = camtEntry({ ...base, tr: forged, stage: "final" }, accountOf); // a record that fails re-validation is not exported
+  assert.equal(e.debtor.name, "NOTPROVIDED");
+  assert.equal(e.creditor.name, "NOTPROVIDED");
+  const xml = camt054({ msgId: "BW-6", createdAt, notifications: [{ id: "ana", account: anaWallet, entries: [camtEntry({ ...base, stage: "final" }, accountOf)] }] });
+  assert.equal([...xml.matchAll(/<Nm>NOTPROVIDED<\/Nm>/g)].length, 2);
+  assert.doesNotMatch(xml, /Alpenrose|Fromagerie/);
+});
+
+test("auditArgs: --iso20022 takes only '-' or a .xml path; numbers stay the inbox range", () => {
+  assert.deepEqual(auditArgs([]), { range: [], iso: undefined });
+  assert.deepEqual(auditArgs(["--iso20022"]), { range: [], iso: true });
+  assert.deepEqual(auditArgs(["--iso20022", "0", "22"]), { range: ["0", "22"], iso: true });
+  assert.deepEqual(auditArgs(["0", "--iso20022", "22"]), { range: ["0", "22"], iso: true });
+  assert.deepEqual(auditArgs(["--iso20022", "-"]), { range: [], iso: "-" });
+  assert.deepEqual(auditArgs(["--iso20022", "-", "3", "9"]), { range: ["3", "9"], iso: "-" });
+  assert.deepEqual(auditArgs(["3", "9", "--iso20022", "out/camt.xml"]), { range: ["3", "9"], iso: "out/camt.xml" });
+  assert.deepEqual(auditArgs(["--iso20022", "report.XML"]), { range: [], iso: "report.XML" });
 });
 
 // ---------- CLI: the ref is checked before anything is sent ----------
