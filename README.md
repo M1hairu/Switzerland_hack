@@ -94,6 +94,7 @@ commits to the sealed post, so the chain keeps it available and ordered next to 
 | Withdrawal | `bergwacht exit` (L2 withdrawal + sealed reason) → `bergwacht withdraw` (Merkle proof; second try refused) |
 | Verified settlement receipt | `bergwacht receipt` builds and verifies one against the chain; `evidence/` holds them; `bergwacht verify <file>`. Also on the EVM: `bergwacht settle` makes a Solidity contract check the batch anchor's ML-DSA-87 signature with `pqcVerify` |
 | Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof checked locally, `challengeBatch`, rejected batches included, sealed-coverage and stale-key monitoring; `bergwacht board` re-executes every based rollup on the testnet |
+| Solvency invariant | `bergwacht status` and `watch` print `solvency: escrow X ≥ liabilities Y`: the chain's `deposit_pool` against our replayed L2 balances plus withdrawals not yet paid out, red alarm on a breach even without a fraud proof ([`src/solvency.mjs`](src/solvency.mjs), T17) |
 | ML-KEM data protection | [`src/sealed.mjs`](src/sealed.mjs): ML-KEM-1024 sealed instructions in the inbox, keys from the on-chain registry |
 | Threat model | [`THREAT_MODEL.md`](THREAT_MODEL.md) |
 
@@ -176,6 +177,7 @@ bw evidence                                # evidence/ONCHAIN.md from the event 
 bin/bergwacht.mjs     CLI: every command above
 src/sealed.mjs        sealed instructions: seal, parse, open, pair with their L2 tx
 src/watchtower.mjs    independent re-execution and fraud proofs
+src/solvency.mjs      escrow ≥ balances + unpaid withdrawals
 src/inbox.mjs         reading the based inbox back from QoreChain
 src/lib.mjs           accounts, hybrid-signing RDK clients, state, event log
 src/wallet.mjs        multi-message hybrid transactions (the atomic pair), bank sends
