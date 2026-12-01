@@ -20,7 +20,7 @@ import {
   DIR, CHAIN, EXPLORER, rdk, rest, c, short, qor, sleep, ROLES, USERS, createAccount, loadAccount, hasAccount,
   kemKeys, kemKeyring, rotateKemSeed, l2Keys, connect, check, waitBlocks, state, save, rollupId, log, bytesToHex, stripAnsi,
 } from "../src/lib.mjs";
-import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash } from "../src/sealed.mjs";
+import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash, sha256 } from "../src/sealed.mjs";
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
 import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
@@ -30,6 +30,7 @@ import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
+import { compareBoard, formatCompare } from "../src/board-compare.mjs";
 const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only)";
 import { takeOverDecision } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
@@ -846,6 +847,7 @@ const cmds = {
 
   // Network health board: re-execute every active based qledger-v1 rollup on the testnet.
   async board(...args) {
+    const idHash = (x) => Buffer.from(sha256(new TextEncoder().encode(x))).toString("hex");
     const f = flags(args);
     const maxPosts = Number(f["max-posts"] ?? 6000);
     const tip = await rest.getLatestHeight();
@@ -853,7 +855,7 @@ const cmds = {
     const rows = [];
     console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes each one`));
     for (const r of all) {
-      const row = { rollup: r.rollupId };
+      const row = { rollup: r.rollupId, idHash: idHash(r.rollupId) };
       try {
         const inbox = await rest.getInbox(r.rollupId).catch(() => null);
         if (!inbox || inbox.sequencing !== "based") { row.note = "not based (zk/private): skipped"; rows.push(row); continue; }
@@ -867,13 +869,22 @@ const cmds = {
         Object.assign(row, { batches: bs.length, verified: verified + (rp.final.lastSubmittedAt >= 0 ? 0 : 0), fraud, rejected, lastBatchAgo: last ? tip - last : null, ok: fraud === 0 });
         // batches already in the persisted final snapshot were verified in an earlier run
         row.verified = bs.filter((b) => !isRejected(b.status)).length - fraud;
+        if (bs.length > 0 && rp.final.batchIndex !== undefined) { row.rootBatch = rp.final.batchIndex; row.stateRoot = idHash(JSON.stringify(rp.final.ledger)); }
       } catch (e) {
         // never let an error message carry the rollup id into the committed evidence
         row.note = /no longer holds/.test(e.message) ? "history pruned by the node: cannot re-execute from genesis" : e.message.split(r.rollupId).join("<rollup>").slice(0, 80);
       }
       rows.push(row);
-      const st = row.note ? c.d(row.note) : row.fraud ? c.r(`${row.fraud} FRAUD`) : c.g(`${row.verified} batches re-executed, all roots match`);
+      const st = row.note ? c.d(row.note) : row.fraud ? c.r(`${row.fraud} FRAUD`) : !row.batches ? c.d("0 batches: nothing to verify") : c.g(`${row.verified} batches re-executed, all roots match`);
       console.log(`  ${r.rollupId.padEnd(24)} ${String(row.posts ?? "").padStart(6)} posts  lag ${String(row.lag ?? "").padStart(4)}  ${st}`);
+    }
+    if (f.compare) {
+      if (f.compare === true) throw new Error("usage: bergwacht board --compare <file>");
+      const live = { rows: anonymizeBoardRows(rows) };
+      const res = compareBoard(JSON.parse(readFileSync(f.compare, "utf8")), live);
+      console.log(formatCompare(res));
+      process.exitCode = res.ok ? 0 : 1;
+      return; // read-only: the committed snapshot is not rewritten
     }
     mkdirSync(EVIDENCE, { recursive: true });
     // Other teams' rollup ids stay out of the repo: the committed snapshot names only ours and the
@@ -1131,6 +1142,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
   watchtower
     watch [--once]               re-execute every batch, prove fraud, check sealed coverage
     board [--max-posts N]        re-execute every based rollup on the testnet (evidence/network-board.json)
+    board --compare <file>       same run, read-only: diff the live board against a saved snapshot
     cheat                        the operator publishes a batch with a wrong state root
     disclose <seq> [--as role]   ticket opening ONE payment for a regulator (evidence/ticket-*.json)
     check-ticket <file>          anyone checks a ticket against QoreChain

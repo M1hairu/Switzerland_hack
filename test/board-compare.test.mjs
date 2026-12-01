@@ -1,8 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { compareBoard, idHash, formatCompare } from "../src/board-compare.mjs";
+import { createHash } from "node:crypto";
+import { compareBoard, formatCompare } from "../src/board-compare.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 
+const idHash = (id) => createHash("sha256").update(id).digest("hex");
 const row = (id, o = {}) => ({ rollup: id, idHash: idHash(id), posts: 5, lag: 0, batches: 3, verified: 3, fraud: 0, rejected: 0, ok: true, stateRoot: "aa", rootBatch: 2, ...o });
 const snap = (...rows) => ({ rows });
 
@@ -76,4 +78,10 @@ test("old snapshot without idHash matches nothing and says so", () => {
   const r = compareBoard(snap({ rollup: "net-01", batches: 1 }), snap(row("a")));
   assert.equal(r.matched, 0); assert.equal(r.ok, false);
   assert.match(formatCompare(r), /no idHash/);
+});
+
+test("batch count alone decides: fewer batches differs, more (rejected) batches advanced, verified unchanged", () => {
+  assert.equal(compareBoard(snap(row("a")), snap(row("a", { batches: 2 }))).differ.length, 1);
+  const r = compareBoard(snap(row("a")), snap(row("a", { batches: 4, rootBatch: 3, stateRoot: "q" })));
+  assert.equal(r.advanced.length, 1); assert.equal(r.differ.length, 0);
 });
