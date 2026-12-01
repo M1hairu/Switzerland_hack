@@ -3,13 +3,15 @@
 // with `bw ` or `node bin/bergwacht.mjs ` contributes the next token, never a flag or argument.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 
 /** Subcommands named in fenced shell blocks. Order of first appearance, no duplicates. */
-export function readmeSubcommands(markdown) {
+function readmeSubcommands(markdown) {
   const cmds = [];
   const fences = markdown.matchAll(/```(?:sh|bash|shell)[^\n]*\n([\s\S]*?)```/g);
   for (const fence of fences) {
@@ -27,7 +29,7 @@ export function readmeSubcommands(markdown) {
 }
 
 /** Commands from `commands` that are not their own token in the CLI help text. */
-export function commandsMissingFromHelp(commands, help) {
+function commandsMissingFromHelp(commands, help) {
   const tokens = new Set();
   for (const raw of help.split(/\s+/)) {
     const token = raw.replace(/^[^A-Za-z0-9-]+|[^A-Za-z0-9-]+$/g, "");
@@ -38,9 +40,15 @@ export function commandsMissingFromHelp(commands, help) {
   return missing;
 }
 
-// Loaded for real once the CLI help is wired in. Empty until then, so the README check is red.
+// `bergwacht help` prints usage and exits before any command reads a key or the network.
 function helpText() {
-  return "";
+  const dir = mkdtempSync(join(tmpdir(), "bw-help-"));
+  const r = spawnSync(process.execPath, [join(ROOT, "bin/bergwacht.mjs"), "help"], {
+    encoding: "utf8",
+    env: { ...process.env, NO_COLOR: "1", FORCE_COLOR: "", BERGWACHT_DIR: dir },
+  });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout;
 }
 
 test("a README subcommand missing from help is reported", () => {
@@ -61,6 +69,7 @@ test("flags, arguments, alias lines and non-shell fences are not subcommands", (
     "```sh",
     'alias bw="node bin/bergwacht.mjs"',
     "npm test",
+    "bw --iso20022",
     "bw audit --iso20022",
     "bw fastexit ana 0.3 && bw lp",
     "bw evm-setup && bw deploy",
