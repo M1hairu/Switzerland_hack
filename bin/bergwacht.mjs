@@ -480,7 +480,10 @@ const cmds = {
     // lifecycle: posted → in batch → final → withdrawn. Withdrawal indices from our own replay are
     // exact only when it starts at the rollup's first post (our own rollup).
     const batches = await allBatches(id);
-    const paidOut = await withdrawnIndices(rest, id).catch(() => new Set());
+    const paidOut = await withdrawnIndices(rest, id).catch((e) => {
+      console.log(c.d(`  (withdrawals query failed, paid-out exits show as final: ${e.message.slice(0, 80)})`));
+      return new Set();
+    });
     const fromStart = Math.min(from, sinceSeq()) === 0;
     const stageOf = (i) => {
       const s = paymentStage({ seq: all[i].seq, batches, withdrawal: fromStart ? ctx.withdrawalOf[i] : undefined, withdrawn: paidOut });

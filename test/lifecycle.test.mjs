@@ -16,6 +16,7 @@ test("range edges: inboxStart is outside the batch, inboxEnd is inside", () => {
   assert.equal(paymentStage({ seq: 11, batches }).batch, 1);
   assert.equal(paymentStage({ seq: 14, batches }).batch, 1);
   assert.equal(paymentStage({ seq: 1, batches }).batch, 0);
+  assert.equal(paymentStage({ seq: 10, batches: [B(1, 10, 14, "final", 200)] }).stage, "posted", "post #inboxStart belongs to the previous batch");
 });
 
 test("in batch while the challenge window is open, final after it", () => {
