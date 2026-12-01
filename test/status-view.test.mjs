@@ -1,5 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { QLEDGER_WITHDRAWAL_COUNTER_ID } from "@qorechain/rdk";
+import { checkSolvency } from "../src/solvency.mjs";
 import { balanceLines } from "../src/status-view.mjs";
 
 const id = (n) => new Uint8Array(32).fill(n);
@@ -41,8 +43,29 @@ test("foreign account linked to a wallet shows the short address", () => {
   assert.match(l, /qor1abcd/);
 });
 
-test("local role whose account is not on the ledger is skipped, not a crash", () => {
+test("local role with keys but no ledger entry prints 0 and the link hint", () => {
   const l = balanceLines({ accounts: [acct(2, 4n)], links: new Map(), locals: [{ role: "ana", accountId: hex(1), address: "a" }], ...fmt });
+  assert.equal(l.length, 2);
+  assert.match(l[0], /^ {4}ana\s+0 qor {2}nonce 0 {2}not linked: bergwacht link$/);
+  assert.match(l[1], /4 qor/);
+});
+
+test("withdrawal counter account is not a balance; printed sum equals solvency balances", () => {
+  const accounts = [acct(1, 500n), acct(2, 7n), { id: QLEDGER_WITHDRAWAL_COUNTER_ID, balance: 2n, nonce: 0n }];
+  const lines = balanceLines({ accounts, links: new Map(), locals: [{ role: "ana", accountId: hex(1), address: "a" }], ...fmt, qor: (v) => `<${v}>` });
+  assert.equal(lines.length, 2);
+  const sum = lines.reduce((s, l) => s + BigInt(l.match(/<(\d+)>/)[1]), 0n);
+  assert.equal(sum, checkSolvency({ escrow: 507n, accounts, withdrawals: [], paid: new Set() }).balances);
+});
+
+test("only the counter on the ledger → the one explanatory line", () => {
+  const l = balanceLines({ accounts: [{ id: QLEDGER_WITHDRAWAL_COUNTER_ID, balance: 2n, nonce: 0n }], links: new Map(), locals: [], ...fmt });
   assert.equal(l.length, 1);
-  assert.match(l[0], /4 qor/);
+  assert.match(l[0], /no L2 accounts/i);
+});
+
+test("columns align when a short id is wider than a role name", () => {
+  const lines = balanceLines({ accounts: [acct(1, 5n), acct(2, 6n)], links: new Map(), locals: [{ role: "ana", accountId: hex(1), address: "a" }], ...fmt, qor: (v) => `${v}Q` });
+  const cols = lines.map((l) => l.indexOf("Q") - 0);
+  assert.equal(new Set(cols).size, 1);
 });
