@@ -1,7 +1,10 @@
 // The "L2 balances" section of `bergwacht status`, built from the replayed ledger alone:
 // every account is listed whether or not this machine holds its keys. Pure; no I/O.
 
+import { QLEDGER_WITHDRAWAL_COUNTER_ID } from "@qorechain/rdk";
+
 const hex = (b) => Buffer.from(b).toString("hex");
+const COUNTER = hex(QLEDGER_WITHDRAWAL_COUNTER_ID);
 const short = (h) => (h && h.length > 20 ? `${h.slice(0, 8)}…${h.slice(-8)}` : h);
 
 /**
@@ -11,18 +14,20 @@ const short = (h) => (h && h.length > 20 ? `${h.slice(0, 8)}…${h.slice(-8)}` :
  * @returns {string[]} balance lines, or exactly one line saying why there are none
  */
 export function balanceLines({ accounts, links, locals, qor, linked, unlinked }) {
-  const byId = new Map(accounts.map((a) => [hex(a.id), a]));
+  // the reserved counter account holds "withdrawals so far" as its balance: not money (as in solvency.mjs)
+  const byId = new Map(accounts.filter((a) => hex(a.id) !== COUNTER).map((a) => [hex(a.id), a]));
   const rows = [];
   for (const l of locals) {
-    const a = byId.get(l.accountId);
-    if (!a) continue;
+    const a = byId.get(l.accountId) ?? { balance: 0n, nonce: 0n };
     byId.delete(l.accountId);
     const ok = links.get(l.accountId) === l.address;
-    rows.push(`    ${l.role.padEnd(6)} ${qor(a.balance).padStart(14)}  nonce ${a.nonce}  ${ok ? linked("wallet linked") : unlinked("not linked: bergwacht link")}`);
+    rows.push([l.role, a, ok ? linked("wallet linked") : unlinked("not linked: bergwacht link")]);
   }
   for (const [id, a] of byId) {
     const w = links.get(id);
-    rows.push(`    ${short(id).padEnd(6)} ${qor(a.balance).padStart(14)}  nonce ${a.nonce}  ${w ? `wallet ${short(w)}` : "no wallet linked"}`);
+    rows.push([short(id), a, w ? `wallet ${short(w)}` : "no wallet linked"]);
   }
-  return rows.length ? rows : ["    no L2 accounts in the replayed ledger yet (nothing deposited or paid)"];
+  const width = Math.max(6, ...rows.map((r) => r[0].length));
+  const lines = rows.map(([label, a, note]) => `    ${label.padEnd(width)} ${qor(a.balance).padStart(14)}  nonce ${a.nonce}  ${note}`);
+  return lines.length ? lines : ["    no L2 accounts in the replayed ledger yet (nothing deposited or paid)"];
 }
