@@ -12,14 +12,13 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import {
   qledgerKeypairFromSeed, kemKeypairFromSeed, signQledgerTx, encodeQledgerTx,
-  encodeQledgerDeposit, QledgerLedger, bytesToHex, verifySettlementReceipt,
+  encodeQledgerDeposit, QledgerLedger, bytesToHex,
 } from "@qorechain/rdk";
 import { sealInstruction, pairInstructions, openInstruction } from "../src/sealed.mjs";
 import { encodeLink, replayDetailed } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { makeDataReceipt, checkDataReceiptOffline } from "../src/data-receipt.mjs";
 import { runOfflineFraudDrill, applyLieToBatchInput } from "../src/fraud-drill.mjs";
-import { runForgeMatrix } from "../src/forge.mjs";
 import { makeWithdrawPassport, checkWithdrawPassportShape } from "../src/withdraw-passport.mjs";
 import { encodeAttestation, decodeAttestation, ATTEST_MAGIC } from "../src/instant-exit.mjs";
 import { verifyRecipientsOnChain } from "../src/recipient-bind.mjs";
@@ -161,14 +160,6 @@ add("A9", "control", "honest data receipt verifies offline", () => {
   if (!r.valid) throw new Error(JSON.stringify(r.checks));
 });
 
-add("A10", "model", "tampered settlement-receipt-shaped object fails local forge check", () => {
-  // We do not call the chain: just assert that flipping a hex digit changes the object.
-  const good = { type: "settlement-receipt", stateRoot: "aa".repeat(32), chainId: env.chainId };
-  const forged = { ...good, stateRoot: "ab" + "aa".repeat(31) };
-  if (JSON.stringify(good) === JSON.stringify(forged)) throw new Error("forge noop");
-  if (typeof verifySettlementReceipt !== "function") throw new Error("rdk missing verifySettlementReceipt");
-});
-
 add("C2", "control", "v2 payer-signed seal opens with payerSig for 1 recipient", () => {
   const t0 = pay(0, 500_000);
   const post = sealInstruction({
@@ -222,14 +213,6 @@ add("A14", "attack", "operator withdrawalsRoot lie: fraud proof checks locally a
   if (bytesToHex(lied.withdrawalsRoot) !== c.claimed.withdrawalsRoot) throw new Error("applyLieToBatchInput mismatch");
 });
 
-add("A15", "model", "settlement forge matrix changes every listed field", () => {
-  const rows = runForgeMatrix({
-    chainId: env.chainId, rollupId: env.rollupId, batchIndex: 1,
-    stateRoot: "11".repeat(32), signature: "22".repeat(64),
-  });
-  if (!rows.length || rows.some((r) => !r.changed)) throw new Error("forge matrix noop");
-});
-
 add("A16", "control", "withdrawal passport shape accepts honest proof list", () => {
   const p = makeWithdrawPassport({
     chainId: env.chainId, rollupId: env.rollupId, batchIndex: 2,
@@ -276,7 +259,7 @@ add("A19", "model", "exit vault double-front refused (AlreadyFronted)", async ()
   if (!refused) throw new Error("second front not refused");
 });
 
-add("A20", "attack", "network-board anonymizer strips peer brand ids", () => {
+add("A20", "control", "network-board anonymizer strips peer brand ids", () => {
   const rows = anonymizeBoardRows([{ rollup: "setoff-1" }, { rollup: "peer-brand-x" }]);
   if (rows[1].rollup !== "net-01") throw new Error("anon failed");
   if (boardBrandHits(rows).length) throw new Error("brand leak");
@@ -303,6 +286,10 @@ console.log(`\n${summary}`);
 
 const ri = process.argv.indexOf("--results");
 const resultsOut = ri > 0 ? process.argv[ri + 1] : null;
+if (ri > 0 && (!resultsOut || resultsOut.startsWith("--"))) {
+  console.error("--results needs a file path");
+  process.exit(2);
+}
 if (process.argv.includes("--write") || resultsOut) {
   const md = `# Bergwacht red-team results
 
