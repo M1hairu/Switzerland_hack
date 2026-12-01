@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// One command for judges: the six Protocol Builders requirements, PASS or FAIL each.
+// One command for judges: the six Protocol Builders requirements, each labelled chain or file.
 // No key required for the chain reads; local evidence files and THREAT_MODEL.md are cross-checked.
-// Exit 0 only if all six pass.
+// Each check is tagged "chain" (read from the chain) or "file" (local files only). File checks print
+// "file present", never PASS. Exit 0 clean, 1 if a check FAILs,
+// 3 if a chain check was skipped offline (never read as success).
 //
 //   npm run judge
 
@@ -14,6 +16,7 @@ import { checkTicket } from "../src/disclose.mjs";
 import { entriesBetween } from "../src/inbox.mjs";
 import { parseInstructionPost } from "../src/sealed.mjs";
 import { verifyReceiptDurable } from "../src/receipt.mjs";
+import { CHECK_KINDS, label, summarize, exitCode, findWithdrawalTx, readWithdrawalTx } from "../src/judge-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -21,13 +24,18 @@ const results = [];
 
 async function check(req, claims, fn) {
   const t0 = Date.now();
+  const kind = CHECK_KINDS[req[0]];
   try {
-    results.push({ req, pass: true, detail: await fn(), claims, ms: Date.now() - t0 });
+    const d = await fn();
+    const skipped = d && typeof d === "object" && d.skipped;
+    results.push({ req, kind, pass: true, skipped: !!skipped, detail: skipped ? d.detail : d, claims, ms: Date.now() - t0 });
   } catch (e) {
-    results.push({ req, pass: false, detail: String(e.message ?? e).slice(0, 180), claims, ms: Date.now() - t0 });
+    results.push({ req, kind, pass: false, detail: String(e.message ?? e).slice(0, 180), claims, ms: Date.now() - t0 });
   }
   const r = results.at(-1);
-  console.log(`${r.pass ? c.g("PASS") : c.r("FAIL")}  ${r.req.padEnd(28)} ${r.detail}  [${r.claims}, ${(r.ms / 1000).toFixed(1)}s]`);
+  const l = label(r);
+  const paint = !r.pass ? c.r : r.skipped || r.kind === "file" ? c.y : c.g;
+  console.log(`${paint(l.padEnd(17))} ${r.req.padEnd(28)} ${r.detail}  [${r.kind}, ${r.claims}, ${(r.ms / 1000).toFixed(1)}s]`);
 }
 
 const must = (cond, why) => { if (!cond) throw new Error(why); };
@@ -79,12 +87,15 @@ await check("1. Final batches with anchor records (signature checks: verify / ch
   return `${finals.length} final batch(es), ${n} anchor record(s) visible`;
 });
 
-await check("2. Withdrawal", "evidence/ONCHAIN", async () => {
+await check("2. Withdrawal", "chain: withdrawal #0 tx", async () => {
   const onchain = path.join(EVIDENCE, "ONCHAIN.md");
   must(existsSync(onchain), "evidence/ONCHAIN.md missing: run bergwacht evidence");
-  const md = readFileSync(onchain, "utf8");
-  must(/withdraw|fast-?exit|fastexit|exit/i.test(md), "ONCHAIN.md has no withdrawal/exit row");
-  return "ONCHAIN.md records a withdrawal or fast-exit path";
+  must(id, "no rollup id to match the withdrawal against");
+  const hash = findWithdrawalTx(readFileSync(onchain, "utf8"), 0);
+  must(hash, "ONCHAIN.md has no 'withdraws #0' row with a tx hash");
+  const r = await readWithdrawalTx(hash, { base: rdk.network.endpoints.rest, rollupId: id, index: 0 });
+  if (r.skipped) return { skipped: true, detail: `withdrawal #0 tx ${hash.slice(0, 10)}… not read` };
+  return `withdrawal #0 succeeded on chain at height ${r.height}, tx ${r.hash}`;
 });
 
 await check("3. Verified settlement receipt", "evidence/receipt", async () => {
@@ -191,9 +202,9 @@ await check("6. Threat model", "THREAT_MODEL.md", async () => {
   }
   const onchain = path.join(EVIDENCE, "ONCHAIN.md");
   must(existsSync(onchain), "evidence/ONCHAIN.md missing");
-  return "THREAT_MODEL.md has adversaries, residual risks, disclosure; ONCHAIN.md present";
+  return "THREAT_MODEL.md names the required terms; ONCHAIN.md present (text only, nothing verified on chain)";
 });
 
 const failed = results.filter((r) => !r.pass);
-console.log(`\n${failed.length ? c.r(`${failed.length} failed`) : c.g("all six PASS")}`);
-process.exit(failed.length ? 1 : 0);
+console.log(`\n${summarize(results)}${failed.length ? c.r(`  (${failed.length} failed)`) : ""}`);
+process.exit(exitCode(results));
