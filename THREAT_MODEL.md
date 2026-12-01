@@ -99,22 +99,35 @@ This document lists what we protect, against whom, how, and what we do **not** p
 
 Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-FAKE".
 
-- **Mitigation, four rules** (`pairInstructions`, tested in `test/binding.test.mjs`). An
-  instruction binds to a payment only when:
-  1. the very next inbox entry is the L2 transaction whose SHA-256 the instruction names;
-  2. both were posted by the same wallet: the payer sends them as two messages of ONE hybrid-signed
-     QoreChain transaction, so they land atomically at consecutive sequences;
-  3. that L2 transaction actually executed in our replay, so a re-posted copy never binds;
-  4. the wallet is the one **linked** to the payer's L2 account: once, each user posts a link (an
+- **Mitigation, seven rules** (`pairInstructions` in `src/sealed.mjs`, checked in this order; each
+  has a unit test in `test/binding.test.mjs` asserting its refusal reason). An instruction
+  binds to a payment only when:
+  1. there is an entry after it ("no entry after it");
+  2. that next entry has the same poster (wallet) as the instruction;
+  3. that next entry is an L2 transaction;
+  4. that L2 transaction's SHA-256 is the one the instruction names;
+  5. both entries are in the same L1 transaction (checked when both carry an L1 tx hash). The payer
+     sends them as two messages of ONE hybrid-signed QoreChain transaction, so they land atomically
+     at consecutive sequences. Rules 2 and 5 are separate checks: the same wallet could post the two
+     in different L1 transactions, and that is refused;
+  6. that L2 transaction actually executed in our replay, so a re-posted copy never binds;
+  7. the wallet is the one **linked** to the payer's L2 account: once, each user posts a link (an
      ML-DSA-44 signature by the L2 key over the wallet address, chain id and rollup id). Only the
      L2 key holder can make it, and a copied link fails because the wallet address is signed.
+  Rules 6 and 7 need the replay result and link posts; without them (offline) the pair carries
+  `ownerChecked: false`.
 - **Replay:** Mallory re-posts Ana's already-paid transaction later with her own instruction. The
   copy does not execute (nonce used), so it binds to nothing and is not counted as a payment.
 - **Front-running:** Mallory copies Ana's L2 transaction from the mempool and lands it first with
-  her own instruction. Her pair fails rule 4; Ana's later pair fails rule 3. The money moves exactly
+  her own instruction. Her pair fails rule 7; Ana's later pair fails rule 6. The money moves exactly
   as Ana signed, nobody's annotation is accepted, and the watchtower reports a payment with no valid
   instruction. Ana re-posts her instruction for the record.
-- **Before this design:** an earlier version checked only rules 1–2; a reviewer showed that a
+- **The BWSI version byte is not AEAD-bound.** Rewriting a v2 post as v1 yields a plaintext that
+  does not parse (the 2420-byte signature comes first), so the post fails to open (`not valid JSON`;
+  version byte written at `src/sealed.mjs:97`, plaintext split in `splitPlaintext`, `src/sealed.mjs:125`,
+  surfaced as `openError` at `src/server.mjs:166`). A v1 post is only as authentic as its pairing
+  (same linked wallet, executed tx), and only the payer can produce that.
+- **Before this design:** an earlier version checked only rules 1–4; a reviewer showed that a
   replayed copy let anyone attach an annotation. That is fixed and covered by tests.
 
 ### T7. Payment without an instruction (compliance gap)
