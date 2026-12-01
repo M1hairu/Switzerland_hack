@@ -47,6 +47,7 @@
   .tag.l2 { background: #eee; color: var(--ink); }
   .tag.deposit { background: #eaf5ee; color: var(--green); }
   .tag.other { background: #fbefe0; color: var(--amber); }
+  .tag.link { background: #efeaf8; color: #5b3fa0; }
   .cipher { font-family: var(--mono); font-size: 11px; color: #9a9a9a; word-break: break-all; margin-top: 4px; }
   .opened { margin-top: 6px; padding: 8px 10px; background: #f3f9f5; border-left: 3px solid var(--green); }
   .opened.badopen { background: #fdf1f0; border-left-color: var(--red); }
@@ -87,7 +88,7 @@
 
   <section class="card batches">
     <h2>Settlement batches <span class="mute" style="text-transform:none;letter-spacing:0">state roots anchored with ML-DSA-87</span></h2>
-    <div class="scroll"><table><thead><tr><th>#</th><th>status</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
+    <div class="scroll"><table><thead><tr><th>#</th><th>status · our check</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
   </section>
 
   <section class="card events">
@@ -143,7 +144,7 @@ async function loadOverview() {
   if (o.error) throw new Error(o.error);
   explorer = o.explorer;
   $("chain").textContent = o.chain;
-  $("rid").textContent = o.rollupId;
+  $("rid").textContent = o.shared ? `${o.rollupId} (shared host)` : o.rollupId;
   $("rstatus").textContent = `${nice(o.rollup.status)} · ${nice(o.rollup.settlement)} · window ${Math.round(o.rollup.window / 60)} min`;
   $("s-escrow").textContent = `${q(o.rollup.escrow)} QOR`;
   $("s-bond").textContent = `${q(o.bond.amount)} QOR`;
@@ -152,7 +153,7 @@ async function loadOverview() {
   $("s-batches").textContent = `${fin} · ${o.batches.length - fin - rej} · ${rej}`;
   $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr>
     <td class="mono">${b.index}</td>
-    <td><span class="pill ${cls(b.status)}">${esc(nice(b.status))}</span>${b.ours && !b.ours.honest ? ' <span class="pill bad">dishonest</span>' : ""}</td>
+    <td><span class="pill ${cls(b.status)}">${esc(nice(b.status))}</span>${b.verified === true ? ' <span class="ok" title="re-executed by our watchtower">✓</span>' : b.verified === false ? ' <span class="pill bad">FRAUD</span>' : ""}</td>
     <td class="mono">${esc(short(b.root, 10, 8))}</td><td class="num">${b.posts}</td>
     <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`;
   $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;
@@ -176,7 +177,9 @@ function inboxRow(r) {
     if (r.openError) body += `<div class="opened badopen">cannot open: ${esc(r.openError)}</div>`;
   } else if (r.type === "l2") {
     body = `<div><b>${q(r.amount)} QOR</b> ${r.kind === "transfer" ? `${esc(r.from ?? "?")} → ${esc(r.toOwner ?? short(r.to))} <span class="mute">(L2)</span>` : `${esc(r.from ?? "?")} → withdraw to ${esc(r.toOwner ?? short(r.to, 9, 5))} on QoreChain`}
-      · nonce ${r.nonce} · <span class="mono">${esc(short(r.txHash))}</span> ${r.sealed ? '<span class="ok">sealed ✓</span>' : r.bare ? '<span class="warn">no sealed instruction</span>' : ""}</div>`;
+      · nonce ${r.nonce} · <span class="mono">${esc(short(r.txHash))}</span> ${r.executed === false ? '<span class="mute">not executed (replay or invalid)</span>' : r.sealed ? '<span class="ok">sealed ✓</span>' : r.bare ? '<span class="warn">no sealed instruction</span>' : ""}</div>`;
+  } else if (r.type === "link") {
+    body = `<div>Wallet <span class="mono">${esc(short(r.poster, 9, 5))}</span> linked to its L2 account · ML-DSA-44 signature over the wallet address ${r.linked ? '<span class="ok">✓</span>' : '<span class="warn">invalid</span>'}</div>`;
   } else if (r.type === "deposit") {
     body = `<div>Deposit into the rollup by ${esc(r.posterRole ?? short(r.poster.replace("deposit:", ""), 9, 5))}</div>`;
   } else {

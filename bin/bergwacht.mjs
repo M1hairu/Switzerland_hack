@@ -18,7 +18,7 @@ import {
 } from "@qorechain/rdk";
 import {
   DIR, CHAIN, EXPLORER, rdk, rest, c, short, qor, sleep, ROLES, USERS, createAccount, loadAccount, hasAccount,
-  kemKeys, l2Keys, connect, check, waitBlocks, state, save, rollupId, log, bytesToHex, stripAnsi,
+  kemKeys, kemKeyring, rotateKemSeed, l2Keys, connect, check, waitBlocks, state, save, rollupId, log, bytesToHex, stripAnsi,
 } from "../src/lib.mjs";
 import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash } from "../src/sealed.mjs";
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
@@ -234,6 +234,12 @@ const cmds = {
     const l2 = signQledgerTx({ chainId: CHAIN, rollupId: id, ...l2Keys(from), nonce, to: l2Keys(to).accountId, amount: toUqor(amount) });
     const txBytes = encodeQledgerTx(l2);
     const recipients = await recipientsFromChain(rest, [addr(from), addr(to), addr("auditor")]);
+    if (f["stale-auditor"]) {
+      const old = kemKeyring("auditor")[1];
+      if (!old) throw new Error("no rotated-out auditor key: run  bergwacht rotate auditor  first");
+      recipients[2] = { member: addr("auditor"), encapsulationKey: old.publicKey };
+      console.log(c.y("  (simulating a payer that cached the auditor's OLD key)"));
+    }
     const post = sealInstruction({ chainId: CHAIN, rollupId: id, txBytes, recipients, body: { ref: String(f.ref ?? ""), memo, payer: from, payee: to } });
     await postPair(from, id, post, txBytes, `${from} pays ${to} ${amount} QOR  ${c.cy(`[sealed: ${f.ref ?? "no ref"}]`)}`);
   },
@@ -403,13 +409,18 @@ const cmds = {
     const entries = await entriesBetween(id, from, to);
     const { pairs, unbound, bareTxs } = pairInstructions(entries, rangeContext(id, entries));
     const me = addr("auditor");
-    const dk = kemKeys("auditor").secretKey;
+    const ring = kemKeyring("auditor");
     console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));
     const rows = [];
     for (const p of pairs) {
       let line;
       try {
-        const r = openInstruction({ chainId: CHAIN, rollupId: id, post: p.post, member: me, decapsulationKey: dk, txBytes: p.txBytes });
+        let r, lastErr, keyNo = 0;
+        for (const [k, kp] of ring.entries()) {
+          try { r = openInstruction({ chainId: CHAIN, rollupId: id, post: p.post, member: me, decapsulationKey: kp.secretKey, txBytes: p.txBytes }); keyNo = k; break; } catch (e) { lastErr = e; }
+        }
+        if (!r) throw lastErr;
+        if (keyNo > 0) r.body.memo = `${r.body.memo ?? ""} [opened with rotated-out key #${keyNo}]`.trim();
         const ok = r.valid ? c.g("reconciled") : c.r(`MISMATCH ${JSON.stringify(r.checks)}`);
         const payee = USERS.includes(r.body.payee) ? r.body.payee : short(r.body.payee);
         line = `  #${String(entries[p.i].seq).padStart(3)}  ${String(r.body.payer).padEnd(4)} → ${String(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(String(r.body.ref).padEnd(14))} ${r.body.memo ? `"${r.body.memo}"` : ""}  ${ok}`;
@@ -441,6 +452,23 @@ const cmds = {
       else if (isLinkPost(e.payload)) console.log(`  #${String(e.seq).padStart(3)}  link: wallet ${short(e.poster)} ↔ an L2 account (ML-DSA-44)`);
       else console.log(`  #${String(e.seq).padStart(3)}  other post (${e.payload.length} B) — ignored by execution`);
     }
+  },
+
+  // Crypto-agility drill: the auditor rotates its ML-KEM-1024 key on chain. New instructions are
+  // sealed to the new key (payers read the registry); old ones still open with the archived key;
+  // the watchtower flags any payment sealed to the retired key after the rotation.
+  async rotate(role = "auditor") {
+    if (!["auditor", ...USERS].includes(role)) throw new Error("usage: bergwacht rotate [auditor|ana|ben]");
+    const oldFp = bytesToHex(kemKeyFingerprint(kemKeys(role).publicKey));
+    rotateKemSeed(role);
+    const fresh = kemKeys(role);
+    const tx = await connect(role);
+    const res = check(await tx.registerKemKey({ publicKey: fresh.publicKey }, { fee: "auto" }), `${role}: ML-KEM-1024 key rotated  ${c.d(`${oldFp.slice(0, 12)}… → ${bytesToHex(kemKeyFingerprint(fresh.publicKey)).slice(0, 12)}…`)}`);
+    const on = await rest.getKemKey(addr(role));
+    console.log(`  registry now serves ${bytesToHex(kemKeyFingerprint(on.publicKey)).slice(0, 12)}… since block ${on.registeredHeight}; the old key is archived locally for old instructions`);
+    state.rotations ??= [];
+    state.rotations.push({ role, oldFp, newFp: bytesToHex(kemKeyFingerprint(fresh.publicKey)), height: res.height });
+    save();
   },
 
   // Open ONE payment for a regulator: a ticket with that envelope's content key only.
@@ -574,11 +602,15 @@ const cmds = {
       const mine = (p) => ROLES.some((r) => hasAccount(r) && p.poster === addr(r));
       const P = pairs.filter(mine), U = unbound.filter(mine), B = bareTxs.filter(mine);
       if (!P.length && !U.length && !B.length) return;
-      const toAuditor = auditorFp ? P.filter((p) => p.post.fingerprints.includes(auditorFp)).length : P.length;
-      const line = `${P.length}/${P.length + B.length} of our payments sealed and bound, ${toAuditor} open to the auditor`;
+      const cur = hasAccount("auditor") ? await rest.getKemKey(addr("auditor")).catch(() => undefined) : undefined;
+      const curFp = cur ? bytesToHex(kemKeyFingerprint(cur.publicKey)) : auditorFp;
+      const retired = new Set((state.rotations ?? []).filter((r) => r.role === "auditor").map((r) => r.oldFp));
+      const stale = P.filter((p) => !p.post.fingerprints.includes(curFp) && p.post.fingerprints.some((f) => retired.has(f)) && cur && Number(v.entries[p.i].height) >= cur.registeredHeight);
+      const toAuditor = curFp ? P.filter((p) => p.post.fingerprints.includes(curFp)).length : P.length;
+      const line = `${P.length}/${P.length + B.length} of our payments sealed and bound, ${toAuditor} open to the auditor's current key${stale.length ? `, ${stale.length} STALE (sealed to a retired key after rotation)` : ""}`;
       const warn = U.length || B.length || toAuditor < P.length;
       console.log(`    ${warn ? c.y(line) : c.g(line)}${U.length ? c.y(`; unbound: ${U.map((u) => u.reason).join("; ")}`) : ""}`);
-      log({ kind: "coverage", index: b.batchIndex, sealed: P.length, bare: B.length, unbound: U.length, toAuditor });
+      log({ kind: "coverage", index: b.batchIndex, sealed: P.length, bare: B.length, unbound: U.length, toAuditor, stale: stale.length });
     };
     for (;;) {
       try {
@@ -638,6 +670,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     cheat                        the operator publishes a batch with a wrong state root
     disclose <seq> [--as role]   ticket opening ONE payment for a regulator (evidence/ticket-*.json)
     check-ticket <file>          anyone checks a ticket against QoreChain
+    rotate [auditor]             crypto-agility drill: rotate the ML-KEM-1024 key on chain
   q-day
     qday                         Mallory holds Ana's classical key: every attempt is refused
   shared rollup

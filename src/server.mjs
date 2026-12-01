@@ -9,9 +9,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decodeQledgerTx, kemKeyFingerprint, qledgerAccountId } from "@qorechain/rdk";
 import {
-  CHAIN, EXPLORER, rest, ROLES, USERS, hasAccount, loadAccount, kemKeys, l2Keys, l2Owner, state, rollupId,
-  honestTip, LOG_FILE, bytesToHex,
+  CHAIN, EXPLORER, rest, ROLES, USERS, hasAccount, loadAccount, kemKeys, kemKeyring, l2Keys, l2Owner, state, rollupId,
+  LOG_FILE, bytesToHex,
 } from "./lib.mjs";
+import { Replayer } from "./watchtower.mjs";
+import { replayDetailed, isLinkPost, QledgerLedger } from "./replay.mjs";
 import { parseInstructionPost, openInstruction, pairInstructions, l2TxHash } from "./sealed.mjs";
 import { entriesBetween } from "./inbox.mjs";
 
@@ -20,16 +22,12 @@ const PORT = Number(process.env.PORT ?? 8787);
 const addr = (r) => (hasAccount(r) ? loadAccount(r).address : null);
 
 // Inbox bytes are immutable once posted: cache by sequence.
-const entryCache = new Map();
-async function inboxEntries(id, head) {
-  let from = 0;
-  for (let s = 1; s <= head; s++) if (entryCache.has(s)) from = s; else break;
-  if (from < head) {
-    const fresh = await entriesBetween(id, from, head);
-    for (const e of fresh) entryCache.set(e.seq, e);
-  }
-  return [...Array(head).keys()].map((k) => entryCache.get(k + 1)).filter(Boolean);
-}
+const sinceSeq = () => Number(state.sinceSeq ?? 0);
+const replayers = new Map();
+const replayer = (id) => {
+  if (!replayers.has(id)) replayers.set(id, new Replayer(id, { ours: new Set(ROLES.filter(hasAccount).map((r) => loadAccount(r).address)) }));
+  return replayers.get(id);
+};
 
 function readEvents(n = 60) {
   if (!existsSync(LOG_FILE())) return [];
@@ -46,8 +44,12 @@ async function overview() {
   const id = rollupId();
   const [r, params, inbox, batches] = await Promise.all([rest.getRollup(id), rest.getParams(), rest.getInbox(id), rest.listBatches(id)]);
   const bond = await rest.getSubmitterBond(id, r.creator).catch(() => ({ amount: "0", pending: 0 }));
-  const tip = honestTip();
-  const accounts = (tip?.accounts ?? []).map((a) => ({ owner: l2Owner(a.id) ?? null, id: a.id, balance: a.balance, nonce: a.nonce })).filter((a) => a.owner);
+  const pv = await replayer(id).preview();
+  const accounts = USERS.filter(hasAccount).map((u) => {
+    const k = l2Keys(u);
+    const a = pv.ledger.get(k.accountId);
+    return { owner: u, id: bytesToHex(k.accountId), balance: String(a.balance), nonce: String(a.nonce), linked: pv.links.get(bytesToHex(k.accountId)) === loadAccount(u).address };
+  });
   const parties = [];
   for (const role of ROLES) {
     if (!hasAccount(role)) continue;
@@ -65,7 +67,11 @@ async function overview() {
     rollup: { status: r.status, settlement: r.settlementMode, creator: r.creator, stake: r.stakeAmount, escrow: r.escrowBalance, window: r.challengeWindowSec ?? 3600 },
     params: { minStake: params.minStakeForRollup, minBond: params.minSubmitterBond },
     bond, inbox: { head: inbox.headSequence, consumed: inbox.consumedSequence },
-    batches: batches.map((b) => ({ index: b.batchIndex, status: b.status, root: b.stateRoot, posts: b.txCount, submittedAt: b.submittedAt, finalizedAt: b.finalizedAt, inboxStart: b.inboxStart, inboxEnd: b.inboxEnd, ours: state.batches?.[String(b.batchIndex)] ?? null })),
+    shared: Boolean(state.shared), sinceSeq: sinceSeq(),
+    batches: batches.filter((b) => b.inboxEnd > sinceSeq()).sort((x, y) => x.submittedAt - y.submittedAt).slice(-30).map((b) => {
+      const v = replayer(id).verdicts.get(`${b.batchIndex}@${b.submittedAt}`);
+      return { index: b.batchIndex, status: b.status, root: b.stateRoot, posts: b.txCount, submittedAt: b.submittedAt, finalizedAt: b.finalizedAt, inboxStart: b.inboxStart, inboxEnd: b.inboxEnd, verified: v ? (v.rejected ? null : v.valid) : null };
+    }),
     accounts, parties, events: readEvents(),
   };
 }
@@ -73,23 +79,29 @@ async function overview() {
 async function inboxView(view) {
   const id = rollupId();
   const inbox = await rest.getInbox(id);
-  const entries = await inboxEntries(id, inbox.headSequence);
-  const { pairs, unbound, bareTxs } = pairInstructions(entries);
+  const entries = await entriesBetween(id, sinceSeq(), inbox.headSequence);
+  const ctx = replayDetailed({ chainId: CHAIN, rollupId: id }, new QledgerLedger(), entries);
+  const { pairs, unbound, bareTxs } = pairInstructions(entries, { executed: ctx.executed, links: ctx.links });
   const pairAt = new Map(pairs.map((p) => [p.i, p]));
   const pairedTx = new Set(pairs.map((p) => p.i + 1));
   const unboundAt = new Map(unbound.map((u) => [u.i, u.reason]));
   const bareAt = new Set(bareTxs.map((b) => b.i));
-  const auditor = view === "auditor" && hasAccount("auditor") ? { member: addr("auditor"), dk: kemKeys("auditor").secretKey } : null;
+  const auditor = view === "auditor" && hasAccount("auditor") ? { member: addr("auditor"), ring: kemKeyring("auditor") } : null;
   const rows = entries.map((e, i) => {
     const base = { seq: e.seq, height: Number(e.height), poster: e.poster, posterRole: who(e.poster.replace(/^deposit:/, "")), size: e.payload.length, settled: e.seq <= inbox.consumedSequence };
     if (e.poster.startsWith("deposit:")) return { ...base, type: "deposit" };
+    if (isLinkPost(e.payload)) return { ...base, type: "link", linked: [...ctx.links.entries()].some(([, w]) => w === e.poster) };
     const s = parseInstructionPost(e.payload);
     if (s) {
       const row = { ...base, type: "sealed", txHash: bytesToHex(s.txHash), recipients: s.members.map((m) => who(m) ?? m), tail: bytesToHex(e.payload.slice(-48)), bound: pairAt.has(i), unboundReason: unboundAt.get(i) ?? null };
       if (auditor) {
         try {
           const p = pairAt.get(i);
-          const o = openInstruction({ chainId: CHAIN, rollupId: id, post: s, member: auditor.member, decapsulationKey: auditor.dk, txBytes: p?.txBytes });
+          let o, err;
+          for (const kp of auditor.ring) {
+            try { o = openInstruction({ chainId: CHAIN, rollupId: id, post: s, member: auditor.member, decapsulationKey: kp.secretKey, txBytes: p?.txBytes }); break; } catch (e) { err = e; }
+          }
+          if (!o) throw err;
           row.opened = { ...o.body, valid: p ? o.valid : false, checks: o.checks };
         } catch (err) {
           row.openError = String(err.message).slice(0, 120);
@@ -101,7 +113,7 @@ async function inboxView(view) {
     if (t) {
       return { ...base, type: "l2", txHash: bytesToHex(l2TxHash(e.payload)), amount: String(t.amount), nonce: String(t.nonce),
         kind: t.to ? "transfer" : "withdraw", to: t.to ? bytesToHex(t.to) : t.recipient, toOwner: t.to ? l2Owner(bytesToHex(t.to)) ?? null : who(t.recipient),
-        from: l2Owner(senderId(t)) ?? null, sealed: pairedTx.has(i), bare: bareAt.has(i) };
+        from: l2Owner(senderId(t)) ?? null, sealed: pairedTx.has(i), bare: bareAt.has(i), executed: ctx.executed[i] };
     }
     return { ...base, type: "other" };
   });

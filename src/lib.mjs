@@ -67,6 +67,21 @@ export function kemKeys(role) {
   return kemKeypairFromSeed(loadAccount(role).kemSeed);
 }
 
+/** Every ML-KEM-1024 key this role ever had: current first, then rotated-out ones (newest first). */
+export function kemKeyring(role) {
+  const a = loadAccount(role);
+  return [a.kemSeed, ...(a.kemArchive ?? []).map((k) => k.seed)].map((seed) => kemKeypairFromSeed(seed));
+}
+
+/** Rotate a role's ML-KEM-1024 key locally; the old seed is archived (old instructions stay readable). */
+export function rotateKemSeed(role) {
+  const a = loadAccount(role);
+  a.kemArchive = [{ seed: a.kemSeed, retiredAt: new Date().toISOString() }, ...(a.kemArchive ?? [])];
+  a.kemSeed = bytesToHex(Random.getBytes(64));
+  writeFileSync(file(role), JSON.stringify(a, null, 2), { mode: 0o600 });
+  return a;
+}
+
 export function l2Keys(role) {
   const a = loadAccount(role);
   if (!a.l2Seed) throw new Error(`${role} has no L2 account`);
