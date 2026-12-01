@@ -61,12 +61,12 @@ test("readWithdrawalTx: failed tx and 404 throw; network error is skipped", asyn
 
 test("a succeeded tx that is not a MsgExecuteWithdrawal is refused", async () => {
   const post = { "@type": "/qorechain.rdk.v1.MsgPostRollupData", rollup_id: "bergwacht-1" };
-  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [post, post] }))), /MsgExecuteWithdrawal/);
+  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [post, post] }))), /has no \/qorechain.rdk.v1.MsgExecuteWithdrawal message/);
 });
 
 test("a withdrawal for another rollup or another index is refused", async () => {
-  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [{ "@type": WD, rollup_id: "other-1", withdrawal_index: "0" }] }))), /rollup/);
-  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [{ "@type": WD, rollup_id: "bergwacht-1", withdrawal_index: "1" }] }))), /index/);
+  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [{ "@type": WD, rollup_id: "other-1", withdrawal_index: "0" }] }))), /another rollup/);
+  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [{ "@type": WD, rollup_id: "bergwacht-1", withdrawal_index: "1" }] }))), /no MsgExecuteWithdrawal with withdrawal_index/);
 });
 
 test("exit code: 0 clean, 1 on FAIL, 3 when a chain check was skipped offline", () => {

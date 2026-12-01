@@ -1,8 +1,9 @@
 #!/usr/bin/env node
-// One command for judges: the six Protocol Builders requirements, PASS or FAIL each.
+// One command for judges: the six Protocol Builders requirements, each labelled chain or file.
 // No key required for the chain reads; local evidence files and THREAT_MODEL.md are cross-checked.
 // Each check is tagged "chain" (read from the chain) or "file" (local files only). File checks print
-// "file present", never PASS. Exit 0 unless a check FAILs.
+// "file present", never PASS. Exit 0 clean, 1 if a check FAILs,
+// 3 if a chain check was skipped offline (never read as success).
 //
 //   npm run judge
 
@@ -15,7 +16,7 @@ import { checkTicket } from "../src/disclose.mjs";
 import { entriesBetween } from "../src/inbox.mjs";
 import { parseInstructionPost } from "../src/sealed.mjs";
 import { verifyReceiptDurable } from "../src/receipt.mjs";
-import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx } from "../src/judge-checks.mjs";
+import { CHECK_KINDS, label, summarize, exitCode, findWithdrawalTx, readWithdrawalTx } from "../src/judge-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -89,9 +90,10 @@ await check("1. Final batches with anchor records (signature checks: verify / ch
 await check("2. Withdrawal", "chain: withdrawal #0 tx", async () => {
   const onchain = path.join(EVIDENCE, "ONCHAIN.md");
   must(existsSync(onchain), "evidence/ONCHAIN.md missing: run bergwacht evidence");
+  must(id, "no rollup id to match the withdrawal against");
   const hash = findWithdrawalTx(readFileSync(onchain, "utf8"), 0);
   must(hash, "ONCHAIN.md has no 'withdraws #0' row with a tx hash");
-  const r = await readWithdrawalTx(hash, { base: rdk.network.endpoints.rest });
+  const r = await readWithdrawalTx(hash, { base: rdk.network.endpoints.rest, rollupId: id, index: 0 });
   if (r.skipped) return { skipped: true, detail: `withdrawal #0 tx ${hash.slice(0, 10)}… not read` };
   return `withdrawal #0 succeeded on chain at height ${r.height}, tx ${r.hash}`;
 });
@@ -205,4 +207,4 @@ await check("6. Threat model", "THREAT_MODEL.md", async () => {
 
 const failed = results.filter((r) => !r.pass);
 console.log(`\n${summarize(results)}${failed.length ? c.r(`  (${failed.length} failed)`) : ""}`);
-process.exit(failed.length ? 1 : 0);
+process.exit(exitCode(results));

@@ -17,7 +17,14 @@ export function summarize(results) {
     const fail = rs.filter((r) => !r.pass).length;
     return `${kind}: ${ok} ${okWord}${kind === "chain" ? `, ${skipped} skipped (offline)` : ""}, ${fail} FAIL`;
   };
-  return `${part("chain", "PASS")} | ${part("file", "present")}`;
+  const skipped = results.some((r) => r.pass && r.skipped);
+  return `${part("chain", "PASS")} | ${part("file", "present")}${skipped ? " | NOT VERIFIED: chain checks skipped offline (exit 3)" : ""}`;
+}
+
+// 1 = a check failed; 3 = nothing failed but a chain check was skipped offline; 0 = clean.
+export function exitCode(results) {
+  if (results.some((r) => !r.pass)) return 1;
+  return results.some((r) => r.skipped) ? 3 : 0;
 }
 
 // The tx hash on the ONCHAIN.md row "… withdraws #<index> …(…/tx/<HASH>)".
@@ -27,12 +34,18 @@ export function findWithdrawalTx(md, index = 0) {
 }
 
 // Read-only REST: the tx must exist and have succeeded. A network error means offline, not failure.
-export async function readWithdrawalTx(hash, { fetch: f = fetch, base }) {
+export async function readWithdrawalTx(hash, { fetch: f = fetch, base, rollupId, index = 0 }) {
   let res;
   try { res = await f(`${base}/cosmos/tx/v1beta1/txs/${hash}`); } catch { return { skipped: true }; }
   if (!res.ok) throw new Error(`withdrawal tx ${hash.slice(0, 10)}… not on chain (HTTP ${res.status})`);
-  const t = (await res.json()).tx_response;
+  const body = await res.json();
+  const t = body.tx_response;
   if (!t) throw new Error("no tx_response");
   if (Number(t.code) !== 0) throw new Error(`withdrawal tx failed on chain (code ${t.code})`);
+  const msgs = (body.tx?.body?.messages ?? []).filter((m) => m["@type"] === "/qorechain.rdk.v1.MsgExecuteWithdrawal");
+  if (!msgs.length) throw new Error("tx has no /qorechain.rdk.v1.MsgExecuteWithdrawal message");
+  const own = msgs.filter((m) => m.rollup_id === rollupId);
+  if (!own.length) throw new Error(`MsgExecuteWithdrawal is for another rollup than ${rollupId}`);
+  if (!own.some((m) => String(m.withdrawal_index) === String(index))) throw new Error(`no MsgExecuteWithdrawal with withdrawal_index ${index}`);
   return { height: Number(t.height), hash: t.txhash };
 }
