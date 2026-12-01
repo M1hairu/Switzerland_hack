@@ -38,7 +38,7 @@ for (const [kind, e] of Object.entries(events)) {
     const s = text(e);
     assert.ok(s.length > 0);
     assert.doesNotMatch(s, /[{}]|"kind"|"t":/, s);
-    assert.doesNotMatch(s, new RegExp(`^${kind}\\b`), `known kind falls through to the generic line: ${s}`);
+    assert.doesNotMatch(s, new RegExp(`^${kind} · `), `known kind falls through to the generic line: ${s}`);
   });
 }
 

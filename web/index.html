@@ -4,101 +4,208 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bergwacht · post-quantum payment rollup</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand.css">
 <style>
-  :root {
-    --bg: #f6f5f2; --card: #ffffff; --ink: #121212; --mute: #6b6b6b; --line: #e3e1dc;
-    --red: #d52b1e; --green: #137a3f; --amber: #a86500; --cyan: #0b6b80;
-    --mono: ui-monospace, "JetBrains Mono", "SF Mono", Menlo, monospace;
-  }
+  /* Identity: web/brand.css. Night ground, parchment serif, mono for hashes and numbers,
+     ONE gold for the watch's fire (verified marks, the active tab, the live pulse), coral only for failure. */
+  :root { --faint: rgba(255,255,255,.075); --pad: 32px; }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif; }
-  header { display: flex; align-items: center; gap: 18px; padding: 18px 28px; background: var(--ink); color: #fff; }
-  .mark { width: 34px; height: 34px; flex: none; }
-  h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
-  header .sub { color: #bdbdbd; font-size: 13px; }
-  header .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
-  .pill { display: inline-block; padding: 2px 9px; border-radius: 99px; font-size: 12px; font-weight: 600; border: 1px solid currentColor; white-space: nowrap; }
-  .ok { color: var(--green); } .bad { color: var(--red); } .warn { color: var(--amber); } .mute { color: var(--mute); } .cy { color: var(--cyan); }
-  header .pill { color: #fff; border-color: #555; font-weight: 500; }
-  main { padding: 22px 28px 40px; display: grid; gap: 18px; grid-template-columns: repeat(12, 1fr); }
-  .card { background: var(--card); border: 1px solid var(--line); padding: 16px 18px; }
-  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; margin: 0 0 12px; color: var(--mute); display: flex; align-items: center; gap: 10px; }
-  .stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 18px; }
-  .stat .v { font-size: 24px; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
-  .stat .k { color: var(--mute); font-size: 12px; margin-top: 2px; }
+  html { background: var(--night); }
+  body { margin: 0; color: var(--parchment-dim); font: 400 17px/1.45 var(--serif);
+    background: linear-gradient(180deg, var(--deep) 0, var(--night) 1100px) var(--night); min-height: 100vh;
+    -webkit-font-smoothing: antialiased; }
+  ::selection { background: rgba(232,176,75,.3); color: var(--parchment); }
+  a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--hair); }
+  a:hover { color: var(--parchment); border-bottom-color: var(--gold); }
+  b { font-weight: 500; color: var(--parchment); }
+
+  /* ── header: a strip of the ridge with the five beacons, HUD over it ─────────────────────── */
+  /* The HUD svg uses xMaxYMax slice = the same crop as background cover + right bottom, so the rings sit on the fires. */
+  .strip { position: relative; height: clamp(220px, 15.625vw, 340px); overflow: hidden;
+    background: url(ridge-strip.jpg) right bottom / cover no-repeat var(--night); }
+  .strip::before { content: ""; position: absolute; inset: 0; background:
+    linear-gradient(90deg, rgba(3,5,10,.86) 0%, rgba(3,5,10,.6) 26%, rgba(3,5,10,0) 52%),
+    linear-gradient(0deg, rgba(5,7,13,.7) 0%, rgba(5,7,13,0) 26%); }
+  .hud { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hud .lbl { font: italic 400 21px var(--serif); fill: var(--gold); }
+  .hud .val { font: 400 14px var(--mono); fill: var(--parchment-dim); letter-spacing: .04em; }
+  .hud.down #live { fill: var(--coral); }
+  .hud.down .pulse { display: none; }
+  .pulse { transform-box: fill-box; transform-origin: center; animation: pulse 2.4s ease-out infinite; }
+  @media (max-width: 1500px) { .hud .far { display: none; } } /* the two left fires sit under the title there */
+  @keyframes pulse { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { .pulse { animation: none; opacity: .4; } }
+  .brand { position: absolute; left: var(--pad); top: 26px; right: 42%; }
+  .kicker { font: 400 12px/1 var(--mono); letter-spacing: .14em; color: var(--silver); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kicker span + span::before { content: "·"; margin: 0 .7em; color: var(--silver-dim); }
+  .kicker #rstatus { color: var(--parchment-dim); }
+  .title { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
+  .mark { width: 40px; height: 40px; flex: none; }
+  h1 { margin: 0; font: 500 58px/1 var(--serif); letter-spacing: -.01em; color: var(--parchment); }
+  .sub { margin-top: 10px; max-width: 30em; font: italic 400 19px/1.3 var(--serif); color: var(--silver); }
+
+  /* survey ruler under the strip */
+  .ruler { height: 13px; margin: 0 var(--pad); border-top: 1px solid rgba(236,230,216,.22); background:
+    repeating-linear-gradient(90deg, rgba(236,230,216,.32) 0 1px, transparent 1px 240px) 0 0 / 100% 12px no-repeat,
+    repeating-linear-gradient(90deg, rgba(236,230,216,.2) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat; }
+
+  /* ── layout ─────────────────────────────────────────────────────────────────────────────── */
+  main { padding: 18px var(--pad) 56px; display: grid; gap: 28px; grid-template-columns: repeat(12, 1fr); }
+  .tabs { grid-column: 1 / -1; display: flex; gap: 34px; border-bottom: 1px solid var(--hair); }
+  .tabs button, .toggle button { font: 400 21px/1 var(--serif); padding: 10px 0 12px; margin-bottom: -1px; border: 0; border-bottom: 1px solid transparent;
+    background: none; color: var(--silver); cursor: pointer; }
+  .tabs button:hover, .toggle button:hover { color: var(--parchment); }
+  .tabs button.on, .toggle button.on { color: var(--parchment); border-bottom-color: var(--gold); box-shadow: inset 0 -1px 0 var(--gold); }
+
+  .card { background: var(--field); border: 1px solid var(--hair); padding: 18px 22px 20px; min-width: 0; }
+  .card h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--hair);
+    font: 500 24px/1.1 var(--serif); color: var(--parchment); }
+  .cap { font: italic 400 16px/1.2 var(--serif); color: var(--silver); }
+
+  /* stats: five figures on one band, hairline rules between them */
+  .stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+  .stat { padding: 18px 22px 16px; border-left: 1px solid var(--hair); min-width: 0; }
+  .stat:first-child { border-left: 0; padding-left: 0; }
+  .stat .v { font: 400 27px/1.1 var(--mono); letter-spacing: -.02em; color: var(--parchment); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .stat .k { margin-top: 6px; font: italic 400 16px/1.25 var(--serif); color: var(--silver); }
+
   .batches { grid-column: span 7; } .events { grid-column: span 5; }
-  .inbox { grid-column: span 8; } .side { grid-column: span 4; display: grid; gap: 18px; align-content: start; }
+  .inbox { grid-column: span 8; } .side { grid-column: span 4; display: grid; gap: 28px; align-content: start; }
+
+  /* tables */
   table { width: 100%; border-collapse: collapse; }
-  td, th { text-align: left; padding: 7px 8px 7px 0; border-top: 1px solid var(--line); vertical-align: top; }
-  th { font-weight: 600; color: var(--mute); font-size: 12px; border-top: 0; }
-  .mono { font-family: var(--mono); font-size: 12px; }
+  td, th { text-align: left; padding: 8px 12px 8px 0; border-top: 1px solid var(--faint); vertical-align: baseline; }
+  th { font: italic 400 15px/1.2 var(--serif); color: var(--silver-dim); border-top: 0; padding-top: 0; }
+  tbody tr:hover td { background: rgba(255,255,255,.02); }
+  .mono, td.num { font-family: var(--mono); font-size: 12.5px; }
+  .mono { color: var(--parchment-dim); }
   .num { font-variant-numeric: tabular-nums; text-align: right; }
-  .toggle { margin-left: auto; display: inline-flex; border: 1px solid var(--ink); }
-  .toggle button { font: inherit; font-size: 12px; text-transform: none; letter-spacing: 0; padding: 4px 12px; border: 0; background: #fff; cursor: pointer; color: var(--ink); }
-  .toggle button.on { background: var(--ink); color: #fff; }
-  .row { display: grid; grid-template-columns: 46px 118px 1fr; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: start; }
-  .row:first-child { border-top: 0; }
-  .seq { font-family: var(--mono); color: var(--mute); }
-  .tag { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; padding: 2px 6px; display: inline-block; }
-  .tag.sealed { background: #e6f2f4; color: var(--cyan); }
-  .tag.l2 { background: #eee; color: var(--ink); }
-  .tag.deposit { background: #eaf5ee; color: var(--green); }
-  .tag.other { background: #fbefe0; color: var(--amber); }
-  .tag.link { background: #efeaf8; color: #5b3fa0; }
-  .cipher { font-family: var(--mono); font-size: 11px; color: #9a9a9a; word-break: break-all; margin-top: 4px; }
-  .opened { margin-top: 6px; padding: 8px 10px; background: #f3f9f5; border-left: 3px solid var(--green); }
-  .opened.badopen { background: #fdf1f0; border-left-color: var(--red); }
-  .opened .ref { font-weight: 700; }
-  .ev { display: grid; grid-template-columns: 62px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 13px; }
+  td.num { color: var(--parchment); }
+
+  /* status words and marks: no pills */
+  .ok { color: var(--parchment); }
+  .ck { color: var(--gold); font-family: var(--mono); font-weight: 600; }
+  .bad, td.bad { color: var(--coral); }
+  .warn { color: var(--silver); font-style: italic; }
+  .mute, td.mute { color: var(--silver-dim); }
+  .st { font-style: italic; }
+  .st.ok { color: var(--parchment); font-style: normal; }
+  .st.warn { color: var(--silver); }
+  .st.bad { color: var(--coral); font-style: normal; }
+  .x { color: var(--coral); font: 600 12px/1 var(--mono); }
+
+  .scroll { max-height: 380px; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.18) transparent; }
+  .inbox .scroll { max-height: 640px; }
+
+  /* watchtower log */
+  .ev { display: grid; grid-template-columns: 74px 1fr; gap: 12px; padding: 7px 0; border-top: 1px solid var(--faint); font-size: 16px; line-height: 1.4; }
   .ev:first-child { border-top: 0; }
-  .ev time { color: var(--mute); font-family: var(--mono); font-size: 11px; padding-top: 2px; }
-  .scroll { max-height: 360px; overflow: auto; }
-  .inbox .scroll { max-height: 620px; }
-  a { color: inherit; }
-  .tabs { grid-column: 1 / -1; display: flex; gap: 0; border-bottom: 2px solid var(--ink); }
-  .tabs button { font: inherit; font-weight: 600; padding: 8px 18px; border: 0; background: transparent; cursor: pointer; color: var(--mute); }
-  .tabs button.on { background: var(--ink); color: #fff; }
-  .qday { border-left: 3px solid var(--green); padding: 4px 0 4px 8px; }
-  .qday.bad { border-left-color: var(--red); }
-  .qday .why { font-size: 12px; color: var(--mute); }
+  .ev > div { min-width: 0; overflow-wrap: anywhere; }
+  .ev time { color: var(--silver-dim); font: 400 11.5px/1 var(--mono); padding-top: 5px; letter-spacing: .02em; }
+  .ev .mono { font-size: 11.5px; }
+  .qday { border-left: 1px solid var(--gold); padding: 2px 0 2px 12px; }
+  .qday.bad { border-left-color: var(--coral); color: inherit; }
+  .qday .why { font-size: 14px; color: var(--silver-dim); font-style: italic; }
+
+  /* inbox */
+  .toggle { margin-left: auto; display: inline-flex; gap: 22px; align-self: flex-end; }
+  .toggle button { font-size: 17px; padding: 0 0 4px; margin-bottom: -13px; }
+  .row { display: grid; grid-template-columns: 50px 156px 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid var(--faint); align-items: start; }
+  .row:first-child { border-top: 0; }
+  .row > div { min-width: 0; overflow-wrap: anywhere; }
+  .seq { font: 400 12.5px/1.6 var(--mono); color: var(--silver-dim); }
+  .tag { font: italic 400 17px/1.2 var(--serif); color: var(--silver); }
+  .tag.sealed { color: var(--parchment); }
+  .tag.sealed::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 8px 2px 1px; border: 1px solid var(--parchment-dim); transform: rotate(45deg); }
+  .who { font: italic 400 14px/1.3 var(--serif); color: var(--silver-dim); margin-top: 3px; }
+  .cipher { font: 400 11px/1.5 var(--mono); color: var(--silver-dim); opacity: .75; word-break: break-all; margin-top: 6px; padding-left: 10px; border-left: 1px solid var(--hair); }
+  .opened { margin-top: 8px; padding: 8px 12px; border-left: 1px solid var(--hair-strong); background: rgba(236,230,216,.035); }
+  .opened.badopen { border-left-color: var(--coral); background: rgba(255,122,102,.05); }
+  .opened .ref { font: 500 13px/1 var(--mono); color: var(--parchment); }
+  .opened .chk { font-size: 15px; font-style: italic; margin-top: 3px; }
+
   .board { grid-column: 1 / -1; display: none; }
+  .board .scroll { max-height: 640px; }
   .tab-board .board { display: block; } .tab-board .dash { display: none; }
-  .err { grid-column: 1 / -1; background: #fdf1f0; border: 1px solid var(--red); color: var(--red); padding: 10px 14px; display: none; }
-  .legend { font-size: 12px; color: var(--mute); margin-top: 10px; }
-  @media (max-width: 1100px) { .batches, .events, .inbox, .side { grid-column: 1 / -1; } .stats { grid-template-columns: repeat(2, 1fr); } }
+  .err { grid-column: 1 / -1; border: 1px solid var(--coral); color: var(--coral); padding: 10px 14px; font: 400 13px/1.4 var(--mono); display: none; background: rgba(255,122,102,.06); }
+  .legend { font: italic 400 15px/1.4 var(--serif); color: var(--silver-dim); margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--faint); }
+  #board-meta { font-size: 15px; }
+
+  @media (max-width: 1100px) {
+    .batches, .events, .inbox, .side { grid-column: 1 / -1; }
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .stat { border-left: 0; padding-left: 0; border-top: 1px solid var(--faint); }
+    .stat:nth-child(-n+2) { border-top: 0; }
+    .stat:nth-child(even) { border-left: 1px solid var(--hair); padding-left: 22px; }
+    .brand { right: 30%; }
+  }
+  @media (max-width: 760px) {
+    :root { --pad: 16px; }
+    .strip { height: auto; min-height: 236px; background-position: 78% bottom; }
+    .strip::before { background: linear-gradient(180deg, rgba(3,5,10,.82) 0%, rgba(3,5,10,.5) 55%, rgba(3,5,10,.1) 100%); }
+    .hud { display: none; }
+    .brand { right: var(--pad); top: 20px; }
+    .kicker { white-space: normal; line-height: 1.7; }
+    h1 { font-size: 46px; } .mark { width: 32px; height: 32px; }
+    .sub { font-size: 17px; }
+    .tabs { gap: 24px; } .tabs button { font-size: 19px; }
+    .card { padding: 14px 14px 16px; }
+    .card h2 { font-size: 21px; }
+    .toggle { margin-left: 0; } .toggle button { margin-bottom: 0; }
+    .row { grid-template-columns: 1fr; gap: 4px; }
+    .stat .v { font-size: 20px; }
+    .stat:nth-child(even) { padding-left: 14px; }
+    .batches th:nth-child(5), .batches td:nth-child(5), .batches th:nth-child(6), .batches td:nth-child(6) { display: none; }
+    .board .scroll { overflow-x: auto; }
+    .board table { min-width: 640px; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#d52b1e"/><path d="M14 96 L48 38 L62 60 L74 44 L106 96 Z" fill="#fff"/></svg>
-  <div>
-    <h1>Bergwacht</h1>
+<header class="strip">
+  <svg class="hud" id="hud" viewBox="0 0 1920 300" preserveAspectRatio="xMaxYMax slice" fill="none" aria-hidden="true">
+    <!-- the signal line, beacon to beacon: the fires sit at these points of web/ridge-strip.jpg -->
+    <g stroke="rgba(232,176,75,.5)" stroke-width="1.2" stroke-dasharray="2 8">
+      <polyline class="far" points="350,270 632,211 1008,187"/><polyline points="1008,187 1288,133 1713,46"/>
+    </g>
+    <g stroke="#E8B04B" stroke-width="1.3">
+      <circle class="far" cx="350" cy="270" r="10"/><circle class="far" cx="632" cy="211" r="10"/><circle cx="1008" cy="187" r="10"/><circle cx="1288" cy="133" r="10"/>
+      <circle cx="1713" cy="46" r="13"/>
+      <circle class="pulse" cx="1713" cy="46" r="13" stroke-opacity=".8"/>
+      <line x1="1696" y1="46" x2="1652" y2="46" stroke-opacity=".75"/>
+    </g>
+    <text class="lbl" x="1640" y="42" text-anchor="end">the watch</text>
+    <text class="val" x="1640" y="64" text-anchor="end">polled <tspan id="live">…</tspan></text>
+  </svg>
+  <div class="brand">
+    <div class="kicker"><span id="chain">…</span><span id="rid">…</span><span id="rstatus">…</span></div>
+    <div class="title">
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="#ece6d8" stroke-width="1.6" stroke-linecap="square"/><circle cx="12.5" cy="7" r="3.6" fill="none" stroke="#E8B04B" stroke-width=".8" stroke-opacity=".55"/><circle cx="12.5" cy="7" r="1.7" fill="#E8B04B"/></svg>
+      <h1>Bergwacht</h1>
+    </div>
     <div class="sub">Post-quantum payment rollup on QoreChain · public settlement, sealed instructions, always-on watchtower</div>
   </div>
-  <div class="right">
-    <span class="pill" id="chain">…</span>
-    <span class="pill" id="rid">…</span>
-    <span class="pill" id="rstatus">…</span>
-  </div>
 </header>
+<div class="ruler" aria-hidden="true"></div>
 <main id="main">
   <div class="err" id="err"></div>
   <nav class="tabs"><button id="t-dash" class="on">Rollup</button><button id="t-board">Network board</button></nav>
   <section class="card board">
-    <h2>Network board <span class="mute" style="text-transform:none;letter-spacing:0" id="board-meta">…</span></h2>
+    <h2>Network board <span class="cap" id="board-meta">…</span></h2>
     <div class="scroll"><table><thead><tr><th>rollup</th><th class="num">posts</th><th class="num">lag</th><th class="num">batches verified</th><th class="num">frauds</th><th class="num">last batch</th><th>state</th></tr></thead><tbody id="board"></tbody></table></div>
     <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
   </section>
   <section class="dash stats">
-    <div class="card stat"><div class="v" id="s-escrow">–</div><div class="k">in rollup escrow on QoreChain</div></div>
-    <div class="card stat"><div class="v" id="s-bond">–</div><div class="k">operator bond at stake</div></div>
-    <div class="card stat"><div class="v" id="s-inbox">–</div><div class="k">inbox posts settled / posted</div></div>
-    <div class="card stat"><div class="v" id="s-batches">–</div><div class="k">batches final · pending · rejected</div></div>
-    <div class="card stat"><div class="v" id="s-cover">–</div><div class="k">payments with a sealed instruction</div></div>
+    <div class="stat"><div class="v" id="s-escrow">–</div><div class="k">in rollup escrow on QoreChain</div></div>
+    <div class="stat"><div class="v" id="s-bond">–</div><div class="k">operator bond at stake</div></div>
+    <div class="stat"><div class="v" id="s-inbox">–</div><div class="k">inbox posts settled / posted</div></div>
+    <div class="stat"><div class="v" id="s-batches">–</div><div class="k">batches final · pending · rejected</div></div>
+    <div class="stat"><div class="v" id="s-cover">–</div><div class="k">payments with a sealed instruction</div></div>
   </section>
 
   <section class="dash card batches">
-    <h2>Settlement batches <span class="mute" style="text-transform:none;letter-spacing:0">state roots anchored with ML-DSA-87</span></h2>
+    <h2>Settlement batches <span class="cap">state roots anchored with ML-DSA-87</span></h2>
     <div class="scroll"><table><thead><tr><th>#</th><th>status · our check</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
   </section>
 
@@ -134,26 +241,45 @@ const q = (u) => (Number(u) / 1e6).toLocaleString("en-US", { maximumFractionDigi
 const short = (h, a = 8, b = 6) => (h && h.length > a + b + 1 ? `${h.slice(0, a)}…${h.slice(-b)}` : h ?? "");
 const cls = (s) => { s = String(s).toUpperCase(); return s.includes("FINAL") ? "ok" : s.includes("REJECT") || s.includes("CHALLENG") ? "bad" : "warn"; };
 const nice = (s) => String(s).replace(/^(BATCH_STATUS_|ROLLUP_STATUS_|SETTLEMENT_MODE_)/, "").toLowerCase();
+const CK = '<span class="ck">✓</span>', X = '<span class="x">✗</span>';
+const mono = (s) => `<span class="mono">${esc(s)}</span>`;
+const n = (k, one, many = `${one}s`) => `${k} ${Number(k) === 1 ? one : many}`;
 let explorer = "";
+// A value in the generic "kind · key=value" line: long tokens shortened, no nested JSON.
+const kv = (v) => (Array.isArray(v) ? `[${v.length}]` : v && typeof v === "object" ? `(${Object.keys(v).length} fields)` : typeof v === "string" && v.length > 24 && !/\s/.test(v) ? short(v) : String(v));
+const txLink = (hash, text) => `<a href="${explorer}${esc(hash)}" target="_blank" rel="noopener">${text}</a>`;
 
 function evText(e) {
   switch (e.kind) {
-    case "tx": return `<a href="${explorer}${esc(e.hash)}" target="_blank" rel="noopener">${esc(e.what)}</a>`;
-    case "batch": return e.honest ? `operator submitted batch ${e.index}: ${e.l2} L2 txs, ${e.sealed} sealed` : `<span class="bad">operator submitted batch ${e.index} with a WRONG root</span>`;
-    case "fraud-detected": return `<span class="bad">watchtower: batch ${e.index} root does not match re-execution</span>`;
-    case "challenge": return `<span class="ok">watchtower proved fraud on batch ${e.index}; bond slashed, reward ${q(e.reward)} QOR</span>`;
-    case "coverage": return `batch ${e.index}: ${e.sealed} sealed, ${e.bare} bare, ${e.toAuditor} open to auditor` + (e.bare || e.unbound ? ` <span class="warn">⚠</span>` : ` <span class="ok">✓</span>`);
-    case "batch-status": return `batch ${e.index} → <span class="${cls(e.status)}">${esc(nice(e.status))}</span>`;
-    case "receipt": return `settlement receipt for batch ${e.batch}: <span class="${e.valid ? "ok" : "bad"}">${e.valid ? "VALID" : "NOT VALID"}</span>; tampered copy ${e.forgedValid ? '<span class="bad">VALID</span>' : '<span class="ok">rejected</span>'}`;
-    case "audit": return `auditor reconciled ${e.reconciled}/${e.pairs} sealed payments`;
-    case "watch-start": return `watchtower started as ${esc(short(e.watcher, 10, 6))}`;
+    case "tx": return txLink(e.hash, esc(e.what));
+    case "evm": return `EVM · ${esc(e.what)}${e.contract ? ` at ${mono(short(e.contract, 6, 4))}` : ""}${e.gas ? ` · ${mono(Number(e.gas).toLocaleString("en-US"))} gas` : ""}${e.hash ? ` · ${mono(short(e.hash, 8, 4))}` : ""}`;
+    case "batch": return e.honest ? `operator submitted batch ${e.index}: ${n(e.l2, "L2 tx", "L2 txs")}, ${e.sealed} sealed` : `<span class="bad">operator submitted batch ${e.index} with a WRONG root</span>`;
+    case "verified": return `batch ${e.index} re-executed: ${n(e.posts, "post")}, root matches ${CK}${e.ours ? ` <span class="mute">· ${e.ours} of ours</span>` : ""}`;
+    case "fraud-detected": return `<span class="bad">${X} watchtower: batch ${e.index} root ${e.root ? mono(short(e.root, 6, 4)) + " " : ""}does not match re-execution</span>`;
+    case "challenge": return e.by ? `<span class="ok">batch ${e.index} proven fraudulent by ${esc(e.by)}; bond slashed</span> ${CK}` : `<span class="ok">watchtower proved fraud on batch ${e.index}; bond slashed, reward ${q(e.reward)} QOR</span> ${CK}`;
+    case "fraud-upheld": return `<span class="ok">chain upheld the fraud proof on batch ${e.index}${e.rollup ? ` of ${esc(e.rollup)}` : ""}${e.height ? ` at block ${mono(e.height)}` : ""}${e.challenger ? `; challenger ${mono(short(e.challenger, 9, 5))}` : ""}</span> ${CK}${e.hash ? ` · ${txLink(e.hash, mono(short(e.hash, 6, 4)))}` : ""}`;
+    case "coverage": return `batch ${e.index}: ${e.sealed} sealed, ${e.bare} bare, ${e.toAuditor} open to auditor` + (e.stale ? `, <span class="bad">${e.stale} stale</span>` : "") + (e.bare || e.unbound ? ` <span class="warn">· not all sealed</span>` : ` ${CK}`);
+    case "batch-status": return `batch ${e.index} → <span class="st ${cls(e.status)}">${esc(nice(e.status))}</span>`;
+    case "receipt": return `settlement receipt for batch ${e.batch}: <span class="${e.valid ? "ok" : "bad"}">${e.valid ? "valid" : "NOT VALID"}</span>${e.valid ? " " + CK : ""}; tampered copy ${e.forgedValid ? '<span class="bad">VALID</span>' : '<span class="ok">rejected</span>'}`;
+    case "audit": return `auditor reconciled ${e.reconciled}/${e.pairs} sealed payments` + (e.unbound || e.bare ? ` <span class="warn">· ${e.unbound ?? 0} unbound, ${e.bare ?? 0} bare</span>` : e.pairs && e.reconciled === e.pairs ? ` ${CK}` : "");
+    case "watch-start": return `watchtower started as ${mono(short(e.watcher, 10, 6))}${e.rollup ? ` on ${esc(e.rollup)}` : ""}`;
+    case "board": return `network board: ${n(e.rollups, "rollup")} re-executed, ${n(e.batches, "batch", "batches")} verified, ` + (e.fraud ? `<span class="bad">${n(e.fraud, "fraud")}</span>` : `0 frauds ${CK}`);
+    case "ticket": return `disclosure ticket for post #${e.seq}, issued by ${esc(e.by)}: opens this one payment only`;
+    case "solvency-breach": return `<span class="bad">${X} solvency breach${e.rollup ? ` on ${esc(e.rollup)}` : ""}: escrow ${q(e.escrow)} QOR below liabilities ${q(e.liabilities)} QOR</span>`;
+    case "escape": return `escape hatch: the watch bonded and submitted batch ${e.index} itself (${n(e.posts, "post")})${e.reason ? ` <span class="mute">· ${esc(e.reason)}</span>` : ""}`;
+    case "sent": return `challenge sent${e.index != null ? ` for batch ${e.index}` : ""}${e.reason ? `: ${esc(e.reason)}` : ""}`;
+    case "skipped": return `<span class="warn">not challenging${e.index != null ? ` batch ${e.index}` : ""}${e.reason ? `: ${esc(e.reason)}` : ""}</span>`;
+    case "failed": return `<span class="bad">challenge failed${e.index != null ? ` on batch ${e.index}` : ""}${e.error ? `: ${esc(String(e.error).slice(0, 200))}` : ""}</span>`;
     case "qday": {
       const q = e.qday ?? { attempts: [], balanceUntouched: false, allRefused: false };
       return `<div class="qday ${q.allRefused && q.balanceUntouched ? "" : "bad"}"><b>Q-Day drill</b> · classical key stolen
-        ${q.attempts.map((a) => `<div>${a.verdict === "refused" ? '<span class="ok">✓ refused</span>' : '<span class="bad">✗ ACCEPTED</span>'} ${esc(a.what)}${a.reason ? `<div class="why">chain: ${esc(a.reason)}</div>` : ""}</div>`).join("")}
-        <div>${q.balanceUntouched ? '<span class="ok">balance untouched</span>' : '<span class="bad">balance changed</span>'}</div></div>`;
+        ${q.attempts.map((a) => `<div>${a.verdict === "refused" ? `${CK} <span class="ok">refused</span>` : `${X} <span class="bad">ACCEPTED</span>`} ${esc(a.what)}${a.reason ? `<div class="why">chain: ${esc(a.reason)}</div>` : ""}</div>`).join("")}
+        <div>${q.balanceUntouched ? `${CK} <span class="ok">balance untouched</span>` : '<span class="bad">balance changed</span>'}</div></div>`;
     }
-    default: return esc(JSON.stringify(e));
+    default: {
+      const rest = Object.entries(e).filter(([k]) => k !== "t" && k !== "kind").map(([k, v]) => `${esc(k)}=${esc(kv(v))}`);
+      return `<span class="mute">${esc(e.kind ?? "event")}${rest.length ? " · " + rest.join(" ") : ""}</span>`;
+    }
   }
 }
 /* log-formatter:end */
@@ -173,10 +299,10 @@ async function loadOverview() {
   $("s-batches").textContent = `${fin} · ${o.batches.length - fin - rej} · ${rej}`;
   $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr>
     <td class="mono">${b.index}</td>
-    <td><span class="pill ${cls(b.status)}">${esc(nice(b.status))}</span>${b.verified === true ? ' <span class="ok" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by our watchtower") + '">✓</span>' : b.verified === false ? ' <span class="pill bad">FRAUD</span>' : ""}</td>
+    <td><span class="st ${cls(b.status)}">${esc(nice(b.status))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by our watchtower") + '">✓</span>' : b.verified === false ? ` ${X} <span class="bad">fraud</span>` : ""}</td>
     <td class="mono">${esc(short(b.root, 10, 8))}</td><td class="num">${b.posts}</td>
     <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`;
-  $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;
+  $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;
   $("l2").innerHTML = o.accounts.map((a) => `<tr><td><b>${esc(a.owner)}</b> <span class="mono mute">${esc(short(a.id, 6, 4))}</span></td><td class="num">${q(a.balance)} QOR</td><td class="mute num">nonce ${a.nonce}</td></tr>`).join("") || `<tr><td class="mute">after the first batch</td></tr>`;
   $("parties").innerHTML = o.parties.map((p) => `<tr><td><b>${p.role}</b></td><td class="mono">${esc(short(p.address, 9, 5))}</td><td class="num">${q(p.balance)}</td>
     <td class="mono">${p.kem ? `<span class="${p.kem.matchesLocal === false ? "bad" : "ok"}">${p.kem.fp.slice(0, 10)}…</span>` : p.role === "operator" || p.role === "watcher" ? '<span class="mute">—</span>' : '<span class="warn">not registered</span>'}</td></tr>`).join("");
@@ -189,7 +315,7 @@ async function loadBoard() {
   $("board-meta").textContent = `snapshot ${new Date(b.at).toLocaleString()} · height ${b.height} · ${b.totals.reexecuted} re-executed (${b.totals.rootsChecked} with roots checked) of ${b.totals.rollups} seen · ${b.totals.pruned} pruned · ${b.totals.skipped} skipped · ${b.totals.verified} batches verified · ${b.totals.fraud} frauds${b.ids ? ` · ${b.ids}` : ""}`;
   $("board").innerHTML = b.rows.map((r) => `<tr><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
     <td class="num">${r.verified ?? "–"}</td><td class="num ${r.fraud ? "bad" : ""}">${r.fraud ?? "–"}</td><td class="num mute">${ago(r.lastBatchAgo)}</td>
-    <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? '<span class="ok">✓ all roots match</span>' : r.state === "fraud" ? '<span class="pill bad">FRAUD</span>' : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join("");
+    <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? `${CK} <span class="ok">all roots match</span>` : r.state === "fraud" ? `${X} <span class="bad">fraud</span>` : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join("");
 }
 function tab(t) { $("main").classList.toggle("tab-board", t === "board"); $("t-dash").classList.toggle("on", t === "dash"); $("t-board").classList.toggle("on", t === "board"); if (t === "board") loadBoard().catch((e) => { $("board-meta").textContent = e.message; }); }
 $("t-dash").onclick = () => tab("dash"); $("t-board").onclick = () => tab("board");
@@ -198,26 +324,26 @@ function inboxRow(r) {
   let body = "";
   if (r.type === "sealed") {
     body = `<div>Sealed instruction · ${(r.size / 1024).toFixed(1)} KB · ML-KEM-1024 → ${r.recipients.map(esc).join(", ")}
-      · for L2 tx <span class="mono">${esc(short(r.txHash))}</span> ${r.bound ? '<span class="ok">bound ✓</span>' : `<span class="warn">unbound: ${esc(r.unboundReason)}</span>`}</div>`;
+      · for L2 tx <span class="mono">${esc(short(r.txHash))}</span> ${r.bound ? `<span class="ok">bound</span> ${CK}` : `<span class="warn">unbound: ${esc(r.unboundReason)}</span>`}</div>`;
     if (view === "public" || (!r.opened && !r.openError)) body += `<div class="cipher">…${esc(r.tail)}</div>`;
     if (r.opened) {
       const o = r.opened;
       body += `<div class="opened ${o.valid ? "" : "badopen"}"><span class="ref">${esc(o.ref || "no ref")}</span> · ${esc(o.payer)} → ${esc(o.payee && o.payee.startsWith("qor1") ? short(o.payee, 9, 5) : o.payee)} · <b>${q(o.amount)} QOR</b> (${esc(o.kind)})
         ${o.memo ? `<div>“${esc(o.memo)}”</div>` : ""}
-        <div class="${o.valid ? "ok" : "bad"}" style="font-size:12px">${o.valid ? "✓ reconciled with the L2 transaction: same hash, same poster, same amount and payee" : "✗ " + esc(JSON.stringify(o.checks))}</div></div>`;
+        <div class="chk ${o.valid ? "ok" : "bad"}">${o.valid ? `${CK} reconciled with the L2 transaction: same hash, same poster, same amount and payee` : "✗ " + esc(JSON.stringify(o.checks))}</div></div>`;
     }
     if (r.openError) body += `<div class="opened badopen">cannot open: ${esc(r.openError)}</div>`;
   } else if (r.type === "l2") {
     body = `<div><b>${q(r.amount)} QOR</b> ${r.kind === "transfer" ? `${esc(r.from ?? "?")} → ${esc(r.toOwner ?? short(r.to))} <span class="mute">(L2)</span>` : `${esc(r.from ?? "?")} → withdraw to ${esc(r.toOwner ?? short(r.to, 9, 5))} on QoreChain`}
-      · nonce ${r.nonce} · <span class="mono">${esc(short(r.txHash))}</span> ${r.executed === false ? '<span class="mute">not executed (replay or invalid)</span>' : r.sealed ? '<span class="ok">sealed ✓</span>' : r.bare ? '<span class="warn">no sealed instruction</span>' : ""}</div>`;
+      · nonce ${r.nonce} · <span class="mono">${esc(short(r.txHash))}</span> ${r.executed === false ? '<span class="mute">not executed (replay or invalid)</span>' : r.sealed ? `<span class="ok">sealed</span> ${CK}` : r.bare ? '<span class="warn">no sealed instruction</span>' : ""}</div>`;
   } else if (r.type === "link") {
-    body = `<div>Wallet <span class="mono">${esc(short(r.poster, 9, 5))}</span> linked to its L2 account · ML-DSA-44 signature over the wallet address ${r.linked ? '<span class="ok">✓</span>' : '<span class="warn">invalid</span>'}</div>`;
+    body = `<div>Wallet <span class="mono">${esc(short(r.poster, 9, 5))}</span> linked to its L2 account · ML-DSA-44 signature over the wallet address ${r.linked ? CK : '<span class="warn">invalid</span>'}</div>`;
   } else if (r.type === "deposit") {
     body = `<div>Deposit into the rollup by ${esc(r.posterRole ?? short(r.poster.replace("deposit:", ""), 9, 5))}</div>`;
   } else {
     body = `<div class="mute">${r.size} B post, not a transaction: ignored by execution</div>`;
   }
-  return `<div class="row"><div class="seq">#${r.seq}</div><div><span class="tag ${r.type}">${r.type === "l2" ? "L2 tx" : r.type}</span><div class="mute" style="font-size:11px;margin-top:3px">${r.settled ? "in a batch" : "pending"} · ${esc(r.posterRole ?? short(r.poster, 6, 4))}</div></div><div>${body}</div></div>`;
+  return `<div class="row"><div class="seq">#${r.seq}</div><div><span class="tag ${r.type}">${r.type === "l2" ? "L2 tx" : r.type}</span><div class="who">${r.settled ? "in a batch" : "pending"} · ${esc(r.posterRole ?? short(r.poster, 6, 4))}</div></div><div>${body}</div></div>`;
 }
 
 async function loadInbox() {
@@ -229,8 +355,10 @@ async function loadInbox() {
 }
 
 async function tick() {
-  try { await Promise.all([loadOverview(), loadInbox()]); $("err").style.display = "none"; }
-  catch (e) { $("err").textContent = e.message; $("err").style.display = "block"; }
+  try {
+    await Promise.all([loadOverview(), loadInbox()]); $("err").style.display = "none";
+    $("live").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }); $("hud").classList.remove("down");
+  } catch (e) { $("err").textContent = e.message; $("err").style.display = "block"; $("live").textContent = "unreachable"; $("hud").classList.add("down"); }
 }
 for (const v of ["public", "auditor"]) $(`v-${v}`).onclick = () => { view = v; $("v-public").classList.toggle("on", v === "public"); $("v-auditor").classList.toggle("on", v === "auditor"); loadInbox(); };
 tick();
