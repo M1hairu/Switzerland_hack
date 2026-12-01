@@ -16,6 +16,7 @@ import { Replayer, isRejected } from "./watchtower.mjs";
 import { replayDetailed, isLinkPost, QledgerLedger } from "./replay.mjs";
 import { parseInstructionPost, openInstruction, pairInstructions, l2TxHash } from "./sealed.mjs";
 import { entriesBetween } from "./inbox.mjs";
+import { publicInbox } from "./public-inbox.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT ?? 8787);
@@ -135,6 +136,12 @@ async function overview() {
   };
 }
 
+/** Rows for /api/inbox. Only the auditor view may carry an opened body. */
+export function inboxRows(view, rows) {
+  if (view !== "auditor") return publicInbox(rows);
+  return rows;
+}
+
 async function inboxView(view) {
   const id = rollupId();
   const inbox = await rest.getInbox(id);
@@ -176,7 +183,7 @@ async function inboxView(view) {
     }
     return { ...base, type: "other" };
   });
-  return { view, head: inbox.headSequence, consumed: inbox.consumedSequence, rows: rows.reverse(), coverage: { sealed: pairs.length, bare: bareTxs.length, unbound: unbound.length } };
+  return { view, head: inbox.headSequence, consumed: inbox.consumedSequence, rows: inboxRows(view, rows.reverse()), coverage: { sealed: pairs.length, bare: bareTxs.length, unbound: unbound.length } };
 }
 
 /** The sender's L2 account id, derived from its ML-DSA-44 public key. */
