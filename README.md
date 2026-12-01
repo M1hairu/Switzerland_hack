@@ -124,7 +124,7 @@ that lifecycle and adds:
 
 ## Run it
 
-Requirements: Node.js 20+, test QOR (the operator needs ~12,100: rollup stake 10,000, submitter
+Requirements: Node.js 22+ (global WebSocket for `watch --subscribe`), test QOR (the operator needs ~12,100: rollup stake 10,000, submitter
 bond 1,000, fees). Without that much, run on any existing based rollup: `bw use <rollup-id>`.
 
 ```sh

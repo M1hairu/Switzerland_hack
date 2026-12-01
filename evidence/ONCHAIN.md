@@ -89,6 +89,8 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 21:44 | batch 5: published with a WRONG state root | [8E9C734573…](https://explore.qore.network/qorechain-diana/tx/8E9C734573D5C10D43F078D3478441170F574B3FB0F3966BE456F7ECD07E33D5) |
 | 2026-12-01 21:44 | **chain rejects wrong root of batch 5** 1 block(s) after submission; challenger qor1v5np…hyzv8fwp (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [198EA429A8…](https://explore.qore.network/qorechain-diana/tx/198EA429A8AF251CDBB7E09496025207C9C231A0FFEC11B2DE12DB9B06FFE1A9) |
 | 2026-12-01 21:44 | watchtower challenge on batch 5 (reward 0 QOR) | – |
+| 2026-12-01 21:53 | bond +1,000 QOR | [63113A92FF…](https://explore.qore.network/qorechain-diana/tx/63113A92FF91E18E87B41818EA0A97B6BE8ED6642683E80DA2B10185390E13F8) |
+| 2026-12-01 21:53 | batch 5: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [48E9AB089C…](https://explore.qore.network/qorechain-diana/tx/48E9AB089C5D8D3F66094147F35B9F7BEB377C1A67A728B874700F01DBDB349E) |
 
 ## Verify yourself
 

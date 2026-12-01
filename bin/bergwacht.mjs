@@ -844,7 +844,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
     const quiet = Boolean(f.quiet);
     console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
     log({ kind: "watch-start", watcher: tx.address, rollup: id });
-    const eventAt = new Map(); // batchIndex → when the WebSocket event arrived
+    const eventAt = new Map(); // `${batchIndex}@${height}` → when the WebSocket event arrived (indices are reused)
     const onBatch = async (b, v, fresh) => {
       const tag = `batch ${b.batchIndex}`;
       if (v.rejected) {
@@ -873,7 +873,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
         else {
           const before = BigInt(await rest.getBalance(tx.address));
           try {
-            const seen = eventAt.get(b.batchIndex);
+            const seen = eventAt.get(`${b.batchIndex}@${b.submittedAt}`);
             const res = await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: v.proof }, { fee: "auto" });
             check(res, `challenge ${tag}: the chain re-executes it` + (seen ? c.d(`  (${Date.now() - seen} ms after the event, block ${res.height})`) : ""));
             const after = BigInt(await rest.getBalance(tx.address));
@@ -957,7 +957,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
     if (f.subscribe && !f.once) {
       const wsUrl = `${rdk.network.endpoints.rpc.replace(/^http/, "ws")}/websocket`;
       subscribeBatches(wsUrl, id, (ev) => {
-        eventAt.set(ev.batchIndex, Date.now());
+        eventAt.set(`${ev.batchIndex}@${ev.height}`, Date.now());
         console.log(c.d(`  event: batch ${ev.batchIndex} submitted in block ${ev.height} (${short(ev.txHash)})`));
         runSync();
       }, { onState: (st) => console.log(c.d(`  events: ${st} (${wsUrl})`)) });

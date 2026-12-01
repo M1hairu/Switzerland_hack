@@ -15,6 +15,8 @@ const event = (rollups, indices, height = "11110100", hash = "ABCD") => ({
 test("the query subscribes to batch submissions of one rollup only", () => {
   assert.equal(batchQuery("bergwacht-1"), "tm.event='Tx' AND batch_submitted.rollup_id='bergwacht-1'");
   assert.throws(() => batchQuery("x' OR 1=1"), /rollup id/);
+  assert.throws(() => batchQuery("bergwacht-1' OR tm.event='NewBlock"), /rollup id/);
+  assert.equal(batchQuery("my_rollup.v2"), "tm.event='Tx' AND batch_submitted.rollup_id='my_rollup.v2'", "the RDK allows . and _");
 });
 
 test("a batch submission on our rollup is parsed", () => {

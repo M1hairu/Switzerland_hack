@@ -43,3 +43,13 @@ test("overlapping syncs run one after the other, never interleaved", async () =>
   await Promise.all([r.sync(), r.sync(), r.sync({ onBatch: () => {} })]);
   assert.equal(maxInFlight, 1);
 });
+
+test("a status change is reported again, as not fresh", async () => {
+  const r = new Fake();
+  const seen = [];
+  const cb = (b, v, fresh) => seen.push([b.status, fresh]);
+  await r.sync({ onBatch: cb });
+  wrong.status = "finalized";
+  try { await r.sync({ onBatch: cb }); } finally { wrong.status = "submitted"; }
+  assert.deepEqual(seen, [["submitted", true], ["finalized", false]]);
+});

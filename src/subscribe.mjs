@@ -2,11 +2,11 @@
 // CometBFT WebSocket, so it checks a batch the moment the block that carries it is committed.
 // Polling every few seconds lost the challenge race to other watchtowers by 1–2 blocks.
 
-const ROLLUP_ID = /^[a-z0-9][a-z0-9-]{1,62}$/;
+import { isValidRollupId } from "@qorechain/rdk";
 
 /** CometBFT event query for batch submissions to one rollup. */
 export function batchQuery(rollupId) {
-  if (!ROLLUP_ID.test(rollupId)) throw new Error(`bad rollup id for an event query: ${rollupId}`);
+  if (!isValidRollupId(rollupId) || /['"\\\s]/.test(rollupId)) throw new Error(`bad rollup id for an event query: ${rollupId}`);
   return `tm.event='Tx' AND batch_submitted.rollup_id='${rollupId}'`;
 }
 
@@ -34,6 +34,7 @@ export function parseBatchEvent(msg, rollupId) {
  * @returns {() => void} stop
  */
 export function subscribeBatches(wsUrl, rollupId, onBatch, { onState = () => {} } = {}) {
+  if (typeof WebSocket === "undefined") throw new Error("--subscribe needs a global WebSocket (Node.js 22+)");
   let ws, stopped = false;
   const open = () => {
     ws = new WebSocket(wsUrl);
