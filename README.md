@@ -20,12 +20,14 @@ Testnet only (`qorechain-diana`).
 
 What the live run showed:
 
-- **Wrong roots die in one or two blocks.** We published two batches with a deliberately wrong
-  state root (`bergwacht cheat`). Independent watchtowers on the testnet proved them wrong one and
-  two blocks later; the chain rejected both batches, rolled the inbox back and slashed our
-  submitter bond (1,000 QOR each time). Our own watchtower re-executed both and reached the same
-  verdict, with a fraud proof that checks locally. The next honest batch re-included the rolled-back
-  payments and settled normally.
+- **Wrong roots die in one or two blocks.** We published three batches with a deliberately wrong
+  state root (`bergwacht cheat`). Three *different* independent watchtowers on the testnet proved
+  them wrong one or two blocks later; the chain rejected each batch, rolled the inbox back and
+  slashed our submitter bond (1,000 QOR each time). Our own watchtower re-executed every one and
+  reached the same verdict with a fraud proof that checks locally. With `--subscribe` the event
+  arrived in the very block that carried batch 5; the chain had already rejected it in the next
+  block, before our challenge could be broadcast, so we stopped racing. The rolled-back payments
+  are re-included by the next honest batch.
 - **The operator is not needed for liveness.** First the watcher account bonded and submitted
   batch 3 by hand: the chain accepts a batch from an account that is not the rollup's creator.
   Then, with the operator idle, `bw watch --takeover 30` submitted batch 4 on its own after the
@@ -124,7 +126,7 @@ that lifecycle and adds:
 
 ## Run it
 
-Requirements: Node.js 20+, test QOR (the operator needs ~12,100: rollup stake 10,000, submitter
+Requirements: Node.js 22+ (global WebSocket for `watch --subscribe`), test QOR (the operator needs ~12,100: rollup stake 10,000, submitter
 bond 1,000, fees). Without that much, run on any existing based rollup: `bw use <rollup-id>`.
 
 ```sh
@@ -155,6 +157,7 @@ bw audit --iso20022                        # + ISO 20022 camt.054 XML to evidenc
 bw batch                                   # settle on QoreChain (anchor signed with ML-DSA-87)
 bw cheat                                   # a wrong root: watched, proved, rejected, bond slashed
 bw watch --takeover 120                    # escape hatch: if posts wait 120 blocks, the watchtower bonds and batches itself
+bw watch --subscribe                       # react to batch_submitted events over the node's WebSocket, not to the next poll
 
 # after the 1-hour challenge window:
 bw withdraw                                # Merkle proofs, each from the recipient's own wallet; a second try is refused
@@ -230,6 +233,7 @@ src/solvency.mjs      escrow ≥ balances + unpaid withdrawals
 src/inbox.mjs         reading the based inbox back from QoreChain
 src/lib.mjs           accounts, hybrid-signing RDK clients, state, event log
 src/wallet.mjs        multi-message hybrid transactions (the atomic pair), bank sends
+src/subscribe.mjs     batch_submitted events over the CometBFT WebSocket
 src/escape.mjs        escape hatch: when the watchtower takes over batching
 src/lifecycle.mjs     payment stages: posted → in batch → final → withdrawn
 src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts

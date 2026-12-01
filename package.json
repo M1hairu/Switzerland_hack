@@ -15,7 +15,7 @@
     "dashboard": "node src/server.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   },
   "dependencies": {
     "@cosmjs/crypto": "0.39.0",

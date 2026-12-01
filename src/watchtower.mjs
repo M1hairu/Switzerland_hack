@@ -51,9 +51,12 @@ const wJson = (ws) => ws.map((w) => ({ index: String(w.index), recipient: w.reci
 
 export class Replayer {
   /** @param {string} rollupId  @param {{ ours?: Set<string> }} [opts] addresses whose batches we remember */
-  constructor(rollupId, { ours = new Set() } = {}) {
+  constructor(rollupId, { ours = new Set(), listBatches = allBatches } = {}) {
     this.rollupId = rollupId;
     this.ours = ours;
+    this.listBatches = listBatches;
+    this.queue = Promise.resolve(); // syncs run one after the other (watch loop, events, solvency)
+    this.reported = new Map(); // batchKey → status last handed to an onBatch callback
     this.env = { chainId: CHAIN, rollupId };
     this.file = path.join(DIR, `replay-${rollupId}.json`);
     this.final = { lastSubmittedAt: -1, inboxEnd: 0, ledger: [], links: [], withdrawals: {}, ourBatches: [] };
@@ -95,8 +98,26 @@ export class Replayer {
    * @param {{ onBatch?: (b: object, verdict: object, fresh: boolean) => void | Promise<void> }} [opts]
    * @returns tip: the state after the last non-rejected batch, plus per-batch withdrawals
    */
-  async sync({ onBatch } = {}) {
-    const batches = (await allBatches(this.rollupId)).sort(order);
+  /**
+   * Hand a batch to `onBatch` when it is new to the callback or its status changed. Tracked apart
+   * from `verdicts`, so a sync without a callback (solvency, status) never marks a batch as
+   * reported: a fraud verdict always reaches the watch loop that challenges.
+   */
+  async report(onBatch, b, key) {
+    if (!onBatch || this.reported.get(key) === b.status) return;
+    const fresh = !this.reported.has(key);
+    await onBatch(b, this.verdicts.get(key), fresh);
+    this.reported.set(key, b.status); // only once the callback went through: a throw means "report again"
+  }
+
+  sync(opts = {}) {
+    const run = this.queue.then(() => this.syncOnce(opts));
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  async syncOnce({ onBatch } = {}) {
+    const batches = (await this.listBatches(this.rollupId)).sort(order);
     let ledger = ledgerFrom(this.final.ledger);
     let links = new Map(this.final.links);
     let inboxEnd = this.final.inboxEnd;
@@ -110,18 +131,15 @@ export class Replayer {
       if (b.submittedAt <= this.final.lastSubmittedAt) continue;
       const key = batchKey(b);
       if (isRejected(b.status)) {
-        const fresh = !this.verdicts.has(key) || this.verdicts.get(key).status !== b.status;
         let own = this.verdicts.get(key) ?? {};
         // Rejected before we got to it (another watchtower was faster): re-execute anyway, so the
         // log says whether our replay agrees with the chain's verdict.
-        if (fresh && own.valid === undefined) own = await this.check(b, ledger, links).catch(() => ({}));
+        if (own.valid === undefined) own = await this.check(b, ledger, links).catch(() => ({}));
         this.verdicts.set(key, { ...own, status: b.status, rejected: true });
-        if (onBatch && fresh) await onBatch(b, this.verdicts.get(key), fresh);
+        await this.report(onBatch, b, key);
         continue;
       }
       const v = await this.check(b, ledger, links);
-      const fresh = !this.verdicts.has(key);
-      const prevStatus = this.verdicts.get(key)?.status;
       this.verdicts.set(key, { ...v, status: b.status });
       if (v.valid) {
         ledger = v.ledger; links = v.links; inboxEnd = b.inboxEnd;
@@ -139,7 +157,7 @@ export class Replayer {
       } else {
         canAdvance = false; // a fraudulent batch is never applied; later ones are judged on the honest state
       }
-      if (onBatch && (fresh || prevStatus !== b.status)) await onBatch(b, this.verdicts.get(key), fresh);
+      await this.report(onBatch, b, key);
     }
     this.save();
     // A batch our replay proved wrong that the chain still lists as standing (judged on this

@@ -45,10 +45,12 @@ This document lists what we protect, against whom, how, and what we do **not** p
   after the check succeeded; a fraudulent batch is never applied, so later batches are judged on
   the honest state.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
-- **Live result:** we published two wrong roots on `bergwacht-1`. Independent testnet
-  watchtowers proved them wrong one and two blocks later (txs `3F0EBF0B…`, `A07740C7…` in
-  `evidence/ONCHAIN.md`); the chain rejected both, rolled the inbox back and slashed 1,000 QOR of
-  bond each time. Our watchtower reached the same verdict with a locally checked proof.
+- **Live result:** we published three wrong roots on `bergwacht-1` (batches 1, 2 and 5). Three
+  different independent testnet watchtowers proved them wrong one or two blocks later (txs
+  `3F0EBF0B…`, `A07740C7…`, `198EA429…` in `evidence/ONCHAIN.md`); the chain rejected each,
+  rolled the inbox back and slashed 1,000 QOR of bond each time. Our watchtower reached the same
+  verdict with a locally checked proof; with `watch --subscribe` the event for batch 5 arrived in
+  its own block, and the chain had rejected it in the next one before our challenge went out.
 - **Rejected batches are not listed** by the chain's batch query, and a rejected batch's index is
   reused by the next submission. The watchtower fills listing gaps with direct queries and keys
   verdicts by `index@submission height`, so neither hides a batch from it.
