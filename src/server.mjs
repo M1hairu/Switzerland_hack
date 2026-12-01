@@ -73,10 +73,10 @@ export function boardView(raw) {
   const rows = (raw.rows ?? []).map((r) => {
     const pruned = /history pruned/.test(r.note ?? "");
     const state = pruned ? "pruned" : r.note ? "skipped" : r.fraud > 0 || r.ok === false ? "fraud" : "verified";
-    return { rollup: r.rollup, state, pruned, note: r.note ?? null, posts: r.posts ?? null, lag: r.lag ?? null, batches: r.batches ?? null, verified: r.verified ?? null, fraud: r.fraud ?? null, lastBatchAgo: r.lastBatchAgo ?? null };
+    return { rollup: r.rollup, state, pruned, noBatches: !r.note && r.batches === 0, note: r.note ?? null, posts: r.posts ?? null, lag: r.lag ?? null, batches: r.batches ?? null, verified: r.verified ?? null, fraud: r.fraud ?? null, lastBatchAgo: r.lastBatchAgo ?? null };
   });
   const sum = (k) => rows.reduce((n, r) => n + (r[k] ?? 0), 0);
-  return { at: raw.at ?? null, height: raw.height ?? null, rows, totals: { rollups: rows.length, verified: sum("verified"), fraud: sum("fraud"), pruned: rows.filter((r) => r.pruned).length } };
+  return { at: raw.at ?? null, height: raw.height ?? null, rows, totals: { rollups: rows.length, reexecuted: rows.filter((r) => r.state === "verified" || r.state === "fraud").length, pruned: rows.filter((r) => r.pruned).length, skipped: rows.filter((r) => r.state === "skipped").length, verified: sum("verified"), fraud: sum("fraud") } };
 }
 const BOARD_FILE = path.join(ROOT, "evidence", "network-board.json");
 export function boardResponse(file = BOARD_FILE) {
