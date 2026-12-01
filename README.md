@@ -33,9 +33,12 @@ What to expect:
 - `verify`: the settlement receipt of batch 0 checked against the chain (anchor on chain, creator's
   ML-DSA-87 key read from the chain, signature, chain id). Change one hex digit of `stateRoot` in a
   copy of the file and it says NOT VALID.
-- `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment with Travel
-  Rule data): the content key matches the on-chain commitment, the body decrypts, and it binds to
-  the L2 transfer that follows it. No ML-KEM secret key is in the ticket.
+- `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment): prints
+  `VALID` with six ticks (post on chain, content key matches the on-chain commitment, body
+  decrypts, bound to the next L2 transfer, same wallet, amount and payee), then the disclosed line
+  `RF18539007547034 · ana → ben · 0.03 QOR (transfer)`, the note, and the three auditor addresses
+  it was sealed to. It prints no separate Travel Rule fields beyond that. No ML-KEM secret key is
+  in the ticket.
 - `check-settlement`: read-only `eth_call`s to BergwachtSettlement on QoreChain's EVM (chain id 9800):
   the real batch-0 anchor is accepted (ML-DSA-87 via the `pqcVerify` precompile), the same anchor
   with one bit of the root flipped reverts `BadAnchorSignature`, and the root the contract stored
@@ -45,6 +48,18 @@ What to expect:
   transaction, so there is no transaction to link.
 - The older ticket `evidence/ticket-setoff-1-3217.json` (shared rollup `setoff-1`, ~3,200 posts) also
   checks VALID but replays that rollup's history first: ~2.5 min.
+
+**No Node at all:** [`web/verify.html`](web/verify.html) runs the same two checks in a browser tab.
+Drop a `receipt-*.json` or `ticket-*.json` (or pick one of ours, or pass `?file=`); the page reads
+QoreChain's public REST endpoint from your browser (it allows CORS, so no server of ours is involved)
+and shows each check VALID / NOT VALID, which reads it made, and a *flip one bit* button that changes
+one hex digit of the state root or content key and re-checks: NOT VALID. A ticket reads only its two
+posts by inbox sequence, so the `setoff-1` ticket takes ~1 s there. The page loads
+`web/verify/verify.js`, the committed esbuild bundle of `src/verify-core.mjs` (rebuild:
+`node scripts/build-web.mjs`); `test/web-verify.test.mjs` runs that bundle and the CLI on the same
+recorded chain responses and requires the same per-check result. If the endpoint ever refuses a
+browser, the page falls back to the dashboard's same-origin read-only proxy `/rpc/rest/…` and says
+so per read; through the proxy you trust our host to forward the chain's answers unchanged.
 
 ## Live on the testnet
 
@@ -215,10 +230,12 @@ bw rotate auditor                          # new ML-KEM-1024 key on chain; old p
 bw pay ana ben 0.05 --ref X --stale-auditor   # the watchtower flags it STALE
 bw qday                                    # a stolen secp256k1 key moves nothing
 
-bw board                                   # re-execute every based rollup on the testnet (read-only; the committed
+bw board                                   # ~9 min (measured 530 s); re-execute every based rollup on the testnet (read-only; the committed
                                            #   evidence/network-board.json lists other teams' rollups as net-NN)
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
+
+ExitVault, instant-exit and exit-relayer are modules with tests, not deployed and not in the CLI.
 
 `bw demo` runs pay → exit → peek → audit → batch → status in one go.
 
@@ -278,6 +295,8 @@ src/escape.mjs        escape hatch: when the watchtower takes over batching
 src/lifecycle.mjs     payment stages: posted → in batch → final → withdrawn
 src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
 src/disclose.mjs      disclosure tickets: make and check against the chain
+src/inbox-read.mjs    inbox posts out of chain txs + the accumulator check (CLI and browser share it)
+src/verify-core.mjs   browser verifier: receipt and ticket checks, read routing (bundled to web/verify/)
 src/compliance.mjs    RF reference (ISO 11649), Travel Rule (IVMS101), camt.054 XML (ISO 20022)
 config/               fictional Travel Rule profiles for ana and ben
 src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
@@ -285,6 +304,8 @@ contracts/            BergwachtSettlement.sol (pqcVerify, pqcKeyStatus, SHA-256 
 media/                cover, demo-video builder (scenes from real command output)
 src/server.mjs        local dashboard API (127.0.0.1 only)
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
+web/verify.html       verify a receipt or ticket in the browser; web/verify/verify.js is its bundle
+scripts/build-web.mjs builds web/verify/verify.js (esbuild, dev only)
 test/                 node:test suite (offline)
 evidence/             settlement receipts anyone can verify
 THREAT_MODEL.md       assets, actors, 19 threats, residual risks

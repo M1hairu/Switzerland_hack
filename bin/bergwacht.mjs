@@ -7,6 +7,7 @@
 // Testnet only. Built on @qorechain/rdk; the rollup lifecycle follows QoreChain's Workshop 4
 // example (github.com/qorechain/build-before-qday, Apache-2.0).
 
+import { balanceLines } from "../src/status-view.mjs";
 import { writeFileSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,7 +21,7 @@ import {
   DIR, CHAIN, EXPLORER, rdk, rest, c, short, qor, sleep, ROLES, USERS, createAccount, loadAccount, hasAccount,
   kemKeys, kemKeyring, rotateKemSeed, l2Keys, connect, check, waitBlocks, state, save, rollupId, log, bytesToHex, stripAnsi,
 } from "../src/lib.mjs";
-import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash } from "../src/sealed.mjs";
+import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash, sha256 } from "../src/sealed.mjs";
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
 import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
@@ -30,7 +31,8 @@ import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
-const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only)";
+import { compareBoard, formatCompare, boardRoot, boardStatus } from "../src/board-compare.mjs";
+const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
 import { takeOverDecision } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
@@ -517,12 +519,8 @@ const cmds = {
     if (!all.length) console.log("  no batches yet");
     const pv = await rp.preview();
     console.log(c.b("  L2 balances") + c.d(` (replayed independently, incl. ${pv.entries.length} posts not yet in a batch)`));
-    for (const u of USERS) {
-      if (!hasAccount(u)) continue;
-      const a = pv.ledger.get(l2Keys(u).accountId);
-      const linked = pv.links.get(bytesToHex(l2Keys(u).accountId)) === addr(u);
-      console.log(`    ${u.padEnd(6)} ${qor(a.balance).padStart(14)}  nonce ${a.nonce}  ${linked ? c.g("wallet linked") : c.y("not linked: bergwacht link")}`);
-    }
+    const locals = USERS.filter(hasAccount).map((u) => ({ role: u, accountId: bytesToHex(l2Keys(u).accountId), address: addr(u) }));
+    for (const line of balanceLines({ accounts: pv.ledger.accounts(), links: pv.links, locals, qor, linked: c.g, unlinked: c.y })) console.log(line);
     const mine = Object.entries(tip.withdrawals).flatMap(([bi, ws]) => ws.filter((w) => ROLES.some((r) => hasAccount(r) && addr(r) === w.recipient)).map((w) => ({ bi, ...w })));
     if (mine.length) console.log(c.b("  our withdrawals") + "  " + mine.map((w) => `#${w.index} ${qor(w.amount)} in batch ${w.bi}`).join(", "));
     await solvency(rp, id);
@@ -846,6 +844,7 @@ const cmds = {
 
   // Network health board: re-execute every active based qledger-v1 rollup on the testnet.
   async board(...args) {
+    const idHash = (x) => Buffer.from(sha256(new TextEncoder().encode(x))).toString("hex");
     const f = flags(args);
     const maxPosts = Number(f["max-posts"] ?? 6000);
     const tip = await rest.getLatestHeight();
@@ -853,7 +852,7 @@ const cmds = {
     const rows = [];
     console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes each one`));
     for (const r of all) {
-      const row = { rollup: r.rollupId };
+      const row = { rollup: r.rollupId, idHash: idHash(r.rollupId) };
       try {
         const inbox = await rest.getInbox(r.rollupId).catch(() => null);
         if (!inbox || inbox.sequencing !== "based") { row.note = "not based (zk/private): skipped"; rows.push(row); continue; }
@@ -867,13 +866,22 @@ const cmds = {
         Object.assign(row, { batches: bs.length, verified: verified + (rp.final.lastSubmittedAt >= 0 ? 0 : 0), fraud, rejected, lastBatchAgo: last ? tip - last : null, ok: fraud === 0 });
         // batches already in the persisted final snapshot were verified in an earlier run
         row.verified = bs.filter((b) => !isRejected(b.status)).length - fraud;
+        Object.assign(row, boardRoot(bs, rp.final.batchIndex)); // the chain's own root for that batch; verified batches matched it
       } catch (e) {
         // never let an error message carry the rollup id into the committed evidence
         row.note = /no longer holds/.test(e.message) ? "history pruned by the node: cannot re-execute from genesis" : e.message.split(r.rollupId).join("<rollup>").slice(0, 80);
       }
       rows.push(row);
-      const st = row.note ? c.d(row.note) : row.fraud ? c.r(`${row.fraud} FRAUD`) : c.g(`${row.verified} batches re-executed, all roots match`);
+      const txt = boardStatus(row), st = row.fraud ? c.r(txt) : row.batches && !row.note ? c.g(txt) : c.d(txt);
       console.log(`  ${r.rollupId.padEnd(24)} ${String(row.posts ?? "").padStart(6)} posts  lag ${String(row.lag ?? "").padStart(4)}  ${st}`);
+    }
+    if (f.compare) {
+      if (f.compare === true) throw new Error("usage: bergwacht board --compare <file>");
+      const live = { rows: anonymizeBoardRows(rows) };
+      const res = compareBoard(JSON.parse(readFileSync(f.compare, "utf8")), live);
+      console.log(formatCompare(res));
+      process.exitCode = res.ok ? 0 : 1;
+      return; // read-only: the committed snapshot is not rewritten
     }
     mkdirSync(EVIDENCE, { recursive: true });
     // Other teams' rollup ids stay out of the repo: the committed snapshot names only ours and the
@@ -1131,6 +1139,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
   watchtower
     watch [--once]               re-execute every batch, prove fraud, check sealed coverage
     board [--max-posts N]        re-execute every based rollup on the testnet (evidence/network-board.json)
+    board --compare <file>       same run, read-only: diff the live board against a saved snapshot
     cheat                        the operator publishes a batch with a wrong state root
     disclose <seq> [--as role]   ticket opening ONE payment for a regulator (evidence/ticket-*.json)
     check-ticket <file>          anyone checks a ticket against QoreChain
