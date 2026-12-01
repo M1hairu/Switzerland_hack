@@ -30,7 +30,7 @@ import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { takeOverDecision } from "../src/escape.mjs";
-import { assertFinal } from "../src/settle.mjs";
+import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
@@ -791,6 +791,28 @@ const cmds = {
     save();
   },
 
+  // Read-only proof (no key, no tx): the contract accepts the real anchor, refuses a one-bit-forged root, and stores the same root.
+  async "check-settlement"(rollup, batchArg) {
+    if (!rollup || batchArg === undefined || !/^\d+$/.test(batchArg)) throw new Error("usage: bergwacht check-settlement <rollup-id> <batch>");
+    const bi = Number(batchArg);
+    const file = path.join(DIR, "settler.json"); // read directly: settler() would create a key
+    const fromFile = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).contract : null;
+    const onchain = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "evidence", "ONCHAIN.md");
+    const address = fromFile ?? (existsSync(onchain) ? contractFromOnchain(readFileSync(onchain, "utf8")) : null);
+    if (!address) throw new Error("no deployed BergwachtSettlement found (settler.json or evidence/ONCHAIN.md)");
+    assertFinal(bi, await rest.getBatch(rollup, bi).catch(() => null));
+    const r = await buildSettlementReceipt(rdk, rollup, bi);
+    const args = attestArgs(r, qorToEvm(r.creator));
+    const from = "0x0000000000000000000000000000000000000000"; // eth_call needs no signature
+    const res = await checkSettlement({ client: publicClient, address, abi: ARTIFACT().abi, args, from });
+    console.log(`  contract ${address}   ${rollup} batch ${bi} (final)   root ${short(r.stateRoot)}   read-only eth_call, no key, no tx`);
+    console.log(res.accepted ? `  ${c.g("✓")} accepted: the contract takes the real anchor (ML-DSA-87 via pqcVerify)` : `  ${c.r("✗")} real anchor refused: ${res.acceptError}`);
+    console.log(res.forgedRevertedAsExpected ? `  ${c.g("✓")} forged: reverts BadAnchorSignature (one bit of the root flipped)` : `  ${c.r("✗")} forged root: ${res.forgedReverted ? `reverted with ${res.forgedError}, not BadAnchorSignature` : "ACCEPTED (should not happen)"}`);
+    console.log(!res.stored ? `  ${c.y("-")} stored root: none yet (batch not attested on this contract; run bergwacht settle)`
+      : res.storedMatches ? `  ${c.g("✓")} stored root ${short(res.storedRoot)} equals the chain's root` : `  ${c.r("✗")} stored root ${short(res.storedRoot)} differs from the chain's ${short(`0x${r.stateRoot}`)}`);
+    if (!res.accepted || !res.forgedRevertedAsExpected || (res.stored && !res.storedMatches)) process.exitCode = 1;
+  },
+
   // Prove an L2 balance to the contract: a qledger-v1 witness against the attested root.
   async prove(user = "ben", atLeastArg) {
     const id = rollupId();
@@ -1106,6 +1128,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
   evm (BergwachtSettlement)
     evm-setup [QOR]              fund the unified EVM account, register its ML-DSA-87 key
     deploy                       deploy the contract through a hybrid-opened EVM window
+    check-settlement <rollup> <batch>  read-only: contract accepts the real anchor, refuses a forged root
     settle [batch]               attest a batch anchor on the EVM (pqcVerify + pqcKeyStatus)
     prove <user> [atLeast]       prove an L2 balance against the attested root (SHA-256 witness)
   q-day
