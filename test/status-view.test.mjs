@@ -40,3 +40,9 @@ test("foreign account linked to a wallet shows the short address", () => {
   const [l] = balanceLines({ accounts: [acct(3, 1n)], links, locals: [], ...fmt });
   assert.match(l, /qor1abcd/);
 });
+
+test("local role whose account is not on the ledger is skipped, not a crash", () => {
+  const l = balanceLines({ accounts: [acct(2, 4n)], links: new Map(), locals: [{ role: "ana", accountId: hex(1), address: "a" }], ...fmt });
+  assert.equal(l.length, 1);
+  assert.match(l[0], /4 qor/);
+});
