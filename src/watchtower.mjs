@@ -20,6 +20,7 @@ import { batchEntries, accAt, entriesBetween } from "./inbox.mjs";
 import { replayDetailed } from "./replay.mjs";
 
 import { isFinal, isRejected } from "./lifecycle.mjs";
+import { standingFraud } from "./escape.mjs";
 export { isFinal, isRejected };
 const order = (a, b) => a.submittedAt - b.submittedAt || a.batchIndex - b.batchIndex;
 export const batchKey = (b) => `${b.batchIndex}@${b.submittedAt}`;
@@ -143,8 +144,7 @@ export class Replayer {
     this.save();
     // A batch our replay proved wrong that the chain still lists as standing (judged on this
     // sync's listing, so a rejected index the chain has since reused does not linger).
-    const standingFraud = batches.some((b) => !isRejected(b.status) && this.verdicts.get(batchKey(b))?.valid === false);
-    this.tip = { ledger, links, inboxEnd, withdrawals, pending, ourBatches, ledgerAt, standingFraud };
+    this.tip = { ledger, links, inboxEnd, withdrawals, pending, ourBatches, ledgerAt, standingFraud: standingFraud(batches, this.verdicts, batchKey) };
     return this.tip;
   }
 

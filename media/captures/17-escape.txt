@@ -8,3 +8,4 @@
   batch 4: 2 posts re-executed, root d4d9e8a9…0a90841c [32mmatches[0m[36m  (2 of ours)[0m
     [32m1/1 of our payments sealed and bound, 1 open to the auditor's current key[0m
 [2m  escape hatch: nothing pending[0m
+  (note: the program printed "anchor signed with ML-DSA-87" on the batch-4 line at 21:40; corrected after the run to "unanchored" — the chain shows anchor_signature null, THREAT_MODEL T18)

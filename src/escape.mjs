@@ -22,3 +22,8 @@ export function takeOverDecision({ head, consumed, oldestPendingHeight, tipHeigh
   if (waited < stallBlocks) return { takeOver: false, reason: `operator has ${stallBlocks - waited} more blocks` };
   return { takeOver: true, reason: `posts #${consumed + 1}..#${head} unbatched for ${waited} blocks (limit ${stallBlocks})` };
 }
+
+/** Is a batch our replay proved wrong still standing in the chain's current listing? */
+export function standingFraud(batches, verdicts, keyOf) {
+  return batches.some((b) => !/REJECT/i.test(String(b.status)) && verdicts.get(keyOf(b))?.valid === false);
+}
