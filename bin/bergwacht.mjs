@@ -111,7 +111,7 @@ async function solvency(rp, id, quiet = false) {
     const line = solvencyLine(s, qor);
     if (quiet && line === lastSolvency) return;
     lastSolvency = line;
-    console.log(`  ${s.ok ? c.g(line) : c.r(line)}`);
+    console.log(`  ${s.unknown ? c.d(line) : s.ok ? c.g(line) : c.r(line)}`);
     if (!s.ok) log({ kind: "solvency-breach", rollup: id, escrow: String(s.escrow), liabilities: String(s.liabilities) });
   } catch (e) { console.log(c.d(`  (solvency check failed: ${e.message.slice(0, 100)})`)); }
 }
@@ -377,7 +377,7 @@ const cmds = {
     const id = rollupId();
     const r = await rest.getRollup(id);
     console.log(c.b(`rollup ${id}`) + `${shared() ? c.cy("  (shared: hosted by another operator)") : ""}  ${r.status.replace("ROLLUP_STATUS_", "").toLowerCase()}, ${r.settlementMode.replace("SETTLEMENT_MODE_", "").toLowerCase()}, challenge window ${r.challengeWindowSec ?? 3600} s`);
-    console.log(`  operator ${r.creator}   stake ${qor(r.stakeAmount)}   withdrawals pool ${qor(r.escrowBalance)}`);
+    console.log(`  operator ${r.creator}   stake ${qor(r.stakeAmount)}   stake-side pool ${qor(r.escrowBalance)}`);
     const inbox = await rest.getInbox(id);
     console.log(`  inbox: ${inbox.headSequence} posts, ${inbox.consumedSequence} settled in batches${shared() ? c.d(`  (ours since #${sinceSeq() + 1})`) : ""}`);
     const rp = replayer(id);

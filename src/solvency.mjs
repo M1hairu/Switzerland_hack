@@ -32,21 +32,41 @@ export function checkSolvency({ escrow, accounts, withdrawals, paid }) {
 
 /** `solvency: escrow X ≥ liabilities Y` or a breach line; `fmt` turns uqor into text. */
 export function solvencyLine(s, fmt = String) {
+  if (s.unknown) return "solvency: unknown (this node does not report the rollup's deposit_pool)";
   const detail = `balances ${fmt(s.balances)} + unpaid withdrawals ${fmt(s.unpaid)}`;
   return s.ok
     ? `solvency: escrow ${fmt(s.escrow)} ≥ liabilities ${fmt(s.liabilities)} (${detail})`
     : `SOLVENCY BREACH: escrow ${fmt(s.escrow)} < liabilities ${fmt(s.liabilities)}, short by ${fmt(-s.margin)} (${detail})`;
 }
 
+const ROLLUP_PATH = (id) => `/qorechain/rdk/v1/rollup/${encodeURIComponent(id)}`;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /**
  * Read the chain and our replay, then check. The replay is the state after every post the chain
  * has seen (`preview`), so deposits and exits not yet in a batch count on both sides.
- * @param {{ getRollup: Function }} rest  @param {Function} paidOut async (rest, id) → Set of paid indices
+ *
+ * The three reads (rollup, inbox/preview, withdrawal events) can land at different heights, so a
+ * deposit or exit in between would flash a false breach. A failed check is therefore repeated
+ * after `waitMs` (about two blocks) with everything re-read; only a second failure is reported.
+ * `deposit_pool` is read raw: the SDK maps a missing field to "0", which must not look like a drain;
+ * a node that does not report it gives `{ unknown: true }`.
+ * @param {{ get: Function }} rest  @param {Function} paidOut async (rest, id) → Set of paid indices
  * @param {{ sync: Function, preview: Function }} replayer
+ * @param {{ waitMs?: number, wait?: (ms:number)=>Promise<void> }} [opts]
  */
-export async function rollupSolvency(rest, replayer, rollupId, paidOut) {
-  const tip = replayer.tip ?? (await replayer.sync());
-  const [rollup, pv, paid] = await Promise.all([rest.getRollup(rollupId), replayer.preview(), paidOut(rest, rollupId)]);
-  const withdrawals = [...Object.values(tip.withdrawals).flat(), ...pv.withdrawals];
-  return checkSolvency({ escrow: rollup.depositPool, accounts: pv.ledger.accounts(), withdrawals, paid });
+export async function rollupSolvency(rest, replayer, rollupId, paidOut, { waitMs = 4000, wait = sleep } = {}) {
+  const once = async (fresh) => {
+    const tip = fresh || !replayer.tip ? await replayer.sync() : replayer.tip;
+    const [body, pv, paid] = await Promise.all([rest.get(ROLLUP_PATH(rollupId)), replayer.preview(), paidOut(rest, rollupId)]);
+    const raw = body.rollup ?? body;
+    const escrow = raw.deposit_pool ?? raw.depositPool;
+    if (escrow === undefined || escrow === null || escrow === "") return { unknown: true, ok: true };
+    const withdrawals = [...Object.values(tip.withdrawals).flat(), ...pv.withdrawals];
+    return checkSolvency({ escrow, accounts: pv.ledger.accounts(), withdrawals, paid });
+  };
+  const first = await once(false);
+  if (first.ok) return first;
+  await wait(waitMs);
+  return once(true);
 }

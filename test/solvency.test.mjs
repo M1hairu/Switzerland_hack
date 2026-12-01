@@ -55,3 +55,49 @@ test("the ledger's withdrawal counter pseudo-account is not money", () => {
   assert.equal(s.balances, 6_450_000n);
   assert.equal(s.ok, true);
 });
+
+// ---- rollupSolvency wiring, with a fake chain and a fake replayer ----
+import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
+
+const A = (...b) => ({ accounts: () => accts(...b) });
+// pool 111 = pv balances 100 + batched unpaid withdrawal 10 + unbatched withdrawal 1; a paid one (#9) and
+// decoys (escrow_balance, tip ledger) must not matter
+const fakes = (pools) => {
+  let reads = 0;
+  const rest = { get: async () => ({ rollup: { deposit_pool: pools[Math.min(reads++, pools.length - 1)], escrow_balance: "9999" } }) };
+  const rp = {
+    tip: { ledger: A(999), withdrawals: { 0: [{ index: "7", amount: "10" }, { index: "9", amount: "50" }] } },
+    sync: async () => rp.tip,
+    preview: async () => ({ ledger: A(100), withdrawals: [{ index: 8n, amount: 1n }] }),
+  };
+  return { rest, rp, reads: () => reads };
+};
+const paidOut = async () => new Set(["9"]);
+const noWait = { wait: async () => {} };
+
+test("rollupSolvency reads deposit_pool, the replayed balances and every unpaid withdrawal", async () => {
+  const { rest, rp } = fakes(["111"]);
+  const s = await rollupSolvency(rest, rp, "r", paidOut, noWait);
+  assert.deepEqual([s.escrow, s.balances, s.unpaid, s.liabilities, s.ok], [111n, 100n, 11n, 111n, true]);
+});
+
+test("a breach caused by reads at different heights is re-checked and not reported", async () => {
+  const { rest, rp, reads } = fakes(["110", "111"]);
+  assert.equal((await rollupSolvency(rest, rp, "r", paidOut, noWait)).ok, true);
+  assert.equal(reads(), 2);
+});
+
+test("a breach that survives the re-check is reported", async () => {
+  const { rest, rp } = fakes(["110", "110"]);
+  const s = await rollupSolvency(rest, rp, "r", paidOut, noWait);
+  assert.equal(s.ok, false);
+  assert.equal(s.margin, -1n);
+});
+
+test("a node without deposit_pool is unknown, not a breach", async () => {
+  const { rp } = fakes(["111"]);
+  const rest = { get: async () => ({ rollup: { escrow_balance: "9999" } }) };
+  const s = await rollupSolvency(rest, rp, "r", paidOut, noWait);
+  assert.equal(s.unknown, true);
+  assert.match(solvencyLine(s), /unknown/);
+});
