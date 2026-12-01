@@ -66,6 +66,8 @@
   td .what { font-family: var(--serif); font-style: italic; font-size: 15.5px; }
   .reads td { font-size: 12.5px; padding: 5px 10px 5px 0; }
   .reads td.path { font-family: var(--mono); word-break: break-all; color: var(--mute); }
+  .warn { border: 1px solid var(--coral); border-radius: 4px; padding: 8px 12px; margin: 0 0 14px; color: var(--coral); font-size: 13.5px; }
+  .warn p { margin: 2px 0; }
   .reason { border-left: 1px solid var(--coral); padding: 2px 0 2px 12px; margin-top: 14px; }
   .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; align-items: center; }
   .disclosed { margin-top: 18px; }
@@ -122,6 +124,7 @@
   </section>
 
   <section id="out" class="hidden" aria-live="polite">
+    <div id="warn" class="warn hidden" role="alert"></div>
     <div class="verdict">
       <span class="big" id="verdict"></span>
       <span id="title" class="label"></span>
@@ -155,7 +158,7 @@
 </main>
 
 <script type="module">
-import { verifyFile, flipOneDigit, kindOf, DEFAULT_REST, DEFAULT_PROXY_REST } from "./verify/verify.js";
+import { verifyFile, flipOneDigit, kindOf, endpointWarnings, DEFAULT_REST, DEFAULT_PROXY_REST } from "./verify/verify.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -191,6 +194,28 @@ function showFields(file) {
   }).join("");
 }
 
+function currentWarnings() {
+  return endpointWarnings({ rest: $("rest").value, proxyRest: $("proxy").value, mode: $("mode").value });
+}
+
+function showWarnings() {
+  const w = currentWarnings();
+  const box = $("warn");
+  box.replaceChildren(...w.map((t) => { const p = document.createElement("p"); p.textContent = t; return p; }));
+  box.classList.toggle("hidden", w.length === 0);
+  const sum = $("readsum");
+  const old = $("readwarn");
+  if (old) old.remove();
+  if (w.length) {
+    const s = document.createElement("strong");
+    s.id = "readwarn"; s.className = "bad";
+    s.textContent = `Non-default endpoint: ${w.join(" ")} `;
+    sum.prepend(s);
+  }
+}
+for (const id of ["rest", "proxy", "mode"]) { $(id).addEventListener("input", showWarnings); $(id).addEventListener("change", showWarnings); }
+showWarnings();
+
 function showReads(reads) {
   const answered = reads.filter((r) => r.status !== 0);
   const viaProxy = answered.filter((r) => r.route === "proxy").length;
@@ -206,6 +231,7 @@ function showReads(reads) {
   $("reads").tBodies[0].innerHTML = reads.map((r) =>
     `<tr><td>${esc(r.route)}</td><td class="${r.status === 200 ? "" : r.status === 0 ? "bad" : "skip"}">${r.status === 0 ? `refused: ${esc(r.error)}` : r.status}</td><td>${r.ms}</td><td class="path">${esc(decodeURIComponent(r.path))}</td></tr>`).join("");
   $("readsec").classList.remove("hidden");
+  showWarnings();
 }
 
 function showResult(r) {
