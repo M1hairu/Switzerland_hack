@@ -106,10 +106,12 @@ test("boardView totals split the rows: re-executed, pruned, skipped, seen", () =
   assert.equal(t.reexecuted + t.pruned + t.skipped, t.rollups);
 });
 
-test("the real snapshot: 13 re-executed of 21 seen, 5 pruned, 3 skipped", async () => {
+// Invariants, not fixed numbers: a new `bergwacht board` run must not break `npm test` (review of PR #52).
+test("the real snapshot: totals partition the rows, roots checked never exceed re-executed", async () => {
   const { readFileSync } = await import("node:fs");
   const t = boardView(JSON.parse(readFileSync(new URL("../evidence/network-board.json", import.meta.url), "utf8"))).totals;
-  assert.deepEqual([t.rollups, t.reexecuted, t.pruned, t.skipped], [21, 13, 5, 3]);
+  assert.equal(t.reexecuted + t.pruned + t.skipped, t.rollups);
+  assert.ok(t.rootsChecked <= t.reexecuted);
 });
 
 test("a re-executed rollup with 0 batches is flagged noBatches, one with batches is not", () => {
@@ -117,4 +119,7 @@ test("a re-executed rollup with 0 batches is flagged noBatches, one with batches
   assert.equal(v.rows[0].noBatches, true);
   assert.equal(v.rows[0].state, "verified");
   assert.equal(v.rows[1].noBatches, false);
+  // re-executed counts both; roots were compared only where there was a batch
+  assert.equal(v.totals.reexecuted, 2);
+  assert.equal(v.totals.rootsChecked, 1);
 });
