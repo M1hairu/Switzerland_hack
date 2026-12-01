@@ -28,6 +28,7 @@ test("a 64-hex tx hash stays only when the caller lists it in publicHex", () => 
   assert.equal(redact(line, { publicHex: [] }), "posted tx [redacted]");
   assert.equal(redact(line, { publicHex: [TX] }), line);
   assert.equal(redact(line, { publicHex: [`0x${TX.toUpperCase()}`] }), line);
+  assert.equal(redact(`tx ${TX.toUpperCase()}`, { publicHex: [TX] }), `tx ${TX.toUpperCase()}`);
 });
 
 test("every listed public hash stays and an unlisted 64-hex run does not", () => {
