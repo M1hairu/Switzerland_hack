@@ -19,9 +19,18 @@ qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4
 qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q
 qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4
 qor1gxqtj9am0xkzyjuvcweaecrdyhnjp6muwm7c6h
+```
+
+**Teammate's addresses: paste only after he confirms they are his.** Nothing in the repository ties
+them to the team yet. They come from his posts and deposit on `bergwacht-1` and the two accounts he
+funded:
+
+```
 qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh
 qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp
 qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh
+qor1tnl4tx0tgvnr8grk8g09vs5el79jycwm3u7pcp
+qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e
 ```
 
 | Address | Role | Proof (explorer) |
@@ -32,12 +41,14 @@ qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh
 | `qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q` | ana: payer | [375D7F19E3…](https://explore.qore.network/qorechain-diana/tx/375D7F19E3CB67ACE15878A70EEF27931E3897E3FAD07CBFF0BEB04E1FF9F719) (MsgRegisterKEMKey) |
 | `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` | ben: payee | [00844077E8…](https://explore.qore.network/qorechain-diana/tx/00844077E8F3565A70F1829356B3A1F599F952D27F05BA10D06C8FF68FF02A16) (MsgRegisterKEMKey) |
 | `qor1gxqtj9am0xkzyjuvcweaecrdyhnjp6muwm7c6h` | EVM settler (unified with `0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C`) | [FDE04B6B8C…](https://explore.qore.network/qorechain-diana/tx/FDE04B6B8C2E1F6F8F3DE9689F81BE1B4E33E23C72B11275811C583C64F7EAA6) (MsgRegisterPQCKeyV2) |
-| `qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh` | teammate: posts on `bergwacht-1` (shared mode) | [4E48826386…](https://explore.qore.network/qorechain-diana/tx/4E488263868EACEC504C907FE7600E463B78C591A5E6C56727D172A771EE5F6C) (MsgPostRollupData) |
-| `qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp` | teammate: posts on `bergwacht-1` | [11E9AB4974…](https://explore.qore.network/qorechain-diana/tx/11E9AB49748E2A4F17942984C93E9FF09DBF24F4AC7F8D858375B42E84AC1D03) (MsgPostRollupData) |
-| `qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh` | teammate: deposit into `bergwacht-1` | [ABA4A629C0…](https://explore.qore.network/qorechain-diana/tx/ABA4A629C05370B7B94078FE50CE677B5591F1E32687D66F7EC377289DEED55E) (MsgDepositToRollup) |
+| `qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh` | teammate (to confirm): posts on `bergwacht-1` (shared mode) | [4E48826386…](https://explore.qore.network/qorechain-diana/tx/4E488263868EACEC504C907FE7600E463B78C591A5E6C56727D172A771EE5F6C) (MsgPostRollupData) |
+| `qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp` | teammate (to confirm): posts on `bergwacht-1` | [11E9AB4974…](https://explore.qore.network/qorechain-diana/tx/11E9AB49748E2A4F17942984C93E9FF09DBF24F4AC7F8D858375B42E84AC1D03) (MsgPostRollupData) |
+| `qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh` | teammate (to confirm): deposit into `bergwacht-1` | [ABA4A629C0…](https://explore.qore.network/qorechain-diana/tx/ABA4A629C05370B7B94078FE50CE677B5591F1E32687D66F7EC377289DEED55E) (MsgDepositToRollup) |
+| `qor1tnl4tx0tgvnr8grk8g09vs5el79jycwm3u7pcp` | teammate (to confirm): funded by `qor1ky88…` | [AD359ADE6D…](https://explore.qore.network/qorechain-diana/tx/AD359ADE6DA133E6A33DF91530F77E051AA1F2953FDD699CE1A2DF25364CF46A) (MsgSend to it) |
+| `qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e` | teammate (to confirm): funded by `qor1ky88…` | [808EF01B20…](https://explore.qore.network/qorechain-diana/tx/808EF01B2058BC4D348FFA7A547BFCB26717F0B997FD180E22EE967D26D8D4C6) (MsgSend to it) |
 
-The three teammate addresses come from the `bergwacht-1` inbox (posts #25–#29, heights
-11111522–11111537). **The teammate should confirm they are his** before they go on the page.
+The teammate addresses come from the `bergwacht-1` inbox (posts #25–#29, heights
+11111522–11111537) and from the two transfers out of `qor1ky88…` (heights 11111481 and 11111484).
 
 **Contracts on QoreChain's EVM** (chain id 9800): BergwachtSettlement
 `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy tx
@@ -75,14 +86,16 @@ nobody can attach a note to someone else's payment. Seven binding rules are each
 
 Live on testnet as `bergwacht-1`:
 
-- **Watchtower.** It re-executes every batch from the chain on its own machine. When an operator
-  published wrong roots, the chain rejected them (three rejections, in `evidence/ONCHAIN.md`).
-- **Escape hatch.** When the operator stalled, the watchtower submitted batches itself, and they
-  reached finality.
+- **Watchtower.** It re-executes every batch from the chain on its own machine. In a drill our
+  operator published three wrong roots on purpose. Independent challengers got all three rejected
+  and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`). Our own
+  challenge was ready but not needed.
+- **Escape hatch.** When the operator stalled, the watchtower submitted batches 3, 4 and 6 itself.
+  All three are `finalized` on chain (heights 11112359, 11112437 and 11113415).
 - **Disclosure ticket.** It opens exactly one payment for a regulator. The other payments stay
   sealed.
-- **Q-Day drill.** With a stolen classical key, the chain still refuses both a transfer and an
-  inbox post.
+- **Q-Day drill.** With a stolen classical key, the chain still refuses a transfer and an inbox
+  post. The inbox post was tried on the shared rollup `setoff-1`.
 - **EVM settlement contract.** It checks the batch anchor's ML-DSA-87 signature with the
   `pqcVerify` precompile.
 - **Network board.** It re-executes every based `qledger-v1` rollup on the testnet. *(live:
@@ -114,11 +127,12 @@ the README.
   - Hooks refuse edits outside a taken issue. `main` is protected.
   - A jury agent scores the repository from its artifacts, and its findings become issues.
   - Reviews caught real bugs before merge, each with a red test and a fix commit (`AI_USAGE.md`).
-  - Two people and their agent sessions worked in parallel, coordinating through issue comments.
+  - The team's people and their agent sessions worked in parallel, coordinating through issue comments.
 - **Tests.** *(live: `npm test`)* offline tests for sealing, binding, replay, the watchtower, the
   escape hatch, solvency and the CBOM. Mutation passes run on the guards. The red-team runner
   counts attacks, controls, static checks and model checks separately.
-- **Honest limits.** These are in the README and in THREAT_MODEL residuals:
+- **Honest limits.** These are stated in the repository (README, THREAT_MODEL residuals, code
+  comments):
   - Batches submitted by the escape hatch carry no PQC anchor.
   - The `attest` contract is permissionless.
   - The camt.054 export is not validated against the XSD.
@@ -126,8 +140,9 @@ the README.
 
 ## Form checklist
 
-- Category: **Protocol Builders**. Special awards: **Quantum Campus** (all members are students)
-  and **AI-Native** (`AI_USAGE.md` in the repository).
+- Category: **Protocol Builders**. Special awards: **AI-Native** (`AI_USAGE.md` in the
+  repository) and **Quantum Campus**, only if every member is a student. You confirm that; the
+  repository cannot.
 - Repository: public, Apache-2.0 (`LICENSE`), README, cover image (`media/cover.png`, 1920×1080).
 - Video: up to 3 minutes. It is recorded last, once everything else is final.
 - Kits and network features to tick: rdk (optimistic rollup, `qledger-v1`, based sequencing),
