@@ -138,9 +138,10 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   the attacker's key. The watchtower shows every rotation, but cannot tell an honest rotation from
   a malicious one.
 - **Residual (STALE check):** the chain's KEM registry serves only the current key, with no history
-  by height. The watchtower therefore resolves STALE against the current key and the rotations it
-  recorded itself (`state.rotations`). That covers the drill's single rotation, but not a history
-  of several rotations made by someone else.
+  by height. The watchtower flags a post as STALE only when it is sealed to a key that the
+  watchtower itself recorded as retired (`state.rotations`) and the post lands at or after the
+  current key's registration height (`bin/bergwacht.mjs:998-999`). That covers the drill's single
+  rotation. A post sealed to an intermediate key between two rotations is not flagged.
 
 ### T9. Data availability of instructions
 
