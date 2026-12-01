@@ -101,3 +101,10 @@ test("a node without deposit_pool is unknown, not a breach", async () => {
   assert.equal(s.unknown, true);
   assert.match(solvencyLine(s), /unknown/);
 });
+
+test("the re-check waits about two blocks (4 s) first", async () => {
+  const { rest, rp } = fakes(["110", "111"]);
+  const waited = [];
+  await rollupSolvency(rest, rp, "r", paidOut, { wait: async (ms) => waited.push(ms) });
+  assert.deepEqual(waited, [4000]);
+});
