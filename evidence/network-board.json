@@ -1,7 +1,7 @@
 {
-  "at": "2026-12-01T23:17:37.108Z",
-  "height": 11113939,
-  "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only)",
+  "at": "2026-12-01T23:22:20.501Z",
+  "height": 11114149,
+  "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch",
   "rows": [
     {
       "rollup": "net-01",
@@ -24,10 +24,10 @@
       "verified": 8,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 2350,
+      "lastBatchAgo": 2560,
       "ok": true,
-      "rootBatch": 6,
-      "stateRoot": "6696e434b0845359985dca4d3b48613ff8334987bbefc9b514ec5271be49b845"
+      "rootBatch": 7,
+      "stateRoot": "4c769058fedfd8a750775b25673acc7e92eeee90b37686656ebfea555cb9f4b6"
     },
     {
       "rollup": "net-02",
@@ -38,10 +38,10 @@
       "verified": 2,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 75,
+      "lastBatchAgo": 285,
       "ok": true,
       "rootBatch": 0,
-      "stateRoot": "8252c13f9ce6525d4d6ae4b6c66eda78fcb2e0a3f625ba9134e8333cc8f990eb"
+      "stateRoot": "a5b5e8bc2674f8b1962daf27cf796422aebb2cd062df33ade71f49d3793e8996"
     },
     {
       "rollup": "net-03",
@@ -62,10 +62,10 @@
       "verified": 6,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 5482,
+      "lastBatchAgo": 5692,
       "ok": true,
       "rootBatch": 5,
-      "stateRoot": "fd1e1bbacc378e635bcdb6829d41b6d76fcca5ae276396e34af7ef4b69925f16"
+      "stateRoot": "35149ea1be379edac0e1c84b75e7b1987f144170713ac44ba4fabc48e3d64d83"
     },
     {
       "rollup": "net-06",
@@ -76,10 +76,10 @@
       "verified": 2,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 221194,
+      "lastBatchAgo": 221404,
       "ok": true,
       "rootBatch": 1,
-      "stateRoot": "064869b57de5cfa8d71457b19405b3241e8d8f1f738b34ef453ab757210dc3bd"
+      "stateRoot": "a2bb7f20f22d0bd7331f869c6834e057f20b4dbe8bc100a0651bc94caa5f05c5"
     },
     {
       "rollup": "net-07",
@@ -90,10 +90,10 @@
       "verified": 123,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 14012,
+      "lastBatchAgo": 14222,
       "ok": true,
       "rootBatch": 122,
-      "stateRoot": "d852e716e7eb44bc1c397c80df99c0c1470c7cd92581b8d5b9272eab9ac52df1"
+      "stateRoot": "78fad25d26c4966cee9abfc4431a4d3ebffc3356bd8b1a4bdea4303b4657a1a9"
     },
     {
       "rollup": "net-08",
@@ -104,10 +104,10 @@
       "verified": 5,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 490348,
+      "lastBatchAgo": 490558,
       "ok": true,
       "rootBatch": 4,
-      "stateRoot": "a73fe27beb3205dea880537d1ba4a6061fd5541b8417f103c7449ecefd61ccc1"
+      "stateRoot": "0ee9c485f3cd8d01f6a9de6e86a4c5999658d3d70ee1d5a0e1813d1db0b7e2a2"
     },
     {
       "rollup": "net-09",
@@ -118,10 +118,10 @@
       "verified": 1,
       "fraud": 0,
       "rejected": 1,
-      "lastBatchAgo": 260424,
+      "lastBatchAgo": 260634,
       "ok": true,
       "rootBatch": 0,
-      "stateRoot": "90c3b848513c96a0b7514327529ff5bf6f0949dfafe4b114621aa6c01505b723"
+      "stateRoot": "9c7ed4cf4ca4c21e82eef985cd0578d655081630a39a5b226a80a3c440563f00"
     },
     {
       "rollup": "net-10",
@@ -132,10 +132,10 @@
       "verified": 1,
       "fraud": 0,
       "rejected": 1,
-      "lastBatchAgo": 73601,
+      "lastBatchAgo": 73811,
       "ok": true,
       "rootBatch": 0,
-      "stateRoot": "35e3183ec9911c54538af775891502aff7ed6cbe143ef932c15c731b06af92e6"
+      "stateRoot": "060c575156d29495431d110930b499f7ef820a87992adee13638c60eb4e93b35"
     },
     {
       "rollup": "net-11",
@@ -146,10 +146,10 @@
       "verified": 4,
       "fraud": 0,
       "rejected": 1,
-      "lastBatchAgo": 19239,
+      "lastBatchAgo": 19449,
       "ok": true,
       "rootBatch": 3,
-      "stateRoot": "dd84cb52c62aa8c98e9965107acd08caa1df88013f23c358c72fee7ddcde5d65"
+      "stateRoot": "083f89c450004f65ccb70ed9ecf23a67f152ad45dcfb172eaaa12e4fa573157c"
     },
     {
       "rollup": "net-12",
@@ -167,16 +167,16 @@
       "verified": 23,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 229514,
+      "lastBatchAgo": 229724,
       "ok": true,
       "rootBatch": 22,
-      "stateRoot": "0fe0f00e1a7b4f4e02a07ce4feda87b7491ca936266e325192c53c1989e8d5d2"
+      "stateRoot": "5e9c1db5f0d5510eb17c55863572b82b750d769fd9543ac03c1b142998deffe8"
     },
     {
       "rollup": "net-14",
       "idHash": "8d693857c1c02a82fcfc98a75f9278e3c5632be0e0289e88072aa1c122867a1b",
-      "posts": 36758,
-      "lag": 18,
+      "posts": 36782,
+      "lag": 6,
       "note": ">6000 posts: skipped (use --max-posts)"
     },
     {
@@ -188,10 +188,10 @@
       "verified": 147,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 2520,
+      "lastBatchAgo": 2730,
       "ok": true,
       "rootBatch": 146,
-      "stateRoot": "275e1a2dffcbca51918428a9bdc95b0dd4b9d221f212811cb023868aead40ad9"
+      "stateRoot": "28ce26cc45d64017aa9dc03b99c86f2abc0c7c2d8a085b56a29b1975b98f2f57"
     },
     {
       "rollup": "net-15",
@@ -202,10 +202,10 @@
       "verified": 40,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 148462,
+      "lastBatchAgo": 148672,
       "ok": true,
       "rootBatch": 39,
-      "stateRoot": "8ab873d773379de99c3148769ae60649b893722c4c730b0a0eca3153d9b278e0"
+      "stateRoot": "5081c88781be732255e20f4d9bbfbb410f3054a989fa74473627c13b320e4085"
     },
     {
       "rollup": "net-16",
@@ -216,10 +216,10 @@
       "verified": 14,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 377157,
+      "lastBatchAgo": 377367,
       "ok": true,
       "rootBatch": 13,
-      "stateRoot": "a6fbadafffc3d5eff8d3ee4f01cb81cbe754f501d7d67e255dffcc9cd566eef0"
+      "stateRoot": "184a2daef5a84f184fb05c6e1ee9dfc115008cbf7d0ce1075afcf75b8b9943a0"
     },
     {
       "rollup": "net-17",
@@ -237,10 +237,10 @@
       "verified": 2,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 271767,
+      "lastBatchAgo": 271977,
       "ok": true,
       "rootBatch": 1,
-      "stateRoot": "51e8d33ae819f05264a733e935a38450a07cacba2c71625270c26779cbef4e06"
+      "stateRoot": "b75504eef6be3b86917a78af2a557c148c02be5e1f120bf58c284de64a145282"
     },
     {
       "rollup": "net-19",
