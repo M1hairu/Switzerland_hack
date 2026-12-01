@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { plan } from "../src/netting.mjs";
 
-/** Signed uqor delta per account. Gross transfers and the bilateral plan must match. */
+/** Signed uqor delta per account. An account the list never touches is 0n. */
 function signedBalances(transfers) {
   const bal = new Map();
   const add = (id, delta) => bal.set(id, (bal.get(id) ?? 0n) + delta);
@@ -10,7 +10,18 @@ function signedBalances(transfers) {
     add(t.from, -t.amountUqor);
     add(t.to, t.amountUqor);
   }
-  return Object.fromEntries([...bal.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+  return bal;
+}
+
+function assertSameBalances(gross, netted) {
+  const ids = new Set();
+  for (const t of [...gross, ...netted]) {
+    ids.add(t.from);
+    ids.add(t.to);
+  }
+  const g = signedBalances(gross);
+  const n = signedBalances(netted);
+  for (const id of ids) assert.equal(n.get(id) ?? 0n, g.get(id) ?? 0n, id);
 }
 
 test("opposite flows on one pair collapse to the absolute net in the larger direction", () => {
@@ -20,7 +31,7 @@ test("opposite flows on one pair collapse to the absolute net in the larger dire
   ];
   const netted = plan(gross);
   assert.deepEqual(netted, [{ from: "ana", to: "ben", amountUqor: 6n }]);
-  assert.deepEqual(signedBalances(netted), signedBalances(gross));
+  assertSameBalances(gross, netted);
 });
 
 test("the larger opposite flow sets the direction", () => {
@@ -36,7 +47,9 @@ test("a zero net emits nothing", () => {
     { from: "ben", to: "ana", amountUqor: 5n },
   ];
   assert.deepEqual(plan(gross), []);
-  assert.deepEqual(signedBalances(plan(gross)), signedBalances(gross));
+  assertSameBalances(gross, plan(gross));
+  assert.equal(signedBalances(gross).get("ana"), 0n);
+  assert.equal(signedBalances(gross).get("ben"), 0n);
 });
 
 test("a zero-net pair is dropped and a third party stays gross", () => {
@@ -52,7 +65,7 @@ test("a zero-net pair is dropped and a third party stays gross", () => {
     { from: "ana", to: "cara", amountUqor: 4n },
     { from: "cara", to: "ben", amountUqor: 7n },
   ]);
-  assert.deepEqual(signedBalances(netted), signedBalances(gross));
+  assertSameBalances(gross, netted);
 });
 
 test("several transfers in one direction sum before the net", () => {
@@ -74,7 +87,9 @@ test("a three-cycle stays three gross legs — bilateral, not a global clear", (
     { from: "ben", to: "cara", amountUqor: 5n },
     { from: "cara", to: "ana", amountUqor: 5n },
   ]);
-  assert.deepEqual(signedBalances(plan(gross)), { ana: 0n, ben: 0n, cara: 0n });
+  assert.equal(signedBalances(plan(gross)).get("ana"), 0n);
+  assert.equal(signedBalances(plan(gross)).get("ben"), 0n);
+  assert.equal(signedBalances(plan(gross)).get("cara"), 0n);
 });
 
 test("a self-transfer throws", () => {
@@ -97,7 +112,7 @@ test("amounts above 2^53 stay exact bigints and still conserve", () => {
   const netted = plan(gross);
   assert.deepEqual(netted, [{ from: "ana", to: "ben", amountUqor: 1n << 80n }]);
   assert.equal(typeof netted[0].amountUqor, "bigint");
-  assert.deepEqual(signedBalances(netted), signedBalances(gross));
+  assertSameBalances(gross, netted);
 });
 
 // Numerical Recipes LCG. Seed is fixed so the 30 transfers never drift.
@@ -121,7 +136,7 @@ test("fixed-seed random transfers: gross and plan leave the same signed balance 
   }
   assert.equal(gross.length, 30);
   const netted = plan(gross);
-  assert.deepEqual(signedBalances(netted), signedBalances(gross));
+  assertSameBalances(gross, netted);
   const seen = new Set();
   for (const t of netted) {
     assert.notEqual(t.from, t.to);
