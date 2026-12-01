@@ -36,6 +36,7 @@ test("already rejected by the chain: nothing sent", () => {
 test("an honest batch is never challenged, even with a good proof flag", () => {
   assert.equal(challengeDecision({ ...base, verdict: { valid: true } }).send, false);
   assert.equal(challengeDecision({ ...base, verdict: undefined }).send, false);
+  assert.equal(challengeDecision({ ...base, verdict: {} }).send, false, "no verdict either way");
 });
 
 test("a failed earlier attempt does not block a retry", () => {
