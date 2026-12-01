@@ -22,7 +22,7 @@
 
 import { createHash } from "node:crypto";
 import {
-  sealEnvelope, openEnvelope, parseEnvelope, kemKeyFingerprint, encodeQledgerTx, decodeQledgerTx,
+  sealEnvelope, openEnvelope, parseEnvelope, kemKeyFingerprint, encodeQledgerTx, decodeQledgerTx, qledgerAccountId,
   bytesToHex, hexToBytes, QLEDGER_MAX_POST_BYTES,
 } from "@qorechain/rdk";
 
@@ -125,14 +125,20 @@ export function openInstruction({ chainId, rollupId, post, member, decapsulation
 
 /**
  * Pair every sealed instruction in a list of inbox entries with its L2 transaction.
- * Rule: the instruction at position i is bound to entry i+1 when that entry is the L2 tx whose
- * SHA-256 the instruction names AND both were posted by the same address (one hybrid-signed tx).
- * @param {{poster: string, payload: Uint8Array, height?: number|bigint}[]} entries in inbox order
- * @returns {{ pairs: {i: number, post: object, txBytes: Uint8Array, poster: string}[],
- *            unbound: {i: number, post: object, reason: string}[],
- *            bareTxs: {i: number, txBytes: Uint8Array, poster: string}[] }}
+ *
+ * An instruction at position i is bound to entry i+1 only when ALL hold:
+ *   1. entry i+1 is the L2 transaction whose SHA-256 the instruction names;
+ *   2. both were posted by the same wallet (one hybrid-signed QoreChain tx);
+ *   3. that L2 transaction actually executed (a replayed copy never pairs);
+ *   4. the wallet is the one linked to the tx's L2 account by a link post
+ *      (ML-DSA-44 signature by the L2 key over the wallet address).
+ * Without `executed`/`links` (e.g. offline), rules 3 and 4 are reported as unchecked.
+ *
+ * @param {{poster: string, payload: Uint8Array}[]} entries in inbox order
+ * @param {{ executed?: boolean[], links?: Map<string,string> }} [ctx]
  */
-export function pairInstructions(entries) {
+export function pairInstructions(entries, ctx = {}) {
+  const { executed, links } = ctx;
   const pairs = [];
   const unbound = [];
   const bareTxs = [];
@@ -141,19 +147,29 @@ export function pairInstructions(entries) {
     const post = parseInstructionPost(entries[i].payload);
     if (!post) continue;
     const next = entries[i + 1];
-    if (!next) { unbound.push({ i, post, reason: "no entry after it in this range" }); continue; }
-    if (next.poster !== entries[i].poster) { unbound.push({ i, post, reason: "next entry has another poster" }); continue; }
-    if (!decodeQledgerTx(next.payload)) { unbound.push({ i, post, reason: "next entry is not an L2 transaction" }); continue; }
-    if (bytesToHex(l2TxHash(next.payload)) !== bytesToHex(post.txHash)) { unbound.push({ i, post, reason: "next L2 transaction has another hash" }); continue; }
-    pairs.push({ i, post, txBytes: next.payload, poster: entries[i].poster });
+    const poster = entries[i].poster;
+    const tx = next ? decodeQledgerTx(next.payload) : undefined;
+    let reason;
+    if (!next) reason = "no entry after it";
+    else if (next.poster !== poster) reason = "next entry has another poster";
+    else if (!tx) reason = "next entry is not an L2 transaction";
+    else if (bytesToHex(l2TxHash(next.payload)) !== bytesToHex(post.txHash)) reason = "next L2 transaction has another hash";
+    else if (executed && !executed[i + 1]) reason = "the L2 transaction did not execute (replayed or invalid)";
+    else if (links && links.get(senderId(tx)) !== poster) reason = "poster is not the wallet linked to the payer's L2 account";
+    if (reason) { unbound.push({ i, post, poster, reason }); continue; }
+    pairs.push({ i, post, txBytes: next.payload, poster, ownerChecked: Boolean(links && executed) });
     used.add(i + 1);
   }
   for (let i = 0; i < entries.length; i++) {
     if (used.has(i) || entries[i].poster.startsWith("deposit:")) continue;
-    if (decodeQledgerTx(entries[i].payload)) bareTxs.push({ i, txBytes: entries[i].payload, poster: entries[i].poster });
+    if (!decodeQledgerTx(entries[i].payload)) continue;
+    if (executed && !executed[i]) continue; // a replay or invalid tx moved nothing: not a payment
+    bareTxs.push({ i, txBytes: entries[i].payload, poster: entries[i].poster });
   }
   return { pairs, unbound, bareTxs };
 }
+
+const senderId = (tx) => bytesToHex(qledgerAccountId(tx.publicKey, tx.scheme));
 
 /** Recipients for an instruction, with their ML-KEM-1024 keys as registered on chain. */
 export async function recipientsFromChain(rest, addresses) {
