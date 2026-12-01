@@ -154,7 +154,11 @@ test('hook refuses npm ci / install in a directory whose node_modules is a symli
   const shared = join(f.dir, 'shared-node_modules');
   mkdirSync(shared);
   symlinkSync(shared, join(f.repo, 'node_modules'));
-  for (const command of ['npm ci', 'npm install', 'npm i lodash', `cd ${f.repo} && npm ci --no-audit`, 'npm uninstall x', 'npm update']) {
+  mkdirSync(join(f.repo, 'sub'));
+  for (const command of ['npm ci', 'npm install', 'npm i lodash', `cd ${f.repo} && npm ci --no-audit`, 'npm uninstall x', 'npm update',
+    // review of PR #185: subshell, flags before the subcommand, aliases, a subdirectory of the package
+    `(cd ${f.repo} && npm ci)`, `{ cd ${f.repo}; npm install; }`, 'npm --no-audit ci', `npm --prefix ${f.repo} ci`,
+    'npm clean-install', 'npm it', 'npm cit', 'npm install-test', 'npm upgrade', `cd ${f.repo}/sub && npm i`]) {
     const r = hook(f, { tool_name: 'Bash', cwd: f.repo, tool_input: { command } });
     assert.equal(r.status, 2, command);
     assert.match(r.stderr, /shared node_modules/);
