@@ -2,8 +2,19 @@
 
 **A post-quantum payment rollup on QoreChain: public settlement, sealed payment instructions, an always-on watchtower.**
 
+![Bergwacht: a post-quantum payment rollup on QoreChain](media/cover.png)
+
+- Live dashboard: https://bergwacht.5-129-231-165.sslip.io
+- Verify a receipt or ticket in your browser: https://bergwacht.5-129-231-165.sslip.io/verify.html
+
 *Bergwacht* is Swiss German for mountain rescue: the people who watch the mountain so nobody falls
 off it unseen. Here the mountain is a rollup.
+
+**The live run on testnet `qorechain-diana`** (rollup `bergwacht-1`):
+
+- **Wrong roots caught.** We published three deliberate wrong state roots. Three different independent watchtowers (challengers `qor1ua2d…`, `qor1raty…`, `qor1v5np…`) got them rejected 1–2 blocks after submission, and the operator bond was slashed 1,000 QOR each time. Our own replay agreed each time; our challenge for batch 5 was ready but not needed ([`evidence/ONCHAIN.md`](evidence/ONCHAIN.md), rows 20:17, 20:57, 21:44).
+- **Operator switched off, batching continued.** The watchtower submitted batches 3, 4 and 6 itself (unanchored, not the creator). All three are `finalized` on chain at heights 11112359, 11112437 and 11113415 (heights: [`docs/SUBMISSION.md`](docs/SUBMISSION.md); `evidence/ONCHAIN.md` lists the submissions but not finality).
+- **A stolen secp256k1 key moved nothing.** The Q-Day drill rows in `evidence/ONCHAIN.md` (19:43, 20:09): the transfer was refused and the balance untouched; the inbox post as Ana was refused on `setoff-1`.
 
 Built for **Build Before Q-Day: The QoreChain Developer Fest**, category **Protocol Builders**.
 Testnet only (`qorechain-diana`).
