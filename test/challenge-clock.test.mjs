@@ -92,6 +92,19 @@ test("a sample earlier than detect does not store a negative latency", () => {
   });
 });
 
+test("a second detect at the same timestamp is recorded", () => {
+  let t = 1000;
+  const clock = createChallengeClock({ now: () => t });
+  assert.equal(clock.detected("k", { lie: "stateRoot" }), 1000);
+  assert.equal(clock.detected("k", { lie: "withdrawalsRoot" }), 1000);
+  assert.deepEqual(clock.rows.get("k"), { detectedAt: 1000, lie: "withdrawalsRoot" });
+  t = 1100;
+  clock.broadcast("k");
+  clock.included("k");
+  assert.equal(clock.detected("k", { lie: "stateRoot" }), 1100);
+  assert.deepEqual(clock.rows.get("k"), { detectedAt: 1100, lie: "stateRoot" });
+});
+
 test("the same timestamp is accepted and latency stays zero", () => {
   let t = 1000;
   const clock = createChallengeClock({ now: () => t });
@@ -129,6 +142,32 @@ test("a backwards sample on one key does not freeze another key", () => {
   const summary = clock.summary();
   assert.equal(summary.count, 2);
   assert.equal(summary.medianMsToInclude, 500);
+  for (const row of summary.rows) {
+    if (row.msDetectToInclude != null) assert.ok(row.msDetectToInclude >= 0);
+    if (row.msDetectToBroadcast != null) assert.ok(row.msDetectToBroadcast >= 0);
+  }
+});
+
+test("a timestamp one millisecond earlier than the last sample is refused", () => {
+  let t = 1000;
+  const clock = createChallengeClock({ now: () => t });
+  clock.detected("k");
+  t = 1001;
+  clock.broadcast("k");
+  t = 1000;
+  clock.included("k");
+  clock.broadcast("k");
+  assert.equal(clock.rows.get("k").broadcastAt, 1001);
+  assert.equal(clock.rows.get("k").msDetectToBroadcast, 1);
+  assert.equal(clock.rows.get("k").includedAt, undefined);
+  assert.equal(clock.rows.get("k").msDetectToInclude, undefined);
+  t = 999;
+  assert.equal(clock.detected("k", { lie: "withdrawalsRoot" }), 1000);
+  assert.equal(clock.rows.get("k").detectedAt, 1000);
+  assert.equal(clock.rows.get("k").lie, "stateRoot");
+  assert.equal(clock.rows.get("k").broadcastAt, 1001);
+  const summary = clock.summary();
+  assert.equal(summary.medianMsToInclude, null);
   for (const row of summary.rows) {
     if (row.msDetectToInclude != null) assert.ok(row.msDetectToInclude >= 0);
     if (row.msDetectToBroadcast != null) assert.ok(row.msDetectToBroadcast >= 0);
