@@ -91,6 +91,7 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 21:44 | our challenge on batch 5 not sent: another watchtower had already proved it wrong | – |
 | 2026-12-01 21:53 | bond +1,000 QOR | [63113A92FF…](https://explore.qore.network/qorechain-diana/tx/63113A92FF91E18E87B41818EA0A97B6BE8ED6642683E80DA2B10185390E13F8) |
 | 2026-12-01 21:53 | batch 5: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [48E9AB089C…](https://explore.qore.network/qorechain-diana/tx/48E9AB089C5D8D3F66094147F35B9F7BEB377C1A67A728B874700F01DBDB349E) |
+| 2026-12-01 21:57 | ana pays ben 0.03 QOR  [sealed: RF18539007547034, Travel Rule Ana Alpenrose → Ben's Fromagerie GmbH] | [F9CAF0162F…](https://explore.qore.network/qorechain-diana/tx/F9CAF0162F75643EECFE58405122A88351EB1BE2AA6913B39C7DB0E70DA3F9D0) |
 
 ## Verify yourself
 
