@@ -29,6 +29,8 @@ import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
+import { anonymizeBoardRows } from "../src/peer-anon.mjs";
+const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only)";
 import { takeOverDecision } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
@@ -873,7 +875,9 @@ const cmds = {
       console.log(`  ${r.rollupId.padEnd(24)} ${String(row.posts ?? "").padStart(6)} posts  lag ${String(row.lag ?? "").padStart(4)}  ${st}`);
     }
     mkdirSync(EVIDENCE, { recursive: true });
-    writeFileSync(path.join(EVIDENCE, "network-board.json"), JSON.stringify({ at: new Date().toISOString(), height: tip, rows }, null, 2));
+    // Other teams' rollup ids stay out of the repo: the committed snapshot names only ours and the
+    // shared host; anyone reproduces the full table with this read-only command.
+    writeFileSync(path.join(EVIDENCE, "network-board.json"), JSON.stringify({ at: new Date().toISOString(), height: tip, ids: BOARD_IDS_NOTE, rows: anonymizeBoardRows(rows) }, null, 2) + "\n");
     const checked = rows.filter((x) => x.verified !== undefined);
     console.log(c.d(`  ${checked.length} rollups re-executed, ${checked.reduce((n, x) => n + x.verified, 0)} batches verified, ${checked.reduce((n, x) => n + (x.fraud ?? 0), 0)} fraudulent; saved evidence/network-board.json`));
     log({ kind: "board", rollups: checked.length, batches: checked.reduce((n, x) => n + x.verified, 0), fraud: checked.reduce((n, x) => n + (x.fraud ?? 0), 0) });

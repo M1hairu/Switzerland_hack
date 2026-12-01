@@ -25,3 +25,8 @@ test("the committed board evidence is anonymized", () => {
   assert.ok(j.rows.length > 0);
   assert.deepEqual(boardBrandHits(j.rows), []);
 });
+
+test("anonymizing never adds a note (the dashboard reads a note as 'skipped')", () => {
+  const [r] = anonymizeBoardRows([{ rollup: "some-other-team-1", verified: 4 }]);
+  assert.equal(r.note, undefined);
+});

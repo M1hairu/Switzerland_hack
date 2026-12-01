@@ -63,7 +63,7 @@ const id = discoverRollup();
 
 console.log(c.b(`Bergwacht judge`) + c.d(`  ${id || "(no rollup in state)"} on ${CHAIN}\n`));
 
-await check("1. ML-DSA-signed batches", "README", async () => {
+await check("1. Final batches with anchor records (signature checks: verify / check-settlement)", "README", async () => {
   must(id, "no rollup id: run bergwacht create/use or set BERGWACHT_ROLLUP");
   const batches = await rest.listBatches(id);
   const finals = batches.filter((b) => isFinal(b.status));
@@ -170,12 +170,14 @@ await check("5. ML-KEM data protection", "ticket+registry", async () => {
   const tampers = globEvidence(/ticket-.*tampered.*\.json$/i);
   if (tampers.length) {
     const bad = JSON.parse(readFileSync(tampers[0], "utf8"));
-    try {
-      const [sealedEntry, nextEntry] = await entriesBetween(bad.rollupId ?? t.rollupId, (bad.seq ?? t.seq) - 1, (bad.seq ?? t.seq) + 1);
-      const r = checkTicket(bad, sealedEntry, nextEntry);
+    // The negative control must be able to fail: only fetching the entries may fall back.
+    let entries = null;
+    try { entries = await entriesBetween(bad.rollupId ?? t.rollupId, (bad.seq ?? t.seq) - 1, (bad.seq ?? t.seq) + 1); } catch { /* chain unavailable */ }
+    if (entries) {
+      let r;
+      try { r = checkTicket(bad, entries[0], entries[1]); } catch { r = { valid: false }; } // throwing = refused
       must(!r.valid, "tampered ticket still valid");
-    } catch {
-      // if chain unavailable for tamper file, structural differ is enough
+    } else {
       must(bad.contentKey !== t.contentKey || bad.postSha256 !== t.postSha256, "tampered file identical to good ticket");
     }
   }

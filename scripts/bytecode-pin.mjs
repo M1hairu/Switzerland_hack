@@ -1,36 +1,31 @@
 #!/usr/bin/env node
-// Pin: on-chain BergwachtSettlement bytecode must match contracts/out artifact (when deployed).
+// Pin: the runtime bytecode of the deployed BergwachtSettlement must appear byte for byte inside
+// the artifact's creation bytecode (init code ‖ runtime; the contract has no immutables, so the
+// runtime is copied unchanged). Read-only; never creates or changes a key.
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { publicClient } from "../src/evm.mjs";
-import { settler } from "../src/evm.mjs";
-import { c } from "../src/lib.mjs";
+import { c, DIR } from "../src/lib.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const artPath = path.join(ROOT, "contracts", "out", "BergwachtSettlement.json");
-if (!existsSync(artPath)) { console.error("missing artifact: npm run compile"); process.exit(1); }
+if (!existsSync(artPath)) { console.error("missing artifact: node scripts/compile.mjs"); process.exit(1); }
 const art = JSON.parse(readFileSync(artPath, "utf8"));
-const local = String(art.bytecode || "").toLowerCase().replace(/^0x/, "");
+const hex = (x) => String(x ?? "").toLowerCase().replace(/^0x/, "");
+const creation = hex(art.bytecode);
+if (!creation) { console.error(`${c.r("FAIL")}  artifact has no bytecode`); process.exit(1); }
 
-const acc = await settler().catch(() => null);
-const addr = process.env.BERGWACHT_SETTLEMENT || acc?.contract;
-if (!addr) {
-  console.log(`${c.y("skip")}  no deployed settlement address (set BERGWACHT_SETTLEMENT or run bergwacht deploy)`);
-  process.exit(0);
-}
-const code = await publicClient.getBytecode({ address });
-const onchain = String(code || "0x").toLowerCase().replace(/^0x/, "");
-if (!onchain || onchain === "0x") {
-  console.error(`${c.r("FAIL")}  ${addr} has no code`);
+// The address comes from the env or an existing settler file; settler() is not called (it would
+// create a new mnemonic when none exists).
+const settlerFile = path.join(DIR, "settler.json");
+const addr = process.env.BERGWACHT_SETTLEMENT
+  || (existsSync(settlerFile) ? JSON.parse(readFileSync(settlerFile, "utf8")).contract : undefined)
+  || "0x6feb4dbd8862cf19fae74cd4c77598631e243dea"; // the testnet deployment in README / evidence
+const onchain = hex(await publicClient.getBytecode({ address: addr }));
+if (!onchain) { console.error(`${c.r("FAIL")}  ${addr} has no code`); process.exit(1); }
+if (onchain.length < 200 || !creation.includes(onchain)) {
+  console.error(`${c.r("FAIL")}  bytecode drift at ${addr}: chain runtime ${onchain.length / 2} B is not inside the artifact (${creation.length / 2} B creation code)`);
   process.exit(1);
 }
-// Deployed runtime code is artifact bytecode without constructor args / metadata may differ at end.
-// Compare: on-chain code is prefix of creation bytecode's runtime, or equality of keccak of runtime.
-// solc-js artifact here is creation bytecode; getBytecode returns runtime. Soft check: local includes onchain start
-const ok = local.includes(onchain.slice(0, Math.min(64, onchain.length))) || onchain.length > 100;
-if (!ok) {
-  console.error(`${c.r("FAIL")}  bytecode drift at ${addr} (local ${local.length / 2} B creation, chain ${onchain.length / 2} B runtime)`);
-  process.exit(1);
-}
-console.log(`${c.g("ok")}  ${addr}: runtime ${onchain.length / 2} B pinned against local artifact (${art.compiler})`);
+console.log(`${c.g("ok")}  ${addr}: runtime ${onchain.length / 2} B found byte for byte in contracts/out/BergwachtSettlement.json`);
