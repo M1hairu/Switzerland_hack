@@ -1,0 +1,25 @@
+{
+  "name": "bergwacht",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Bergwacht: a post-quantum payment rollup on QoreChain with ML-KEM-sealed payment instructions and an always-on watchtower",
+  "license": "Apache-2.0",
+  "bin": {
+    "bergwacht": "bin/bergwacht.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/",
+    "watch": "node bin/bergwacht.mjs watch",
+    "dashboard": "node src/server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@cosmjs/crypto": "0.39.0",
+    "@cosmjs/stargate": "^0.39.0",
+    "@qorechain/rdk": "0.9.0",
+    "@qorechain/sdk": "^0.10.0"
+  }
+}

@@ -1,0 +1,169 @@
+// Sealed payment instructions: the confidential half of a Bergwacht payment.
+//
+// A payment on Bergwacht is two posts to the rollup's based inbox on QoreChain:
+//
+//   1. the L2 transaction itself (qledger-v1, signed with the payer's ML-DSA-44 key).
+//      Amounts and accounts are public, so anyone can re-execute the rollup and prove fraud.
+//   2. a sealed instruction: the invoice reference, memo and counterparty details, encrypted
+//      with ML-KEM-1024 to the payer, the payee and the auditor, using the keys each of them
+//      registered in QoreChain's KEM registry.
+//
+// The instruction rides in the same inbox, so the batch's data_hash commits to it and the chain
+// keeps it available, in order, next to the payment. qledger-v1 execution skips any post that is
+// not a well-formed L2 transaction, so the sealed post never changes the state root and never
+// breaks a fraud proof.
+//
+// Binding: the payer broadcasts the sealed instruction and the L2 transaction as two messages of ONE
+// QoreChain transaction, hybrid-signed (secp256k1 + ML-DSA-87). They land atomically, from the same
+// poster, at consecutive inbox sequences. The post starts with the SHA-256 of the L2 transaction
+// it belongs to. A verifier accepts an instruction only when the very next inbox entry is that L2
+// transaction from the same poster, and the decrypted amount and payee match it. Nobody else can
+// produce that pair, because the chain verified both signatures of the poster.
+
+import { createHash } from "node:crypto";
+import {
+  sealEnvelope, openEnvelope, parseEnvelope, kemKeyFingerprint, encodeQledgerTx, decodeQledgerTx,
+  bytesToHex, hexToBytes, QLEDGER_MAX_POST_BYTES,
+} from "@qorechain/rdk";
+
+export const MAGIC = new TextEncoder().encode("BWSI");
+export const VERSION = 1;
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+export const sha256 = (b) => new Uint8Array(createHash("sha256").update(b).digest());
+
+/** SHA-256 of an encoded L2 transaction: the id a sealed instruction points at. */
+export function l2TxHash(txOrBytes) {
+  const bytes = txOrBytes instanceof Uint8Array ? txOrBytes : encodeQledgerTx(txOrBytes);
+  return sha256(bytes);
+}
+
+/** Canonical JSON (sorted keys) so the signed body hash is stable. */
+export function canonical(obj) {
+  if (Array.isArray(obj)) return `[${obj.map(canonical).join(",")}]`;
+  if (obj && typeof obj === "object") {
+    return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(",")}}`;
+  }
+  return JSON.stringify(obj);
+}
+
+/**
+ * Seal an instruction for an L2 transaction.
+ * @param {object} p
+ * @param {string} p.chainId
+ * @param {string} p.rollupId
+ * @param {Uint8Array} p.txBytes        the encoded L2 transaction (as posted)
+ * @param {object} p.body               { ref, memo, ... } free-form, small
+ * @param {{member: string, encapsulationKey: Uint8Array|string}[]} p.recipients
+ * @returns {Uint8Array} the post: MAGIC | VERSION | txHash | envelope
+ */
+export function sealInstruction({ chainId, rollupId, txBytes, body, recipients, random }) {
+  const tx = decodeQledgerTx(txBytes);
+  if (!tx) throw new Error("not an L2 transaction");
+  const txHash = l2TxHash(txBytes);
+  const full = {
+    ...body,
+    v: VERSION,
+    l2Tx: bytesToHex(txHash),
+    amount: String(tx.amount),
+    kind: tx.to ? "transfer" : "withdraw",
+    to: tx.to ? bytesToHex(tx.to) : tx.recipient,
+    nonce: String(tx.nonce),
+  };
+  const plaintext = enc.encode(JSON.stringify(full));
+  const envelope = sealEnvelope({ chainId, rollupId, epoch: 0, recipients, plaintext, random });
+  const post = new Uint8Array(MAGIC.length + 1 + 32 + envelope.length);
+  post.set(MAGIC, 0);
+  post[MAGIC.length] = VERSION;
+  post.set(txHash, MAGIC.length + 1);
+  post.set(envelope, MAGIC.length + 33);
+  if (post.length > QLEDGER_MAX_POST_BYTES) {
+    throw new Error(`sealed instruction is ${post.length} bytes, the inbox takes ${QLEDGER_MAX_POST_BYTES}: shorten the memo or seal to fewer recipients`);
+  }
+  return post;
+}
+
+/** Parse a post. `undefined` when it is not a sealed instruction (e.g. an L2 tx or a deposit). */
+export function parseInstructionPost(input) {
+  const b = input instanceof Uint8Array ? input : hexToBytes(input);
+  if (b.length < MAGIC.length + 33) return undefined;
+  for (let i = 0; i < MAGIC.length; i++) if (b[i] !== MAGIC[i]) return undefined;
+  if (b[MAGIC.length] !== VERSION) return undefined;
+  const txHash = b.slice(MAGIC.length + 1, MAGIC.length + 33);
+  const envelope = b.slice(MAGIC.length + 33);
+  let parsed;
+  try {
+    parsed = parseEnvelope(envelope);
+  } catch {
+    return undefined;
+  }
+  return { txHash, envelope, members: parsed.entries.map((e) => e.member), fingerprints: parsed.entries.map((e) => bytesToHex(e.fingerprint)) };
+}
+
+/**
+ * Open a sealed instruction as `member` and check it against its L2 transaction.
+ * @returns {{ body: object, checks: Record<string, boolean>, valid: boolean }}
+ */
+export function openInstruction({ chainId, rollupId, post, member, decapsulationKey, txBytes }) {
+  const p = typeof post === "object" && post.envelope ? post : parseInstructionPost(post);
+  if (!p) throw new Error("not a sealed instruction");
+  const plain = openEnvelope({ envelope: p.envelope, chainId, rollupId, member, decapsulationKey });
+  const body = JSON.parse(dec.decode(plain));
+  const checks = { txHashMatchesPost: false, amountMatches: false, payeeMatches: false };
+  checks.txHashMatchesPost = body.l2Tx === bytesToHex(p.txHash);
+  if (txBytes) {
+    const tx = decodeQledgerTx(txBytes);
+    checks.txHashMatchesPost = checks.txHashMatchesPost && bytesToHex(l2TxHash(txBytes)) === body.l2Tx;
+    if (tx) {
+      checks.amountMatches = body.amount === String(tx.amount);
+      checks.payeeMatches = body.to === (tx.to ? bytesToHex(tx.to) : tx.recipient);
+    }
+  }
+  return { body, checks, valid: Object.values(checks).every(Boolean) };
+}
+
+/**
+ * Pair every sealed instruction in a list of inbox entries with its L2 transaction.
+ * Rule: the instruction at position i is bound to entry i+1 when that entry is the L2 tx whose
+ * SHA-256 the instruction names AND both were posted by the same address (one hybrid-signed tx).
+ * @param {{poster: string, payload: Uint8Array, height?: number|bigint}[]} entries in inbox order
+ * @returns {{ pairs: {i: number, post: object, txBytes: Uint8Array, poster: string}[],
+ *            unbound: {i: number, post: object, reason: string}[],
+ *            bareTxs: {i: number, txBytes: Uint8Array, poster: string}[] }}
+ */
+export function pairInstructions(entries) {
+  const pairs = [];
+  const unbound = [];
+  const bareTxs = [];
+  const used = new Set();
+  for (let i = 0; i < entries.length; i++) {
+    const post = parseInstructionPost(entries[i].payload);
+    if (!post) continue;
+    const next = entries[i + 1];
+    if (!next) { unbound.push({ i, post, reason: "no entry after it in this range" }); continue; }
+    if (next.poster !== entries[i].poster) { unbound.push({ i, post, reason: "next entry has another poster" }); continue; }
+    if (!decodeQledgerTx(next.payload)) { unbound.push({ i, post, reason: "next entry is not an L2 transaction" }); continue; }
+    if (bytesToHex(l2TxHash(next.payload)) !== bytesToHex(post.txHash)) { unbound.push({ i, post, reason: "next L2 transaction has another hash" }); continue; }
+    pairs.push({ i, post, txBytes: next.payload, poster: entries[i].poster });
+    used.add(i + 1);
+  }
+  for (let i = 0; i < entries.length; i++) {
+    if (used.has(i) || entries[i].poster.startsWith("deposit:")) continue;
+    if (decodeQledgerTx(entries[i].payload)) bareTxs.push({ i, txBytes: entries[i].payload, poster: entries[i].poster });
+  }
+  return { pairs, unbound, bareTxs };
+}
+
+/** Recipients for an instruction, with their ML-KEM-1024 keys as registered on chain. */
+export async function recipientsFromChain(rest, addresses) {
+  const out = [];
+  for (const member of addresses) {
+    const k = await rest.getKemKey(member);
+    if (!k) throw new Error(`${member} has no ML-KEM-1024 key on chain: run  bergwacht keys`);
+    out.push({ member, encapsulationKey: k.publicKey });
+  }
+  return out;
+}
+
+export { kemKeyFingerprint };
