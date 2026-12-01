@@ -1,0 +1,47 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { evidenceRows } from "../src/evidence.mjs";
+
+// Shape of the real log: the EVM rows were logged live; the four window/funding rows were
+// back-filled later with placeholder times (:00.000Z) that lie after the deploy they enabled.
+const WIN = "D60158B42D1D52A24CAB2922863AC8DED09FCD749D96E420E37D3129E7058984";
+const SCOPED = "418236A333B7D7A7A3EC4AD9FA28EE0C0E9D9B37371AB39D7F2642B284D74337";
+const DEPLOY = "0x707479e6a783a3f268bdc538a8bf6af2d81060ac1d19c6a9e8c8549b7d95c503";
+const ATTEST = "0x439b1ce8361159aa029ff316f6f3db1f4cb0403277e8db5ad6e5da49761e5745";
+const evs = [
+  { t: "2026-12-01T20:03:53.522Z", kind: "evm", what: "deploy BergwachtSettlement", hash: DEPLOY },
+  { t: "2026-12-01T20:04:18.691Z", kind: "evm", what: "attest setoff-1 batch 140", hash: ATTEST, gas: "750000" },
+  { t: "2026-12-01T20:51:00.000Z", kind: "tx", what: "open EVM window for the deploy", hash: WIN },
+  { t: "2026-12-01T20:56:00.000Z", kind: "tx", what: "open scoped EVM window", hash: SCOPED },
+  { t: "2026-12-01T20:10:00.000Z", kind: "qday", results: [], balanceUntouched: true },
+];
+const chain = {
+  [WIN]: "2026-12-01T20:03:42Z", [SCOPED]: "2026-12-01T20:04:06Z",
+  [DEPLOY]: "2026-12-01T20:03:51.000Z", [ATTEST]: "2026-12-01T20:04:16.000Z",
+};
+const order = (rows) => rows.map((r) => r.match(/open EVM window|scoped|deploy Berg|attest|Q-Day/)[0]);
+
+test("a window is listed before the EVM tx it made possible, by chain time", () => {
+  assert.deepEqual(order(evidenceRows(evs, chain)), ["open EVM window", "deploy Berg", "scoped", "attest", "Q-Day"]);
+});
+
+test("the time shown is the chain time, not the logged one", () => {
+  const rows = evidenceRows(evs, chain);
+  assert.match(rows[0], /^\| 2026-12-01 20:03 \| open EVM window/);
+  assert.ok(!rows.join("\n").includes("20:51"));
+});
+
+test("without chain times the logged time is used (offline fallback)", () => {
+  assert.deepEqual(order(evidenceRows(evs, {})), ["deploy Berg", "attest", "Q-Day", "open EVM window", "scoped"]);
+});
+
+test("rows without a hash (drills) keep their logged time between chain-timed rows", () => {
+  const rows = evidenceRows(evs, chain);
+  assert.match(rows[4], /Q-Day/);
+});
+
+test("every hash survives", () => {
+  const md = evidenceRows(evs, chain).join("\n");
+  for (const h of [WIN, SCOPED]) assert.ok(md.includes(h.slice(0, 10)));
+  for (const h of [DEPLOY, ATTEST]) assert.ok(md.includes(h.slice(0, 18)));
+});
