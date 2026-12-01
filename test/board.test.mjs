@@ -1,0 +1,86 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+process.env.BERGWACHT_DIR = mkdtempSync(path.join(tmpdir(), "bw-board-"));
+const { boardResponse, boardView, qdayView, eventView } = await import("../src/server.mjs");
+
+const raw = {
+  at: "2026-12-01T20:10:36.650Z", height: 11106105,
+  rows: [
+    { rollup: "a", posts: 67, lag: 0, batches: 5, verified: 5, fraud: 0, rejected: 0, lastBatchAgo: 3227, ok: true },
+    { rollup: "b", posts: 9, lag: 0, batches: 2, verified: 1, fraud: 1, rejected: 0, lastBatchAgo: 10, ok: false },
+    { rollup: "c", note: "not based (zk/private): skipped" },
+    { rollup: "d", posts: 18, lag: 0, note: "history pruned by the node: cannot re-execute from genesis" },
+    { rollup: "e", posts: 36017, lag: 15, note: ">6000 posts: skipped (use --max-posts)" },
+  ],
+};
+const file = (o) => { const f = path.join(process.env.BERGWACHT_DIR, `b${Math.random()}.json`); writeFileSync(f, typeof o === "string" ? o : JSON.stringify(o)); return f; };
+
+test("boardView keeps the snapshot's time and height and classifies every row", () => {
+  const v = boardView(raw);
+  assert.equal(v.at, raw.at);
+  assert.equal(v.height, 11106105);
+  assert.deepEqual(v.rows.map((r) => r.state), ["verified", "fraud", "skipped", "pruned", "skipped"]);
+  assert.equal(v.rows[3].pruned, true);
+  assert.equal(v.rows[0].verified, 5);
+  assert.equal(v.rows[0].lastBatchAgo, 3227);
+  assert.equal(v.rows[1].fraud, 1);
+});
+
+test("boardView totals: batches verified and frauds", () => {
+  const v = boardView(raw);
+  assert.equal(v.totals.verified, 6);
+  assert.equal(v.totals.fraud, 1);
+  assert.equal(v.totals.pruned, 1);
+});
+
+test("/api/board serves the file: 200 with rows", () => {
+  const r = boardResponse(file(raw));
+  assert.equal(r.code, 200);
+  assert.equal(r.body.rows.length, 5);
+});
+
+test("/api/board: missing file is a 404 with a message, not a crash", () => {
+  const r = boardResponse(path.join(process.env.BERGWACHT_DIR, "nope.json"));
+  assert.equal(r.code, 404);
+  assert.match(r.body.error, /network-board/);
+});
+
+test("/api/board: corrupt file is a 500 with a message", () => {
+  const r = boardResponse(file("{not json"));
+  assert.equal(r.code, 500);
+  assert.ok(r.body.error);
+});
+
+const qday = { t: "x", kind: "qday", balanceUntouched: true, results: [
+  { what: "drain wallet", refused: true, reason: "hybrid PQC signature required" },
+  { what: "post as Ana", refused: false },
+] };
+
+test("qdayView: each attempt with verdict and the chain's reason, plus balance", () => {
+  const v = qdayView(qday);
+  assert.equal(v.attempts.length, 2);
+  assert.deepEqual(v.attempts[0], { what: "drain wallet", verdict: "refused", reason: "hybrid PQC signature required" });
+  assert.equal(v.attempts[1].verdict, "ACCEPTED");
+  assert.equal(v.attempts[1].reason, null);
+  assert.equal(v.balanceUntouched, true);
+  assert.equal(v.allRefused, false);
+});
+
+test("qdayView: all refused and balance moved are reported as such", () => {
+  const v = qdayView({ kind: "qday", results: [{ what: "w", refused: true }], balanceUntouched: false });
+  assert.equal(v.allRefused, true);
+  assert.equal(v.balanceUntouched, false);
+});
+
+test("qdayView: a malformed event does not throw", () => {
+  assert.deepEqual(qdayView({ kind: "qday" }).attempts, []);
+});
+
+test("eventView adds qday only to qday events", () => {
+  assert.ok(eventView(qday).qday);
+  assert.equal(eventView({ kind: "tx" }).qday, undefined);
+});
