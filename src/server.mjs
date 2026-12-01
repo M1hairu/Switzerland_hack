@@ -233,6 +233,20 @@ export function staticFile(webDir, pathname) {
   return { file: real, type };
 }
 
+/**
+ * One committed evidence file for the browser verifier (web/verify.html fetches `evidence/<name>`):
+ * a flat `<name>.json` in evidence/, real path inside it. Everything in evidence/ is already public
+ * in the repo; nothing else from it (no .md, no subdirectories) is served.
+ */
+export function evidenceFile(evidenceDir, pathname) {
+  const m = /^\/evidence\/([\w-][\w.-]*\.json)$/.exec(pathname);
+  if (!m) return null;
+  let root, real;
+  try { root = realpathSync(evidenceDir); real = realpathSync(path.join(root, m[1])); } catch { return null; }
+  if (path.dirname(real) !== root || !statSync(real).isFile()) return null;
+  return { file: real, type: "application/json" };
+}
+
 /** The public QoreChain endpoints this code reads (src/lib.mjs, src/evm.mjs): the only proxy targets. */
 export const UPSTREAMS = { rest: rdk.network.endpoints.rest, tm: rdk.network.endpoints.rpc, evm: rdk.network.endpoints.evmRpc };
 // CometBFT RPC routes that only read. broadcast_*, unsafe_*, dial_* and the rest are refused.
@@ -341,7 +355,7 @@ function memo(fn, ms) {
 const AUDITOR_OFF = "auditor view is off on the public site: it decrypts with the auditor's ML-KEM key, which never leaves the auditor's machine. Run `npm run dashboard` locally with the auditor account to see it.";
 
 /** The dashboard's request handler. Public mode: no auditor view, cached API answers. */
-export function createApp({ publicMode = PUBLIC, webDir = path.join(ROOT, "web"), upstreams = UPSTREAMS, rpcLimits = {}, board = () => boardFile() } = {}) {
+export function createApp({ publicMode = PUBLIC, webDir = path.join(ROOT, "web"), evidenceDir = path.join(ROOT, "evidence"), upstreams = UPSTREAMS, rpcLimits = {}, board = () => boardFile() } = {}) {
   const limits = { bodyBytes: 64 * 1024, responseBytes: 8 * 1024 * 1024, perMinute: 600, concurrent: 32, timeoutMs: 20000, ...rpcLimits };
   const ctx = { upstreams, limits, allow: limiter(limits.perMinute), inflight: { n: 0 } };
   const cache = (fn, ms) => (publicMode ? memo(fn, ms) : fn);
@@ -360,7 +374,7 @@ export function createApp({ publicMode = PUBLIC, webDir = path.join(ROOT, "web")
         if (auditor && publicMode) throw fail(403, AUDITOR_OFF);
         return json(res, 200, auditor ? await inboxView("auditor", { publicMode }) : await getInbox());
       }
-      const f = staticFile(webDir, url.pathname);
+      const f = url.pathname.startsWith("/evidence/") ? evidenceFile(evidenceDir, url.pathname) : staticFile(webDir, url.pathname);
       if (!f) throw fail(404, "not found");
       res.writeHead(200, { "content-type": f.type, "cache-control": "no-cache", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer" });
       return res.end(readFileSync(f.file));

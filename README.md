@@ -10,11 +10,6 @@ Testnet only (`qorechain-diana`).
 
 ## Judge in 5 minutes
 
-**Live, nothing to install:** https://bergwacht.5-129-231-165.sslip.io — the dashboard below in
-public mode: `bergwacht-1` batches re-executed by our watchtower, the sealed inbox in public view,
-and the network board of every based rollup on the testnet (refreshed every 30 min). Runs from
-`main` on a small VPS with no keys on it (`deploy/vps/`). To check it without trusting us:
-
 Read-only: no keys, no test QOR, nothing is sent. Node.js 22+. Times measured from a fresh clone
 with an empty key directory.
 
