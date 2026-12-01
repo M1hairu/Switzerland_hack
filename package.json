@@ -10,7 +10,7 @@
   },
   "scripts": {
     "setup": "git config core.hooksPath .githooks",
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs",
     "watch": "node bin/bergwacht.mjs watch",
     "dashboard": "node src/server.mjs"
   },
