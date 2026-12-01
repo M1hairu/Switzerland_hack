@@ -74,7 +74,7 @@ documents state what the code does, not what was planned.
 The agent was not trusted on its own word; each step had to pass checks that do not depend on
 the agent:
 
-- `npm test`: 17 offline tests, including adversarial ones (front-running, replayed and
+- `npm test`: 132 offline tests as of this PR (`npm test | grep tests`), including adversarial ones (front-running, replayed and
   re-paired posts, tampering, outsiders trying to open a sealed instruction, identical state
   roots with and without sealed posts).
 - Live testnet: the watchtower re-executes other teams' rollups and must reproduce the chain's

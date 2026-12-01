@@ -54,7 +54,7 @@ becomes issues, not code.
 
 ## Code rules
 
-- Node ≥ 20, ES modules, no build step. Tests: `node --test test/`, offline.
+- Node ≥ 22 (CI runs 22), ES modules, no build step. Tests: `npm test` (`node --test test/*.test.mjs`), offline.
 - `git add <explicit paths>`; no `-A`, amend, rebase or force-push (denied in settings).
 - No keys, mnemonics or `.env` in git. Testnet numbers in docs come from `evidence/` or a command.
 - README and `THREAT_MODEL.md` describe what the code does, updated in the same PR.
