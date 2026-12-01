@@ -34,3 +34,14 @@ test("a fraudulent batch is still standing: challenge it first, never build on t
 test("the oldest pending post height is unknown (index not caught up): wait", () => {
   assert.equal(takeOverDecision({ ...base, oldestPendingHeight: undefined }).takeOver, false);
 });
+
+import { standingFraud } from "../src/escape.mjs";
+const key = (b) => `${b.batchIndex}@${b.submittedAt}`;
+test("standing fraud: judged on the chain's current listing", () => {
+  const wrong = { batchIndex: 5, submittedAt: 100, status: "submitted" };
+  const verdicts = new Map([[key(wrong), { valid: false }]]);
+  assert.equal(standingFraud([wrong], verdicts, key), true, "a wrong batch still standing blocks the take-over");
+  assert.equal(standingFraud([{ ...wrong, status: "rejected" }], verdicts, key), false, "rejected: no longer standing");
+  assert.equal(standingFraud([{ batchIndex: 5, submittedAt: 140, status: "submitted" }], verdicts, key), false, "index reused by an honest batch: the old verdict does not linger");
+  assert.equal(standingFraud([{ ...wrong, status: "finalized" }], verdicts, key), true, "a wrong batch that went final still counts");
+});
