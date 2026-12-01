@@ -41,6 +41,7 @@ const upstream = http.createServer((req, res) => {
   req.on("data", (c) => (body += c));
   req.on("end", () => {
     seen.push({ method: req.method, url: req.url, host: req.headers.host, cookie: req.headers.cookie, authorization: req.headers.authorization, body });
+    if (req.url.startsWith("/html")) { res.writeHead(200, { "content-type": "text/html" }); return res.end("<script>alert(1)</script>"); }
     if (req.url.startsWith("/big")) { res.writeHead(200, { "content-type": "application/json" }); return res.end("x".repeat(5000)); }
     res.writeHead(200, { "content-type": "application/json", "set-cookie": "s=1" });
     res.end(JSON.stringify({ upstream: true, url: req.url }));
@@ -197,4 +198,48 @@ test("/api/board reads the board timer's fresh snapshot when it exists, else the
   assert.match(boardFile(undefined), /evidence\/network-board\.json$/);
   writeFileSync(fresh, JSON.stringify({ rows: [] }));
   assert.equal(boardFile(fresh), fresh);
+});
+
+test("rpc proxy: the EVM upstream gets only the checked fields, re-serialised (no case or duplicate-key smuggling)", async () => {
+  const smuggles = [
+    '{"jsonrpc":"2.0","id":1,"method":"eth_chainId","Method":"eth_sendRawTransaction","params":["0x00"]}',
+    '{"jsonrpc":"2.0","id":1,"METHOD":"eth_sendRawTransaction","method":"eth_chainId","params":[]}',
+    '{"jsonrpc":"2.0","id":1,"method":"eth_sendRawTransaction","method":"eth_chainId","params":[]}',
+    '[{"jsonrpc":"2.0","id":1,"method":"eth_call","mEthod":"eth_sendRawTransaction","params":[]},{"jsonrpc":"2.0","id":2,"method":"eth_chainId","params":[]}]',
+  ];
+  for (const body of smuggles) {
+    seen.length = 0;
+    const r = await req("/rpc/evm", { method: "POST", body });
+    assert.ok(r.status === 200 || r.status === 403 || r.status === 400, body);
+    for (const s of seen) {
+      assert.doesNotMatch(s.body, /sendRawTransaction/i, body);
+      const calls = [].concat(JSON.parse(s.body));
+      for (const c of calls) assert.deepEqual(Object.keys(c).sort(), ["id", "jsonrpc", "method", "params"], body);
+    }
+  }
+  // the shape is kept: one call stays an object, a batch stays an array
+  seen.length = 0;
+  await req("/rpc/evm", { method: "POST", body: '{"jsonrpc":"2.0","id":7,"method":"eth_chainId","params":[],"extra":1}' });
+  assert.deepEqual(JSON.parse(seen[0].body), { jsonrpc: "2.0", id: 7, method: "eth_chainId", params: [] });
+  seen.length = 0;
+  await req("/rpc/evm", { method: "POST", body: '[{"jsonrpc":"2.0","id":1,"method":"eth_chainId"}]' });
+  assert.ok(Array.isArray(JSON.parse(seen[0].body)));
+});
+
+test("rpc proxy: answers are always served as JSON, never as upstream HTML", async () => {
+  const r = await req("/rpc/rest/html");
+  assert.equal(r.status, 200);
+  assert.match(r.headers["content-type"], /^application\/json/);
+  assert.equal(r.headers["x-content-type-options"], "nosniff");
+  assert.match(r.headers["content-security-policy"] ?? "", /default-src 'none'/);
+});
+
+test("rpc proxy: a CometBFT route is one plain segment; encoded slashes and sub-paths are refused", async () => {
+  seen.length = 0;
+  for (const p of ["/rpc/tm/status/..%2Fnet_info", "/rpc/tm/status%2F..%2Fnet_info", "/rpc/tm/status/x", "/rpc/tm/status%5Cnet_info", "/rpc/tm/status%2f"]) {
+    const r = await req(p);
+    assert.ok(r.status === 403 || r.status === 400, `${p} → ${r.status}`);
+  }
+  assert.equal(seen.length, 0);
+  assert.equal((await req("/rpc/tm/status")).status, 200);
 });
