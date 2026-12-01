@@ -53,3 +53,22 @@ test("a status change is reported again, as not fresh", async () => {
   try { await r.sync({ onBatch: cb }); } finally { wrong.status = "submitted"; }
   assert.deepEqual(seen, [["submitted", true], ["finalized", false]]);
 });
+
+test("a failed onBatch is reported again on the next sync; a failed sync does not block later ones", async () => {
+  const r = new Fake();
+  let calls = 0;
+  await assert.rejects(r.sync({ onBatch: () => { calls++; throw new Error("REST down"); } }));
+  const seen = [];
+  await r.sync({ onBatch: (b, v, fresh) => seen.push(fresh) });
+  assert.equal(calls, 1);
+  assert.deepEqual(seen, [true], "the fraud report was not lost");
+});
+
+test("a batch the chain already rejected is still reported, with our replay's verdict", async () => {
+  const r = new Fake();
+  const rej = { ...wrong, batchIndex: 6, submittedAt: 120, status: "rejected" };
+  r.listBatches = async () => [rej];
+  const seen = [];
+  await r.sync({ onBatch: (b, v) => seen.push([b.batchIndex, v.rejected, v.valid]) });
+  assert.deepEqual(seen, [[6, true, false]]);
+});
