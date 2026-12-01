@@ -4,7 +4,7 @@
   "serialNumber": "urn:uuid:bddd0dba-d0ff-4fe6-8225-c18d70ae4f7c",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-01T21:46:01.361Z",
+    "timestamp": "2026-12-01T21:48:59.220Z",
     "component": {
       "type": "application",
       "bom-ref": "bergwacht",
@@ -243,7 +243,7 @@
           "parameterSetIdentifier": "HKDF-SHA-256",
           "executionEnvironment": "software-plain-ram",
           "implementationPlatform": "generic",
-          "nistQuantumSecurityLevel": 2,
+          "nistQuantumSecurityLevel": 5,
           "cryptoFunctions": [
             "keyderive"
           ]
@@ -269,7 +269,7 @@
         },
         {
           "name": "bergwacht:note",
-          "value": "rated with SHA-256 (32-byte output, category 2)"
+          "value": "PRF/KDF, 256-bit key search, SP 800-57 Table 3"
         }
       ]
     },
@@ -394,7 +394,7 @@
         },
         {
           "name": "bergwacht:note",
-          "value": "32-byte output: category 2"
+          "value": "32-byte output: category 2. The minimum level over its uses is shown (Merkle trees and roots); as the ML-DSA-87 seed derivation it is used at level 5."
         }
       ]
     },
@@ -557,7 +557,7 @@
           "parameterSetIdentifier": "HMAC-SHA-512",
           "executionEnvironment": "software-plain-ram",
           "implementationPlatform": "generic",
-          "nistQuantumSecurityLevel": 2,
+          "nistQuantumSecurityLevel": 5,
           "cryptoFunctions": [
             "keyderive"
           ]
@@ -591,7 +591,7 @@
         },
         {
           "name": "bergwacht:note",
-          "value": "local key derivation from the user's own mnemonic, offline"
+          "value": "PRF/KDF, 256-bit key search, SP 800-57 Table 3; local derivation from the user's own mnemonic, offline"
         }
       ]
     },
@@ -607,7 +607,7 @@
           "parameterSetIdentifier": "PBKDF2-HMAC-SHA-512, 2048 iterations (BIP39)",
           "executionEnvironment": "software-plain-ram",
           "implementationPlatform": "generic",
-          "nistQuantumSecurityLevel": 1,
+          "nistQuantumSecurityLevel": 5,
           "cryptoFunctions": [
             "keyderive"
           ]
@@ -641,7 +641,7 @@
         },
         {
           "name": "bergwacht:note",
-          "value": "strength is bounded by the mnemonic's entropy, not by PBKDF2"
+          "value": "PRF/KDF, 256-bit key search, SP 800-57 Table 3; capped by the mnemonic's 256-bit entropy"
         }
       ]
     },

@@ -53,7 +53,7 @@ export function stripComments(text, sol = false) {
 }
 
 /** Crypto modules whose every import must be mapped. */
-const CRYPTO_MODULE = /^(?:@noble\/|@scure\/|@cosmjs\/crypto$|node:crypto$|crypto$|viem\/accounts$)/;
+const CRYPTO_MODULE = /^(?:@noble\/|@scure\/|@qorechain\/pqc|@cosmjs\/crypto$|node:crypto$|crypto$|viem\/accounts$)/;
 
 /** module#exact-name -> bom-ref. Exact parameter sets: ml_kem1024, not ml_kem*. */
 export const IMPORT_MAP = {
@@ -99,7 +99,21 @@ export const SOL_DETECTORS = {
 const SOL_PRECOMPILES = { "0x0000000000000000000000000000000000000a01": "alg-ml-dsa-87", "0x0000000000000000000000000000000000000a02": "alg-ml-dsa-87" };
 const SOL_UNMAPPED = /(?<![.\w])(?:sha3|blake2f?|ecadd|ecmul|ecpairing|modexp)\s*\(/i;
 /** Primitives with no mapping at all: any use fails (getRandomValues is mapped above). */
-const JS_UNMAPPED = /\bcrypto\.subtle\b|\bwebcrypto\b|\brandomBytes\b|\brandomFillSync\b|\bcreateHmac\b|\bcreate(?:Cipheriv|Decipheriv|Sign|Verify|ECDH|DiffieHellman)\b|\bpbkdf2(?:Sync)?\b|\bscrypt(?:Sync)?\b|\bhkdfSync\b|\bgenerateKeyPair(?:Sync)?\b|\bgenerateKey(?:Sync)?\b/;
+const JS_UNMAPPED = /\bsubtle\b|\bwebcrypto\b|\brandomBytes\b|\brandomFillSync\b|\bcreateHmac\b|\bcreate(?:Cipheriv|Decipheriv|Sign|Verify|ECDH|DiffieHellman)\b|\bpbkdf2(?:Sync)?\b|\bscrypt(?:Sync)?\b|\bhkdfSync\b|\bgenerateKeyPair(?:Sync)?\b|\bgenerateKey(?:Sync)?\b/;
+/** Reviewed dependencies: a new one must be classified here (and in cbom.json if it does crypto) before it lands. */
+export const REVIEWED_DEPS = {
+  "@cosmjs/crypto": "BIP39 mnemonic and Random.getBytes (alg-pbkdf2-hmac-sha512, alg-csprng)",
+  "@cosmjs/stargate": "transport and signing client, no primitive of its own",
+  "@noble/ciphers": "AES-GCM (alg-aes-256-gcm)",
+  "@noble/hashes": "SHA-2, SHA-3, HKDF (alg-sha-256, alg-shake-256, alg-hkdf-sha256)",
+  "@noble/post-quantum": "ML-KEM-1024, ML-DSA-44 (alg-ml-kem-1024, alg-ml-dsa-44)",
+  "@qorechain/rdk": "rollup SDK: envelope, qledger roots, hybrid signing",
+  "@qorechain/sdk": "HD derivation, ML-DSA-87, hybrid signing",
+  "viem": "EVM client; privateKeyToAccount (alg-secp256k1, alg-keccak-256)",
+  "solc": "dev only: compiles the contract",
+};
+export const unreviewedDeps = (pkg) => [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})].filter((d) => !(d in REVIEWED_DEPS));
+
 /** Classical key exchange or asymmetric encryption: never acceptable for confidentiality here. */
 export const FORBIDDEN = [/x25519|x448/i, /\becdh\b|createECDH|getSharedSecret/i, /createDiffieHellman|diffieHellman/i, /\bpublicEncrypt\b|\bprivateDecrypt\b|RSA-OAEP|\brsa\b/i];
 
@@ -134,6 +148,10 @@ export function scan(file, text) {
     }
     const u = SOL_UNMAPPED.exec(code);
     if (u) problems.push(`${file}: Solidity builtin ${u[0]} is not mapped`);
+    for (const m of code.matchAll(/\baddress\s*\(\s*(0x[0-9a-fA-F]+|\d+)\s*\)/g)) {
+      const v = Number(m[1]);
+      if (v >= 1 && v < 0x100) problems.push(`${file}: ${m[0]} calls a precompile (0x01-0xff) that is not mapped`);
+    }
   } else {
     for (const { mod, name } of cryptoImports(code)) {
       const ref = IMPORT_MAP[`${mod}#${name}`];
@@ -202,13 +220,18 @@ test("cbom.json is a CycloneDX 1.6 BOM with crypto-asset components", () => {
 });
 
 test("NIST levels: PQ primitives by their category, symmetric by AES key search, 32-byte hashes by SHA-256 collision", () => {
-  const exp = { "alg-ml-dsa-87": 5, "alg-ml-dsa-44": 2, "alg-ml-kem-1024": 5, "alg-aes-256-gcm": 5, "alg-sha-256": 2, "alg-shake-256": 2, "alg-keccak-256": 2, "alg-hkdf-sha256": 2, "alg-secp256k1": 0 };
+  const exp = { "alg-ml-dsa-87": 5, "alg-ml-dsa-44": 2, "alg-ml-kem-1024": 5, "alg-aes-256-gcm": 5, "alg-sha-256": 2, "alg-shake-256": 2, "alg-keccak-256": 2, "alg-hkdf-sha256": 5, "alg-hmac-sha512": 5, "alg-pbkdf2-hmac-sha512": 5, "alg-secp256k1": 0 };
   for (const [ref, l] of Object.entries(exp)) assert.equal(level(ref), l, ref);
   const by = Object.fromEntries(cbom().components.map((c) => [c["bom-ref"], c.cryptoProperties.algorithmProperties]));
   assert.equal(by["alg-ml-kem-1024"].primitive, "kem");
   assert.equal(by["alg-aes-256-gcm"].primitive, "ae");
   assert.equal(by["alg-hkdf-sha256"].primitive, "kdf");
   assert.equal(by["alg-csprng"].primitive, "drbg");
+});
+
+test("every package.json dependency is on the reviewed list", () => {
+  assert.deepEqual(unreviewedDeps(JSON.parse(read("package.json"))), []);
+  assert.deepEqual(unreviewedDeps({ dependencies: { tweetnacl: "1.0.3", viem: "2" } }), ["tweetnacl"]);
 });
 
 test("secp256k1 is honestly classical (level 0) and explains why it is acceptable", () => {
@@ -244,6 +267,10 @@ test("the guard bites: ml_kem512, ed25519, x25519, createHash(md5), a dropped en
   assert.ok(probs(patch("src/sealed.mjs", 'import * as c from "node:crypto";')).some((p) => /import \* from node:crypto|import \*/.test(p)));
   assert.ok(probs(patch("src/sealed.mjs", 'createHash("md5");')).some((p) => /md5/.test(p)));
   assert.ok(probs(patch("contracts/BergwachtSettlement.sol", "bytes32 z = ripemd160(abi.encodePacked(1));")).some((p) => /ripemd/.test(p)));
+  assert.ok(probs(patch("src/lib.mjs", "const k = crypto.subtle; const j = subtle.digest;")).some((p) => /subtle/.test(p)));
+  assert.ok(probs(patch("src/lib.mjs", 'import { x } from "@qorechain/pqc";')).some((p) => /@qorechain\/pqc/.test(p)));
+  assert.ok(probs(patch("contracts/BergwachtSettlement.sol", "address a = address(0x02);")).some((p) => /precompile/.test(p)));
+  assert.ok(probs(patch("contracts/BergwachtSettlement.sol", "address z = address(0);")).every((p) => !/precompile/.test(p)));
   const without = (ref) => ({ ...b, components: b.components.filter((c) => c["bom-ref"] !== ref) });
   for (const ref of ["alg-shake-256", "alg-csprng", "alg-ripemd-160"]) assert.ok(probs(read, without(ref)).some((p) => p.includes(ref)), ref);
   const stale = structuredClone(b);
