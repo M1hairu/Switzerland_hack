@@ -10,6 +10,7 @@ import { spawnSync } from "node:child_process";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { postedDataHash, bytesToHex } from "@qorechain/rdk";
 import { load, fixtureFetch } from "./fixtures/web-verify/fetch-fixture.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -100,6 +101,32 @@ test("the ticket's two posts come from a by-sequence query, not a scan of the wh
   assert.ok(got.reads.some((r) => /rdk_data_posted\.sequence/.test(decodeURIComponent(r.path))));
   assert.ok(!got.reads.some((r) => /rollup_id%3D%27bergwacht-1%27&/.test(r.path)), "no unbounded rollup query");
   assert.equal(got.body.ref, "RF18539007547034");
+});
+
+test("a node (or proxy) that serves a changed post is caught by the inbox accumulator: NOT VALID, nothing decrypted", async () => {
+  const { verifyFile } = await bundle();
+  const replay = fixtureFetch(chain);
+  const lying = async (url, init) => {
+    const res = await replay(url, init);
+    if (!/rdk_data_posted/.test(decodeURIComponent(String(url)))) return res;
+    const j = await res.json();
+    // A consistent lie: one bit of each post changes, and so does the data_hash in its event, so the
+    // post parses; only the chain's accumulator (read from another route) can tell.
+    for (const tx of j.tx_responses) for (const m of tx.tx.body.messages) {
+      if (!m.data) continue;
+      const b = Buffer.from(m.data, "base64");
+      const oldHash = bytesToHex(postedDataHash(new Uint8Array(b)));
+      b[b.length - 1] ^= 1;
+      m.data = b.toString("base64");
+      const newHash = bytesToHex(postedDataHash(new Uint8Array(b)));
+      for (const ev of tx.events) for (const a of ev.attributes) if (a.value === oldHash) a.value = newHash;
+    }
+    return new Response(JSON.stringify(j), { status: 200 });
+  };
+  const got = await verifyFile(readJson(TICKET), { fetch: lying, mode: "direct" });
+  assert.equal(got.valid, false);
+  assert.match(got.error, /do not match the chain's inbox accumulator/);
+  assert.equal(got.body, undefined);
 });
 
 test("every read is logged with its route; a CORS / network failure falls back to the same-origin proxy", async () => {

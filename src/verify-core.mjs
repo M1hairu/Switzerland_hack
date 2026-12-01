@@ -1,0 +1,187 @@
+// Verify a settlement receipt or a disclosure ticket against QoreChain, from a browser (#150).
+//
+// This module is what web/verify.html runs: scripts/build-web.mjs bundles it into
+// web/verify/verify.js (committed, so the static host needs no build step), and
+// test/web-verify.test.mjs imports that same bundle under node:test. The checks are not
+// re-implemented here: a receipt goes through the RDK's verifySettlementReceipt (what
+// `bergwacht verify` calls) and a ticket through src/disclose.mjs checkTicket (what
+// `bergwacht check-ticket` calls), with the two inbox posts read by src/inbox-read.mjs and
+// checked against the chain's inbox accumulator exactly like the CLI's index does.
+//
+// Every chain read is a GET to the public QoreChain REST endpoint, made by the browser itself.
+// If the endpoint refuses the browser (CORS or network error) and the page runs in "auto" mode,
+// the read is retried through the dashboard's same-origin read-only proxy (`/rpc/rest/...`); the
+// reads log says which route each read took.
+
+import { RestClient, verifySettlementReceipt, getNetwork } from "@qorechain/rdk";
+import { checkTicket } from "./disclose.mjs";
+import { postsFromTx, depositsFromTx, checkedRange } from "./inbox-read.mjs";
+
+export const DEFAULT_REST = getNetwork("testnet").endpoints.rest;
+export const DEFAULT_PROXY_REST = "/rpc/rest";
+
+/** Receipt checks in the order verifySettlementReceipt runs them; it stops at the first failure. */
+export const RECEIPT_CHECKS = [
+  ["rollupLayerBinding", "the rollup is anchored to the layer the receipt names"],
+  ["batchStateRoot", "the chain's batch carries this state root"],
+  ["anchorOnChain", "a multilayer anchor on chain carries this root, height and signature"],
+  ["creatorAuthority", "the rollup's creator has an ML-DSA-87 key registered on chain"],
+  ["chainBinding", "the receipt is for this chain (qorechain-diana)"],
+  ["pqcSignature", "the ML-DSA-87 anchor signature verifies under the creator's key"],
+];
+
+/** Ticket checks in checkTicket's order; it stops after a failed decryption. */
+export const TICKET_CHECKS = [
+  ["postOnChainMatches", "the post on chain is the one the ticket names (SHA-256)"],
+  ["keyMatchesCommitment", "the content key matches the envelope's on-chain key commitment"],
+  ["decrypts", "the key decrypts the sealed instruction (AES-256-GCM)"],
+  ["boundToNextTx", "the instruction points at the L2 payment posted right after it"],
+  ["sameWallet", "both posts come from the same wallet"],
+  ["amountAndPayee", "decrypted amount and payee equal the L2 payment"],
+];
+
+/** "receipt", "ticket" or undefined. */
+export function kindOf(json) {
+  if (!json || typeof json !== "object") return undefined;
+  if (json.type === "bergwacht-disclosure-ticket") return "ticket";
+  if (typeof json.stateRoot === "string" && typeof json.pqcSignature === "string" && json.rollupId) return "receipt";
+  return undefined;
+}
+
+/** The field a one-bit change goes into: the receipt's state root, the ticket's content key. */
+const FLIP_FIELD = { receipt: "stateRoot", ticket: "contentKey" };
+
+/** The same file with the lowest bit of the field's last hex digit flipped. */
+export function flipOneDigit(json) {
+  const field = FLIP_FIELD[kindOf(json)];
+  if (!field) throw new Error("neither a settlement receipt nor a disclosure ticket");
+  const h = String(json[field]);
+  const i = h.length - 1;
+  const after = (parseInt(h[i], 16) ^ 1).toString(16);
+  return { file: { ...json, [field]: h.slice(0, i) + after }, field, index: i, before: h[i], after };
+}
+
+/**
+ * A fetch for RestClient that logs every read and routes it.
+ * mode "direct": only the public endpoint. "proxy": only the same-origin proxy.
+ * "auto": the public endpoint; after the first network/CORS failure, the proxy for the rest.
+ */
+export function routedFetch({ rest = DEFAULT_REST, proxyRest = DEFAULT_PROXY_REST, mode = "auto", fetch: f, reads }) {
+  const base = rest.replace(/\/+$/, "");
+  const proxy = String(proxyRest ?? "").replace(/\/+$/, "");
+  const doFetch = f ?? ((u, i) => globalThis.fetch(u, i));
+  let viaProxy = mode === "proxy";
+  const one = async (route, url, p, init) => {
+    const t0 = Date.now();
+    try {
+      const res = await doFetch(url, init);
+      reads.push({ path: p, route, url, status: res.status, ms: Date.now() - t0 });
+      return res;
+    } catch (err) {
+      reads.push({ path: p, route, url, status: 0, ms: Date.now() - t0, error: String(err?.message ?? err) });
+      throw err;
+    }
+  };
+  return async (url, init) => {
+    const u = String(url);
+    const p = u.startsWith(base) ? u.slice(base.length) : u;
+    if (viaProxy) return one("proxy", proxy + p, p, init);
+    try {
+      return await one("direct", base + p, p, init);
+    } catch (err) {
+      if (mode !== "auto" || !proxy) throw err;
+      viaProxy = true;
+      return one("proxy", proxy + p, p, init);
+    }
+  };
+}
+
+function chainClient(opts) {
+  const reads = [];
+  const network = getNetwork("testnet");
+  const rest = new RestClient(opts.rest ?? DEFAULT_REST, { fetch: routedFetch({ ...opts, reads }) });
+  return { client: { rest, network }, reads };
+}
+
+/** valid / not-valid / not-checked per check: after the first failure in run order nothing else ran. */
+function rowsFor(table, checks, stopAfterFail) {
+  let stopped = false;
+  return table.map(([key, label]) => {
+    const status = stopped ? "not-checked" : checks[key] ? "valid" : "not-valid";
+    if (!checks[key] && stopAfterFail(key)) stopped = true;
+    return { key, label, status };
+  });
+}
+
+export async function verifyReceipt(receipt, opts = {}) {
+  const { client, reads } = chainClient(opts);
+  const v = await verifySettlementReceipt(receipt, { client });
+  return {
+    kind: "receipt", valid: v.valid, checks: v.checks, reason: v.reason, reads,
+    rows: rowsFor(RECEIPT_CHECKS, v.checks, () => !v.valid),
+    title: `${receipt.rollupId} batch ${receipt.batchIndex}`,
+    anchor: v.anchor ? { mainChainHeight: v.anchor.mainChainHeight, layerHeight: v.anchor.layerHeight } : undefined,
+  };
+}
+
+const ROLLUP_ID = /^[a-z0-9][a-z0-9._-]{0,63}$/i;
+
+/**
+ * Inbox entries from+1..to, accumulator-checked. First a by-sequence event query (two posts);
+ * only if the node's index does not answer that, every post of the rollup (minutes on a busy one).
+ */
+async function entriesFor(rest, { chainId, rollupId, from, to, onProgress }) {
+  const bySeq = new Map();
+  const collect = async (query) => {
+    for (const tx of await rest.searchTxs(query, { pageLimit: 100, maxPages: 500 })) {
+      for (const e of [...postsFromTx(tx, rollupId), ...depositsFromTx(tx, rollupId)]) bySeq.set(e.seq, e);
+    }
+  };
+  const range = (ev) => `${ev}.rollup_id='${rollupId}' AND ${ev}.sequence>=${from + 1} AND ${ev}.sequence<=${to}`;
+  await collect(range("rdk_data_posted"));
+  await collect(range("rdk_rollup_deposit"));
+  let scan = "targeted";
+  const missing = () => { for (let s = from + 1; s <= to; s++) if (!bySeq.has(s)) return true; return false; };
+  if (missing()) {
+    scan = "full";
+    onProgress?.(`the node did not answer the by-sequence query; reading every post of ${rollupId} (minutes on a busy rollup such as setoff-1)`);
+    await collect(`rdk_data_posted.rollup_id='${rollupId}'`);
+    await collect(`rdk_rollup_deposit.rollup_id='${rollupId}'`);
+  }
+  return { entries: await checkedRange({ rest, chainId, rollupId, from, to, bySeq }), scan };
+}
+
+export async function verifyTicket(ticket, opts = {}) {
+  const { client, reads } = chainClient(opts);
+  const blank = Object.fromEntries(TICKET_CHECKS.map(([k]) => [k, false]));
+  const title = `${ticket.rollupId} post #${ticket.seq}`;
+  const refuse = (error, scan) => ({
+    kind: "ticket", valid: false, checks: blank, error, reads, scan, title,
+    rows: TICKET_CHECKS.map(([key, label]) => ({ key, label, status: "not-checked" })),
+  });
+  if (!ROLLUP_ID.test(String(ticket.rollupId ?? ""))) return refuse("the ticket's rollup id is not a valid rollup id");
+  const seq = Number(ticket.seq);
+  if (!Number.isSafeInteger(seq) || seq < 1) return refuse("the ticket's inbox sequence is not a positive integer");
+  let got;
+  try {
+    got = await entriesFor(client.rest, { chainId: client.network.chainId, rollupId: ticket.rollupId, from: seq - 1, to: seq + 1, onProgress: opts.onProgress });
+  } catch (err) {
+    return refuse(`could not read posts #${seq}..#${seq + 1} from the chain: ${err.message}`);
+  }
+  const [sealedEntry, nextEntry] = got.entries;
+  const r = checkTicket(ticket, sealedEntry, nextEntry);
+  return {
+    kind: "ticket", valid: r.valid, checks: r.checks, error: r.error, reads, scan: got.scan, title,
+    // checkTicket returns early when the post is no sealed instruction, or does not decrypt
+    rows: rowsFor(TICKET_CHECKS, r.checks, (k) => k === "decrypts" || (k === "postOnChainMatches" && r.error === "not a sealed instruction")),
+    body: r.body, recipients: r.recipients,
+  };
+}
+
+/** Verify any of our evidence files. Throws only when the file is neither kind. */
+export async function verifyFile(json, opts = {}) {
+  const kind = kindOf(json);
+  if (kind === "receipt") return verifyReceipt(json, opts);
+  if (kind === "ticket") return verifyTicket(json, opts);
+  throw new Error("this file is neither a settlement receipt nor a disclosure ticket");
+}

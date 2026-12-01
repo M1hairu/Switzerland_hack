@@ -77,6 +77,11 @@ This document lists what we protect, against whom, how, and what we do **not** p
   chain, ML-DSA-87 signature over the anchor, chain id. `bergwacht receipt` shows that changing one
   hex digit makes it invalid. Receipts committed in `evidence/` can be checked by anyone with
   `bergwacht verify`.
+- **In a browser** (`web/verify.html`, #150): the same `verifySettlementReceipt`, bundled, reads
+  the public REST endpoint directly from the judge's browser. If the browser is refused and the
+  page falls back to the dashboard's same-origin proxy, it says so per read: through the proxy the
+  answers are only as honest as our host, which could serve a consistent fake chain. Direct reads
+  (the default; the testnet endpoint allows CORS) do not depend on us.
 
 ### T5. Harvest-now-decrypt-later on payment details
 
@@ -192,7 +197,9 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   key of one envelope. Anyone checks it against the post on chain (`check-ticket`): the key must
   match the envelope's on-chain commitment, the body must decrypt (AES-256-GCM, header as
   associated data), and it must bind to the next L2 transaction. Other payments use other content
-  keys; no ML-KEM secret key is handed over.
+  keys; no ML-KEM secret key is handed over. `web/verify.html` runs the same `checkTicket` in a
+  browser; the two posts it reads are checked against the chain's inbox accumulator exactly as the
+  CLI does (`src/inbox-read.mjs`, shared), so a node that serves a changed post is caught.
 - **Residual:** a ticket cannot be revoked; whoever holds it can read that one payment forever.
 
 ### T14. Running on a shared host rollup

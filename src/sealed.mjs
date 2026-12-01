@@ -20,7 +20,7 @@
 // transaction from the same poster, and the decrypted amount and payee match it. Nobody else can
 // produce that pair, because the chain verified both signatures of the poster.
 
-import { createHash } from "node:crypto";
+import { sha256 as nobleSha256 } from "@noble/hashes/sha2.js";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import {
   sealEnvelope, openEnvelope, parseEnvelope, kemKeyFingerprint, encodeQledgerTx, decodeQledgerTx, qledgerAccountId,
@@ -36,7 +36,8 @@ export const MAX_SIGNED_RECIPIENTS = 1;
 const enc = new TextEncoder();
 const dec = new TextDecoder();
 
-export const sha256 = (b) => new Uint8Array(createHash("sha256").update(b).digest());
+// @noble/hashes, not node:crypto: the same code runs in the browser verifier (web/verify, #150).
+export const sha256 = (b) => nobleSha256(b);
 
 /** SHA-256 of an encoded L2 transaction: the id a sealed instruction points at. */
 export function l2TxHash(txOrBytes) {
