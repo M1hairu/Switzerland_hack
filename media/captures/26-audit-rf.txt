@@ -1,0 +1,3 @@
+[1mauditor qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4: inbox posts 1..24 of bergwacht-1[0m
+  # 23  ana  → ben                    0.03 QOR  [36mRF18539007547034[0m[2m RF✓[0m "cheese order, Travel Rule demo"  [2mTR Ana Alpenrose → Ben's Fromagerie GmbH[0m  [32mreconciled[0m  [2mposted              [0m
+[2m  10 sealed payments, 0 unbound posts, 0 bare L2 txs[0m

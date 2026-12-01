@@ -1,2 +1,3 @@
   [32mok[0m  ana pays ben 0.03 QOR  [36m[sealed: RF18539007547034, Travel Rule Ana Alpenrose → Ben's Fromagerie GmbH][0m  [2mblock 11110680  https://explore.qore.network/qorechain-diana/tx/F9CAF0162F75643EECFE58405122A88351EB1BE2AA6913B39C7DB0E70DA3F9D0[0m
 [2m      one tx, two posts: sealed instruction (5685 B, ML-KEM-1024) + L2 tx b2434f5d…c2788593 (ML-DSA-44)[0m
+[31merror: RF19539007547034 is not a valid ISO 11649 RF reference: wrong check digits or format (make one with: bergwacht rf <invoice>)[0m
