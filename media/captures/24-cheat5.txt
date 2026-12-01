@@ -1,0 +1,1 @@
+  [32mok[0m  [33mbatch 5: published with a WRONG state root[0m  [2mblock 11110164  https://explore.qore.network/qorechain-diana/tx/8E9C734573D5C10D43F078D3478441170F574B3FB0F3966BE456F7ECD07E33D5[0m
