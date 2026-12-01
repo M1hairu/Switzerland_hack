@@ -138,6 +138,10 @@
           {
             "location": "src/sealed.mjs",
             "additionalContext": "v2 payer ML-DSA-44 over sealed JSON"
+          },
+          {
+            "location": "src/ticket-revoke.mjs",
+            "additionalContext": "ml_dsa44.sign/verify over SHA-256 of a disclosure ticket content key, context bergwacht-ticket-revoke-v1"
           }
         ]
       },
@@ -341,6 +345,10 @@
           {
             "location": "src/disclose.mjs",
             "additionalContext": "key commitment, post hash in tickets, HKDF hash"
+          },
+          {
+            "location": "src/ticket-revoke.mjs",
+            "additionalContext": "SHA-256 of the 32-byte content key that an auditor revocation signs"
           },
           {
             "location": "src/inbox.mjs",
