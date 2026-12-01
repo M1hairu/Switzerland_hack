@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# No push without a taken issue (CLAUDE.md, "Process"). Pushing only branch deletions is allowed.
+refs="$(cat)"
+if [ -n "$refs" ] && ! printf '%s\n' "$refs" | awk '$2 !~ /^0+$/ {f=1} END {exit !f}'; then exit 0; fi
+exec bash "$(git rev-parse --show-toplevel)/scripts/issues.sh" check .

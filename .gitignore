@@ -1,7 +1,11 @@
-node_modules/
+node_modules
 .env
 *.key
 keys/
 *.mnemonic
 .DS_Store
 media/out/
+
+# per-issue worktrees and hook state
+.claude/worktrees/
+.claude/.last-green-test-run
