@@ -134,16 +134,17 @@ is followed by rule and visible in the GitHub history.
 
 ### 7. Reviews that caught real bugs
 
-The `reviewer` agent did not take the builder's word. These are product bugs it found before
-merge. Each became a red test, then a fix, and each can be checked with `git show`:
+These product bugs were found or confirmed by a review agent before merge (one, #28, came from the
+issue audit). The commits are cited as they are, so `git show` can check every row. Where a red
+test sits inside a merge commit, or a fix has no test, the row says so.
 
-| PR | What the review caught | Red test → fix |
+| PR | What was caught | Commits |
 |---|---|---|
-| #33 | The rejected-batch cache in the watchtower hid a second rejection under the same index. The reviewer checked on testnet that the chain reuses a rejected index for the resubmission, and refused the builder's claim that the cache "only saves fetches" | `34b2eed` → `2b0ce9c` |
-| #30 | A sync with no callback could swallow a fraud report. `Replayer.sync` is now serialised, and what was reported is tracked apart from the verdicts | `89238fe` → `1032e68` |
-| #27 | The take-over log said the watchtower's batches carried an ML-DSA-87 anchor. On chain that anchor is null, because only the rollup creator can sign one. The batches are now logged as unanchored (THREAT_MODEL T18) | `6e603b3` |
-| #25 | The CBOM guard would have let ML-KEM-512 sit next to the listed ML-KEM-1024 (a silent downgrade). The guard is now an allowlist. The review also corrected the NIST security levels given for AES-256 and HKDF | `b714f89` → `69d051d`, `768ea3f` |
-| #28 | `settle` attested batches that were not final, contrary to THREAT_MODEL T16 (found by the issue audit, then confirmed by the reviewer against the live status strings) | `7af6931` → `d658d71` |
+| #33 | The rejected-batch cache in the watchtower hid a second rejection under the same index. The reviewer checked on testnet that the chain reuses a rejected index for the resubmission, and refused the builder's claim that the cache "only saves fetches" | red `34b2eed` → fix `2b0ce9c` |
+| #30 | A sync with no callback could swallow a fraud report. `Replayer.sync` is now serialised, and what was reported is tracked apart from the verdicts | red test added in merge `89238fe` (at that commit it fails on a missing test hook, not yet on the bug) → fix `1032e68` |
+| #27 | The take-over log said the watchtower's batches carried an ML-DSA-87 anchor. On chain that anchor is null, because only the rollup creator can sign one. The batches are now logged as unanchored (THREAT_MODEL T18) | fix only, in merge `6e603b3`; no test |
+| #25 | The CBOM guard was turned into an allowlist, so ML-KEM-512 cannot sit next to the listed ML-KEM-1024 unnoticed. The review also corrected the NIST security levels for AES-256 (1 → 5) and HKDF (2 → 5) | allowlist guard and its tests `b714f89`; `cbom.json` fixes `69d051d`, `768ea3f` |
+| #28 | `settle` attested batches that were not final, contrary to THREAT_MODEL T16. The issue audit found it; the reviewer confirmed the guard against the live status strings | red `7af6931` (module missing) → fix `d658d71` |
 
 ## What the AI did
 
