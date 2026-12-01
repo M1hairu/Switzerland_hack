@@ -60,3 +60,13 @@ test("equal times keep log order (stable)", () => {
   const rows = evidenceRows([mk("X"), mk("Y"), mk("Z")], {});
   assert.deepEqual(rows.map((r) => r.match(/\| ([XYZ]) \|/)[1]), ["X", "Y", "Z"]);
 });
+
+// Review of PR #29: a row whose tx time could not be read from the chain must say so, or a
+// regeneration while offline would bring the placeholder times back looking authoritative.
+test("a tx row without a chain time is marked (logged); resolved and hash-less rows are not", () => {
+  const partial = { [DEPLOY]: chain[DEPLOY], [ATTEST]: chain[ATTEST], [SCOPED]: chain[SCOPED] };
+  const rows = evidenceRows(evs, partial);
+  const win = rows.find((r) => r.includes("open EVM window"));
+  assert.match(win, /^\| 2026-12-01 20:51 \(logged\) \|/);
+  for (const r of rows.filter((r) => r !== win)) assert.doesNotMatch(r, /\(logged\)/);
+});
