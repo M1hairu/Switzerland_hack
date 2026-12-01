@@ -24,6 +24,8 @@ interface IQorePQC {
 ///    in fraud proofs.
 /// 3. `proveBalance` combines both: "this L2 account held at least X in a batch the rollup's
 ///    operator signed post-quantum" — usable by escrows, credit lines, proof of reserves.
+/// 4. `sumLiabilities` adds several of those verified balances in one attested batch. One bad
+///    witness reverts the whole call.
 contract BergwachtSettlement {
     IQorePQC internal constant PQC_VERIFY = IQorePQC(0x0000000000000000000000000000000000000a01);
     IQorePQC internal constant PQC_KEYS = IQorePQC(0x0000000000000000000000000000000000000a02);
@@ -156,5 +158,30 @@ contract BergwachtSettlement {
         if (balance < atLeast) revert BelowThreshold();
         emit BalanceProven(creator, layerId, batchIndex, id, balance, atLeast);
         return true;
+    }
+
+    /// One account's sparse-Merkle witness, the same shape `verifyAccount` checks.
+    struct AccountProof {
+        bytes32 bitmap;
+        bytes32[] siblings;
+    }
+
+    /// Sum balances whose witnesses verify against one attested batch (`settled` key).
+    /// A failing `verifyAccount` reverts the whole call; no partial sum is returned.
+    function sumLiabilities(
+        bytes32 batchId,
+        bytes32[] calldata account,
+        uint64[] calldata balance,
+        uint64[] calldata nonce,
+        AccountProof[] calldata proof
+    ) public view returns (uint256 total) {
+        Settled memory s = settled[batchId];
+        if (s.stateRoot == bytes32(0)) revert NotSettled();
+        uint256 n = account.length;
+        if (balance.length != n || nonce.length != n || proof.length != n) revert BadWitness();
+        for (uint256 i = 0; i < n; i++) {
+            require(verifyAccount(s.stateRoot, account[i], balance[i], nonce[i], proof[i].bitmap, proof[i].siblings), "bad proof");
+            total += balance[i];
+        }
     }
 }

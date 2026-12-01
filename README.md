@@ -207,6 +207,7 @@ bw evm-setup && bw deploy                  # unified account, ML-DSA-87 key with
 bw settle                                  # the contract checks the anchor with pqcVerify (a forged root reverts)
 bw check-settlement bergwacht-1 0          # read-only, no key: the contract accepts the real anchor, reverts a one-bit-forged root
 bw prove ben 1                             # the contract verifies "ben held ≥ 1 QOR" against the settled root
+                                           # The contract can sum several verified balances.
 
 # confidentiality and drills
 bw disclose <seq> --note "for the regulator" # one payment's content key, nothing else
