@@ -141,7 +141,10 @@ export class Replayer {
       if (onBatch && (fresh || prevStatus !== b.status)) await onBatch(b, this.verdicts.get(key), fresh);
     }
     this.save();
-    this.tip = { ledger, links, inboxEnd, withdrawals, pending, ourBatches, ledgerAt };
+    // A batch our replay proved wrong that the chain still lists as standing (judged on this
+    // sync's listing, so a rejected index the chain has since reused does not linger).
+    const standingFraud = batches.some((b) => !isRejected(b.status) && this.verdicts.get(batchKey(b))?.valid === false);
+    this.tip = { ledger, links, inboxEnd, withdrawals, pending, ourBatches, ledgerAt, standingFraud };
     return this.tip;
   }
 

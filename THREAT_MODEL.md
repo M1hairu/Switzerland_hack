@@ -209,6 +209,27 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.
 
+### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
+
+- **Threat:** every batch can be a correct re-execution and still leave the rollup unable to pay,
+  for example if the chain's escrow is drained or mis-accounted, or a deposit is credited on L2
+  that never reached the escrow. No batch is wrong, so no fraud proof exists.
+- **Mitigation:** on every sync the watchtower checks `deposit_pool ≥ Σ L2 balances + Σ withdrawals
+  created and not yet paid out` ([`src/solvency.mjs`](src/solvency.mjs)). `deposit_pool` is the
+  chain's own figure for uqor deposited into the rollup and not withdrawn (not `escrow_balance`,
+  which is the stake-side pool: 9,900 QOR on `bergwacht-1`). Balances and withdrawals come from
+  our own replay including posts not yet in a batch; paid-out withdrawals
+  (`rdk_withdrawal_executed`) are not counted, since they already left the escrow. The ledger's
+  withdrawal-counter pseudo-account is not a balance. `bergwacht status` prints
+  `solvency: escrow X ≥ liabilities Y`; a breach is a red `SOLVENCY BREACH` line and a
+  `solvency-breach` event in the log. Tested for solvent, exactly solvent, short by 1 uqor and
+  paid-out withdrawals.
+- **Residual:** an alarm, not a fix: there is no on-chain action to take against it. It trusts the
+  chain's `deposit_pool` field (we cross-checked it once against `rdk_rollup_deposit` events minus
+  `rdk_withdrawal_executed`, but the watch loop does not recompute it). The invariant is
+  one-sided: an escrow above the liabilities (an unbatched deposit before it is credited, a
+  donation) is not flagged.
+
 ### T18. The operator stops batching (liveness)
 
 - **Mitigation, escape hatch** (`bergwacht watch --takeover <blocks>`, `src/escape.mjs`). On a
@@ -216,13 +237,16 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   the next batch. When posts have waited `<blocks>` without a batch, and no wrong batch is still
   standing, the watchtower bonds itself (1,000 QOR) and submits the batch its own replay computed.
   Users' deposits, payments and exits therefore keep settling without the operator.
-- **Live:** on `bergwacht-1` the watchtower (not the rollup's creator) bonded (tx `723E9237…`) and
-  submitted batches 3 and 4 (`1031FDA9…`, `24269A4E…`); its replay verified both.
+- **Live:** on `bergwacht-1` the watcher account (not the rollup's creator) bonded (tx `723E9237…`)
+  and submitted batch 3 by hand (`1031FDA9…`), which shows the chain accepts a non-creator
+  submitter. Then `watch --takeover 30`, with the operator idle, submitted batch 4 on its own
+  (`24269A4E…`, `media/captures/17-escape.txt`). Its replay verified both.
 - **Why it grants no extra power:** a watchtower batch is an ordinary batch: anyone can challenge
   it for a full window and the watchtower's bond is slashed if it is wrong.
 - **Residual:** whoever takes over needs 1,000 QOR of bond and pays fees; it never takes over
-  while a wrong batch is standing (it challenges first). The chain anchors only the creator's
-  batches: for batch 3 `buildSettlementReceipt` answers "no anchor commits batch 3's state root
+  while a wrong batch is standing (it challenges first). The chain anchors only batches that carry
+  the creator's ML-DSA-87 anchor signature, and the RDK signs one only when the sender is the
+  creator: for batch 3 `buildSettlementReceipt` answers "no anchor commits batch 3's state root
   yet (latest anchored height 2)". A watchtower batch therefore settles on QoreChain (fraud
   window, then final) but has no ML-DSA-87 anchor, so no settlement receipt and no EVM
   attestation until the creator's next anchored batch covers the same state.

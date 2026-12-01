@@ -18,7 +18,7 @@ Testnet only (`qorechain-diana`).
 | BergwachtSettlement (EVM, chain id 9800) | `0x6feb4dbd8862cf19fae74cd4c77598631e243dea` |
 | Every transaction, with explorer links | [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md) |
 
-Two things the live run showed:
+What the live run showed:
 
 - **Wrong roots die in one or two blocks.** We published two batches with a deliberately wrong
   state root (`bergwacht cheat`). Independent watchtowers on the testnet proved them wrong one and
@@ -26,9 +26,10 @@ Two things the live run showed:
   submitter bond (1,000 QOR each time). Our own watchtower re-executed both and reached the same
   verdict, with a fraud proof that checks locally. The next honest batch re-included the rolled-back
   payments and settled normally.
-- **The operator is not needed for liveness.** We stopped the operator; after 30 blocks the
-  watchtower bonded itself as a second submitter and posted the next batch from its own replay
-  (`bw watch --takeover`, batches 3 and 4, THREAT_MODEL T18).
+- **The operator is not needed for liveness.** First the watcher account bonded and submitted
+  batch 3 by hand: the chain accepts a batch from an account that is not the rollup's creator.
+  Then, with the operator idle, `bw watch --takeover 30` submitted batch 4 on its own after the
+  posts had waited 30 blocks, built from its own replay (THREAT_MODEL T18).
 - **The chain's batch listing hides rejected batches**, so a watchtower that only lists batches
   never sees one somebody else already proved wrong. Ours fills the gaps (`allBatches` in
   [`src/watchtower.mjs`](src/watchtower.mjs)), and keys verdicts by `index@height`, because the
@@ -95,6 +96,7 @@ commits to the sealed post, so the chain keeps it available and ordered next to 
 | Withdrawal | `bergwacht exit` (L2 withdrawal + sealed reason) → `bergwacht withdraw` (Merkle proof; second try refused) |
 | Verified settlement receipt | `bergwacht receipt` builds and verifies one against the chain; `evidence/` holds them; `bergwacht verify <file>`. Also on the EVM: `bergwacht settle` makes a Solidity contract check the batch anchor's ML-DSA-87 signature with `pqcVerify` |
 | Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof checked locally, `challengeBatch`, rejected batches included, sealed-coverage and stale-key monitoring; `bergwacht board` re-executes every based rollup on the testnet |
+| Solvency invariant | `bergwacht status` and `watch` print `solvency: escrow X ≥ liabilities Y`: the chain's `deposit_pool` against our replayed L2 balances plus withdrawals not yet paid out, red alarm on a breach even without a fraud proof ([`src/solvency.mjs`](src/solvency.mjs), T17) |
 | ML-KEM data protection | [`src/sealed.mjs`](src/sealed.mjs): ML-KEM-1024 sealed instructions in the inbox, keys from the on-chain registry |
 | Threat model | [`THREAT_MODEL.md`](THREAT_MODEL.md) |
 
@@ -177,6 +179,7 @@ bw evidence                                # evidence/ONCHAIN.md from the event 
 bin/bergwacht.mjs     CLI: every command above
 src/sealed.mjs        sealed instructions: seal, parse, open, pair with their L2 tx
 src/watchtower.mjs    independent re-execution and fraud proofs
+src/solvency.mjs      escrow ≥ balances + unpaid withdrawals
 src/inbox.mjs         reading the based inbox back from QoreChain
 src/lib.mjs           accounts, hybrid-signing RDK clients, state, event log
 src/wallet.mjs        multi-message hybrid transactions (the atomic pair), bank sends
