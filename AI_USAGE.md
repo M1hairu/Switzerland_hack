@@ -80,7 +80,7 @@ becomes issues, not unreviewed merges to `main`.
 | Issue / worktree guard | `.claude/hooks/check-issue.sh` (PreToolUse) + `.githooks/pre-commit` / `pre-push` | Refuses Edit/Write and `git commit` / `git push` (including `cd … &&` and subshells) outside the worktree of an open issue assigned to the person running the agent. Fails closed on an unreadable `gh` answer. Humans get the same refusal after `npm run setup`. |
 | Green tests before stop | `.claude/hooks/check-tests.sh` (Stop) | Does not let an agent end a turn with a red `npm test`. |
 | CI | `.github/workflows/ci.yml` | Runs `npm test` on every PR and on `main`. First CI run caught a real bug: `node --test test/` fails on Node 22. |
-| Branch protection on `main` | GitHub | Changes land only through a PR with green CI; applies to admins; force-push and deletion are off. |
+| Branch protection on `main` | GitHub settings (not a file in the repo) | Changes land only through a PR with green CI; applies to admins; force-push and deletion are off. Check with `gh api repos/M1hairu/Switzerland_hack/branches/main/protection` when authenticated as a maintainer. |
 | Process mutations | `bash scripts/mutations.sh` | Breaks the issue guard in 9 ways (closed issue, foreign assignee, any branch, unreadable `gh`, ignored `cd`, ignored subshell, unexpanded `~`, unchecked `git commit`, malformed input). All 9 must turn the tests red. |
 | Logic mutations | by rule on crypto / binding / arithmetic | Break the implementation in 3–5 places; every break must turn a test red. A surviving mutation is a missing test. |
 
@@ -128,13 +128,14 @@ the critique round had something concrete to score and break.
 | Strictest juror | Score the repository as the hardest judge on the panel; list what loses points |
 | Adjacent-fields strategist | Ideas from payments compliance, market making and incident response |
 
-The juror scored the prototype **69/100** and listed concrete defects
+The juror agent listed concrete defects that then became checklist items
 (withdrawals-root check, marking a batch done before it was verified, local
-nonce counter, no replayer tests). The other three produced feature
-candidates: disclosure tickets for a regulator, a Q-Day drill, auditor key
-rotation, a network-wide watchtower, an EVM settlement verifier on
-`pqcVerify`, a fast exit through a liquidity provider. **The humans decided
-which of these go in.**
+nonce counter, no replayer tests) — visible afterwards as issue #1 and the
+commits that closed it. The other three agents produced feature candidates:
+disclosure tickets for a regulator, a Q-Day drill, auditor key rotation, a
+network-wide watchtower, an EVM settlement verifier on `pqcVerify`, a fast
+exit through a liquidity provider. **The humans decided which of these go
+in.**
 
 ### 4. Issue-driven implementation
 
@@ -304,10 +305,17 @@ Recorded because this is the useful part of an AI-native disclosure:
 ## How to check this file
 
 ```sh
-npm test                          # offline suite; read ℹ tests / pass / fail
-bash scripts/mutations.sh         # 9/9 process mutations killed
-git log --oneline --grep='test(#' # red-test commits visible in history
-gh pr view 14                     # first reviewer rework round
+npm test                                      # offline suite; read ℹ tests / pass / fail
+bash scripts/mutations.sh                     # 9/9 process mutations killed
+git log --oneline --grep='test(#'             # red-test commits visible in history
+git show fb75929 --stat                       # #13 red tests before the guard existed
+git show 34b2eed --stat && git show 2b0ce9c   # example: red → fix from the bugs table
+node -e 'const j=require("./evidence/network-board.json"); \
+  console.log(j.height, j.rows.filter(r=>r.batches>0).length, \
+  j.rows.reduce((s,r)=>s+(r.verified||0),0), j.rows.reduce((s,r)=>s+(r.fraud||0),0))'
+                                              # → height, rollups-with-batches, verified, fraud
+gh pr view 14                                 # first reviewer rework round
+gh pr view 33                                 # rejected-index cache catch
 ls .claude/agents .claude/hooks .githooks
 ```
 
