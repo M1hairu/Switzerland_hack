@@ -29,3 +29,7 @@ test("a record for another batch index is refused", () => {
 test("a missing status is refused", () => {
   assert.throws(() => assertFinal(3, { batchIndex: 3 }), /not final/);
 });
+
+test("a status that names both rejection and finality is still refused", () => {
+  assert.throws(() => assertFinal(3, B(3, "BATCH_STATUS_REJECTED_FINAL")), /not final/);
+});
