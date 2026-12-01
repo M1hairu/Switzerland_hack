@@ -112,6 +112,9 @@ is followed by rule and visible in the GitHub history.
   agent end a turn with red `npm test`; CI (`.github/workflows/ci.yml`) runs `npm test` on
   every PR and on `main`. CI caught a real bug on its first run: `node --test test/` fails on
   Node 22.
+- **`main` is protected** (*enforced*, GitHub branch protection since #13): changes land only
+  through a pull request with green CI, the rule applies to admins too, force-push and deletion
+  are off.
 - **Three agent roles** in `.claude/agents/`: `builder` (one issue in its worktree, parallel
   across independent issues), `reviewer` (fresh context, sees only the diff and the issue,
   verdict with file:line; PRs are merged on its `merge` verdict, by rule), `jury` (the
@@ -123,6 +126,10 @@ is followed by rule and visible in the GitHub history.
 - **Issues are the agents' shared memory**: progress notes (`done / next / blocker`) before a
   context compaction or the end of a session, so the next agent or teammate picks up from the
   issue, not from a chat log.
+- **Issue audit.** After the switch, an agent checked every checklist item of #1–#12 against
+  the code, tests and `evidence/`. Only verified items are ticked; each issue has a comment
+  with file:line proof and the commits that implemented it. Items that are not done stay open
+  rather than being closed as done, and the two defects the audit found became #16 and #17.
 
 ## What the AI did
 
