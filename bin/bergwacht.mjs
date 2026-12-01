@@ -27,6 +27,7 @@ import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watc
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
+import { assertFinal } from "../src/settle.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
 import { pqcKeypairFromEnv } from "@qorechain/rdk";
@@ -676,6 +677,7 @@ const cmds = {
     if (!acc.contract) throw new Error("deploy first: bergwacht deploy");
     const art = ARTIFACT();
     const bi = Number(batchArg ?? (await ourLastFinalBatch(id)));
+    assertFinal(bi, await rest.getBatch(id, bi).catch(() => null)); // T16: never attest a batch inside its challenge window
     const r = await buildSettlementReceipt(rdk, id, bi);
     const creatorEvm = qorToEvm(r.creator);
     const args = [creatorEvm, r.layerId, BigInt(r.layerHeight), `0x${r.stateRoot}`, `0x${r.validatorSetHash ?? ""}`, BigInt(r.transactionCount), `0x${r.pqcSignature}`];
