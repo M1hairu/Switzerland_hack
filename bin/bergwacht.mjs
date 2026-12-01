@@ -235,7 +235,8 @@ const cmds = {
       console.log(`${role.padEnd(9)} ${a.address}${l2}`);
     }
     console.log(c.d(`\nkeys in ${DIR} (mode 0600, never printed)`));
-    console.log(c.d("fund the operator with ~12,100 test QOR (rollup stake 10,000 + submitter bond 1,000 + fees), then: bergwacht fund"));
+    console.log(c.d("guest on bergwacht-1: send ~60 QOR to operator above, then: bergwacht fund / keys / use bergwacht-1"));
+    console.log(c.d("own rollup (optional): fund operator with ~12,100 QOR (stake 10k + bond 1k + fees), then: bergwacht fund && create"));
   },
 
   async balances() {
