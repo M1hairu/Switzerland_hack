@@ -1,8 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx } from "../src/judge-checks.mjs";
+import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode } from "../src/judge-checks.mjs";
 
 const H = "1506DF0148".padEnd(64, "A");
+const WD = "/qorechain.rdk.v1.MsgExecuteWithdrawal";
+const txBody = ({ code = 0, messages = [{ "@type": WD, rollup_id: "bergwacht-1", withdrawal_index: "0" }] } = {}) =>
+  ({ tx: { body: { messages } }, tx_response: { height: "12345", txhash: H, code } });
+const opts = (body) => ({ fetch: async () => ({ ok: true, status: 200, json: async () => body }), base: "http://x", rollupId: "bergwacht-1", index: 0 });
+
 const md = `| 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup | [1506DF0148…](https://explore.qore.network/qorechain-diana/tx/${H}) |\n` +
   `| x | watcher withdraws #1: 0.3 QOR | [8EFB…](https://explore.qore.network/qorechain-diana/tx/${"B".repeat(64)}) |`;
 
@@ -40,16 +45,35 @@ test("findWithdrawalTx picks the tx of withdrawal #0", () => {
 test("readWithdrawalTx returns height and hash from the chain", async () => {
   const f = async (url) => {
     assert.ok(url.endsWith(`/cosmos/tx/v1beta1/txs/${H}`));
-    return { ok: true, status: 200, json: async () => ({ tx_response: { height: "12345", txhash: H, code: 0 } }) };
+    return { ok: true, status: 200, json: async () => txBody() };
   };
-  assert.deepEqual(await readWithdrawalTx(H, { fetch: f, base: "http://x" }), { height: 12345, hash: H });
+  assert.deepEqual(await readWithdrawalTx(H, { fetch: f, base: "http://x", rollupId: "bergwacht-1", index: 0 }), { height: 12345, hash: H });
 });
 
 test("readWithdrawalTx: failed tx and 404 throw; network error is skipped", async () => {
-  const bad = async () => ({ ok: true, status: 200, json: async () => ({ tx_response: { height: "1", txhash: H, code: 5 } }) });
-  await assert.rejects(readWithdrawalTx(H, { fetch: bad, base: "http://x" }), /code 5/);
+  const bad = async () => ({ ok: true, status: 200, json: async () => txBody({ code: 5 }) });
+  await assert.rejects(readWithdrawalTx(H, { fetch: bad, base: "http://x", rollupId: "bergwacht-1", index: 0 }), /code 5/);
   const nf = async () => ({ ok: false, status: 404, json: async () => ({}) });
-  await assert.rejects(readWithdrawalTx(H, { fetch: nf, base: "http://x" }), /404/);
+  await assert.rejects(readWithdrawalTx(H, { fetch: nf, base: "http://x", rollupId: "bergwacht-1", index: 0 }), /404/);
   const off = async () => { throw new TypeError("fetch failed"); };
-  assert.deepEqual(await readWithdrawalTx(H, { fetch: off, base: "http://x" }), { skipped: true });
+  assert.deepEqual(await readWithdrawalTx(H, { fetch: off, base: "http://x", rollupId: "bergwacht-1", index: 0 }), { skipped: true });
+});
+
+test("a succeeded tx that is not a MsgExecuteWithdrawal is refused", async () => {
+  const post = { "@type": "/qorechain.rdk.v1.MsgPostRollupData", rollup_id: "bergwacht-1" };
+  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [post, post] }))), /MsgExecuteWithdrawal/);
+});
+
+test("a withdrawal for another rollup or another index is refused", async () => {
+  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [{ "@type": WD, rollup_id: "other-1", withdrawal_index: "0" }] }))), /rollup/);
+  await assert.rejects(readWithdrawalTx(H, opts(txBody({ messages: [{ "@type": WD, rollup_id: "bergwacht-1", withdrawal_index: "1" }] }))), /index/);
+});
+
+test("exit code: 0 clean, 1 on FAIL, 3 when a chain check was skipped offline", () => {
+  const ok = { kind: "chain", pass: true };
+  assert.equal(exitCode([ok, { kind: "file", pass: true }]), 0);
+  assert.equal(exitCode([ok, { kind: "chain", pass: true, skipped: true }]), 3);
+  assert.equal(exitCode([{ kind: "chain", pass: true, skipped: true }, { kind: "chain", pass: false }]), 1);
+  assert.match(summarize([{ kind: "chain", pass: true, skipped: true }]), /NOT VERIFIED/);
+  assert.doesNotMatch(summarize([ok]), /NOT VERIFIED/);
 });
