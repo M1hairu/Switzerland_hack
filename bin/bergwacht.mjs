@@ -785,15 +785,15 @@ const cmds = {
     const { LOG_FILE } = await import("../src/lib.mjs");
     const evs = existsSync(LOG_FILE()) ? readFileSync(LOG_FILE(), "utf8").trim().split("\n").map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean) : [];
     const acc = await settler().catch(() => null);
-    evs.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
-    const rows = [];
-    for (const e of evs) {
-      if (e.kind === "tx" && e.hash) rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | ${e.what} | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |`);
-      if (e.kind === "evm" && e.hash) rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | EVM: ${e.what}${e.gas ? ` (gas ${e.gas})` : ""} | \`${e.hash.slice(0, 18)}…\` |`);
-      if (e.kind === "qday") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | Q-Day drill: ${e.results.map((r) => `${r.what}: ${r.refused ? "refused" : "ACCEPTED"}`).join("; ")}; balance untouched: ${e.balanceUntouched} | – |`);
-      if (e.kind === "fraud-upheld") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | **chain rejects wrong root of batch ${e.index}** ${e.height - e.submittedAt} block(s) after submission; challenger ${short(e.challenger)} (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |`);
-      if (e.kind === "challenge") rows.push(`| ${e.t.slice(0, 16).replace("T", " ")} | watchtower challenge on batch ${e.index} (reward ${qor(e.reward)}) | – |`);
-    }
+    // Times come from the chain (block time), not from when the event was logged.
+    const { evidenceRows, fetchChainTimes } = await import("../src/evidence.mjs");
+    const times = await fetchChainTimes(evs.filter((e) => e.hash).map((e) => e.hash), {
+      rest: rdk.network.endpoints.rest,
+      evm: async (h) => { const rc = await publicClient.getTransactionReceipt({ hash: h }); return new Date(Number((await publicClient.getBlock({ blockNumber: rc.blockNumber })).timestamp) * 1000).toISOString(); },
+    });
+    const rows = evidenceRows(evs, times);
+    const unresolved = new Set(evs.filter((e) => e.hash && !times[e.hash]).map((e) => e.hash)).size;
+    if (unresolved) console.error(`evidence: ${unresolved} tx time(s) not read from the chain; those rows say "(logged)". Regenerate with the chain reachable.`);
     const accounts = ROLES.filter(hasAccount).map((r) => `| ${r} | \`${addr(r)}\` |`);
     if (acc) accounts.push(`| settler (EVM, unified) | \`${acc.cosmos}\` / \`${acc.evm}\` |`);
     const md = `# On-chain evidence (testnet \`qorechain-diana\`)
