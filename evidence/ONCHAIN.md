@@ -82,11 +82,12 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 21:37 | operator → watcher 1,010 QOR (submitter bond for the escape hatch) | [E7EEB1DAFF…](https://explore.qore.network/qorechain-diana/tx/E7EEB1DAFF4948419B248459BD98871D0C30EE89AC4EB0FA4F299E68E84CEE2A) |
 | 2026-12-01 21:38 | ana pays ben 0.01 QOR  [sealed: INV-2026-0045] | [BF375341EB…](https://explore.qore.network/qorechain-diana/tx/BF375341EBAE8802DA3C701C6C5688A1026BDACF12118D2363F678AADFD290F6) |
 | 2026-12-01 21:38 | watcher bonds as a second submitter (1,000 QOR) | [723E923774…](https://explore.qore.network/qorechain-diana/tx/723E9237740CCAE25A85B87C5DE4CDCBEABE56AD5AD1B19CAA2F5578604A2449) |
-| 2026-12-01 21:38 | watcher submits honest batch 3 (not the rollup creator) | [1031FDA907…](https://explore.qore.network/qorechain-diana/tx/1031FDA90703C581D0110E7383C5107F01C49E3DDA3AB7CCD2DD1F4250BAC498) |
+| 2026-12-01 21:38 | watcher submits batch 3 by hand (not the rollup creator; unanchored) | [1031FDA907…](https://explore.qore.network/qorechain-diana/tx/1031FDA90703C581D0110E7383C5107F01C49E3DDA3AB7CCD2DD1F4250BAC498) |
 | 2026-12-01 21:39 | ana pays ben 0.02 QOR  [sealed: INV-2026-0046] | [95E8A20492…](https://explore.qore.network/qorechain-diana/tx/95E8A20492B20D82CD6B4E5B810878FBBBF5E62B4A31ACDC83541587498FAAA1) |
-| 2026-12-01 21:40 | watchtower submits batch 4: 2 posts from its own replay, anchor signed with ML-DSA-87 | [24269A4E07…](https://explore.qore.network/qorechain-diana/tx/24269A4E0724250D45F03F40F67AADC0EC5806D0F802B55E5F39DD0EBFDBC517) |
+| 2026-12-01 21:40 | watchtower submits batch 4: 2 posts from its own replay, unanchored: not the creator, see THREAT_MODEL T18 | [24269A4E07…](https://explore.qore.network/qorechain-diana/tx/24269A4E0724250D45F03F40F67AADC0EC5806D0F802B55E5F39DD0EBFDBC517) |
 | 2026-12-01 21:44 | ana pays ben 0.01 QOR  [sealed: INV-2026-0047] | [9F7D3974F3…](https://explore.qore.network/qorechain-diana/tx/9F7D3974F35319E368DABB36B78EE4C4B23A7ACD2E6BB8D8A94EDC965067A30D) |
 | 2026-12-01 21:44 | batch 5: published with a WRONG state root | [8E9C734573…](https://explore.qore.network/qorechain-diana/tx/8E9C734573D5C10D43F078D3478441170F574B3FB0F3966BE456F7ECD07E33D5) |
+| 2026-12-01 21:44 | **chain rejects wrong root of batch 5** 1 block(s) after submission; challenger qor1v5np…hyzv8fwp (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [198EA429A8…](https://explore.qore.network/qorechain-diana/tx/198EA429A8AF251CDBB7E09496025207C9C231A0FFEC11B2DE12DB9B06FFE1A9) |
 | 2026-12-01 21:44 | watchtower challenge on batch 5 (reward 0 QOR) | – |
 
 ## Verify yourself

@@ -27,11 +27,12 @@ import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watc
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
+import { takeOverDecision } from "../src/escape.mjs";
 import { assertFinal } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
-import { pqcKeypairFromEnv } from "@qorechain/rdk";
+import { pqcKeypairFromEnv, isRestNotFound } from "@qorechain/rdk";
 import { settler, saveSettler, registerPqc, openWindow, windowStatus, walletFor, publicClient, ARTIFACT } from "../src/evm.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -897,10 +898,49 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
       console.log(`    ${warn ? c.y(line) : c.g(line)}${U.length ? c.y(`; unbound: ${U.map((u) => u.reason).join("; ")}`) : ""}`);
       log({ kind: "coverage", index: b.batchIndex, sealed: P.length, bare: B.length, unbound: U.length, toAuditor, stale: stale.length });
     };
+    // Escape hatch (--takeover <blocks>): if posts wait longer than that and no wrong batch is
+    // standing, the watchtower bonds itself and submits the batch its own replay computed.
+    const stallBlocks = f.takeover === undefined ? undefined : Number(f.takeover === true ? 120 : f.takeover);
+    if (stallBlocks !== undefined && !(Number.isInteger(stallBlocks) && stallBlocks > 0)) throw new Error("usage: --takeover <blocks>, a positive whole number");
+    let lastReason = "";
+    const escape = async (tip) => {
+      const inbox = await rest.getInbox(id);
+      const head = Number(inbox.headSequence);
+      const unresolvedFraud = Boolean(tip.standingFraud);
+      let oldestPendingHeight;
+      if (head > tip.inboxEnd) {
+        const first = (await entriesBetween(id, tip.inboxEnd, tip.inboxEnd + 1).catch(() => []))[0];
+        if (first) oldestPendingHeight = Number(first.height);
+      }
+      const d = takeOverDecision({ head, consumed: tip.inboxEnd, oldestPendingHeight, tipHeight: await rest.getLatestHeight(), stallBlocks, unresolvedFraud });
+      if (!d.takeOver) {
+        const r = d.reason.replace(/\d+ more blocks/, "time left");
+        if (r !== lastReason) console.log(c.d(`  escape hatch: ${d.reason}`));
+        lastReason = r;
+        return;
+      }
+      console.log(c.y(`  escape hatch: ${d.reason}: the watchtower batches instead of the operator`));
+      const params = await rest.getParams();
+      const have = BigInt((await rest.getSubmitterBond(id, tx.address).catch((e) => { if (isRestNotFound(e)) return { amount: "0" }; throw e; })).amount);
+      if (have < BigInt(params.minSubmitterBond)) {
+        check(await tx.bondRollupSubmitter({ rollupId: id, amount: (BigInt(params.minSubmitterBond) - have).toString() }, { fee: "auto" }),
+          `watchtower bonds as a submitter (${qor(BigInt(params.minSubmitterBond) - have)})`);
+      }
+      // build only on the exact state we verified: the chain must have consumed what our tip did
+      const now = await rest.getInbox(id);
+      if (Number(now.consumedSequence) !== Number(tip.inboxEnd)) { console.log(c.d(`  escape hatch: the chain moved (consumed #${now.consumedSequence}, our tip #${tip.inboxEnd}); re-sync first`)); return; }
+      const plan = await planQledgerBatch(rest, { chainId: CHAIN, rollupId: id, submitter: tx.address, ledger: tip.ledger.clone() });
+      if (!plan.entries.length) return;
+      check(await tx.submitBatch(plan.input, { fee: "auto" }),
+        `watchtower submits batch ${plan.input.batchIndex}: ${plan.entries.length} posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18)`);
+      log({ kind: "escape", index: Number(plan.input.batchIndex), posts: plan.entries.length, submitter: tx.address, reason: d.reason });
+      lastReason = "";
+    };
     for (;;) {
       try {
-        await rp.sync({ onBatch });
+        const tip = await rp.sync({ onBatch });
         await solvency(rp, id, true);
+        if (stallBlocks !== undefined) await escape(tip);
       } catch (e) {
         console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
       }
