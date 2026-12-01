@@ -27,6 +27,7 @@ import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watc
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
+import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
 import { pqcKeypairFromEnv } from "@qorechain/rdk";
@@ -100,6 +101,19 @@ async function postPair(from, id, post, txBytes, what) {
   console.log(c.d(`      one tx, two posts: sealed instruction (${post.length} B, ML-KEM-1024) + L2 tx ${short(bytesToHex(l2TxHash(txBytes)))} (ML-DSA-44)`));
   log({ kind: "tx", what: stripAnsi(what), height: res.height, hash: res.transactionHash });
   return res;
+}
+
+// Solvency invariant (#21). `quiet`: the watch loop prints only when the line changes.
+let lastSolvency = "";
+async function solvency(rp, id, quiet = false) {
+  try {
+    const s = await rollupSolvency(rest, rp, id, withdrawnIndices);
+    const line = solvencyLine(s, qor);
+    if (quiet && line === lastSolvency) return;
+    lastSolvency = line;
+    console.log(`  ${s.ok ? c.g(line) : c.r(line)}`);
+    if (!s.ok) log({ kind: "solvency-breach", rollup: id, escrow: String(s.escrow), liabilities: String(s.liabilities) });
+  } catch (e) { console.log(c.d(`  (solvency check failed: ${e.message.slice(0, 100)})`)); }
 }
 
 const cmds = {
@@ -387,6 +401,7 @@ const cmds = {
     }
     const mine = Object.entries(tip.withdrawals).flatMap(([bi, ws]) => ws.filter((w) => ROLES.some((r) => hasAccount(r) && addr(r) === w.recipient)).map((w) => ({ bi, ...w })));
     if (mine.length) console.log(c.b("  our withdrawals") + "  " + mine.map((w) => `#${w.index} ${qor(w.amount)} in batch ${w.bi}`).join(", "));
+    await solvency(rp, id);
   },
 
   // Pay our withdrawals from final batches on QoreChain with Merkle proofs, each from the
@@ -883,6 +898,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
     for (;;) {
       try {
         await rp.sync({ onBatch });
+        await solvency(rp, id, true);
       } catch (e) {
         console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
       }

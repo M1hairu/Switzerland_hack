@@ -7,7 +7,11 @@
 // breach that is not there. A breach without any fraud proof means the operator's state, the
 // withdrawals or the escrow itself went wrong; it is an alarm either way.
 
+import { QLEDGER_WITHDRAWAL_COUNTER_ID } from "@qorechain/rdk";
+
 const big = (x) => BigInt(x);
+const hex = (id) => (typeof id === "string" ? id : Buffer.from(id).toString("hex"));
+const COUNTER = hex(QLEDGER_WITHDRAWAL_COUNTER_ID);
 
 /**
  * @param {{ escrow: bigint|string,
@@ -18,7 +22,8 @@ const big = (x) => BigInt(x);
  *   `margin` = escrow − liabilities; negative means short by that many uqor.
  */
 export function checkSolvency({ escrow, accounts, withdrawals, paid }) {
-  const balances = accounts.reduce((s, a) => s + big(a.balance), 0n);
+  // the reserved counter account stores "withdrawals created so far" as its balance: not money
+  const balances = accounts.filter((a) => hex(a.id) !== COUNTER).reduce((s, a) => s + big(a.balance), 0n);
   const unpaid = withdrawals.filter((w) => !paid.has(String(w.index))).reduce((s, w) => s + big(w.amount), 0n);
   const liabilities = balances + unpaid;
   const margin = big(escrow) - liabilities;
