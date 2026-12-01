@@ -13,10 +13,7 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Inter", "Helvetica Neue", Helvetica, Arial, sans-serif; }
   header { display: flex; align-items: center; gap: 18px; padding: 18px 28px; background: var(--ink); color: #fff; }
-  .mark { width: 34px; height: 34px; background: var(--red); display: grid; place-items: center; flex: none; }
-  .mark::before, .mark::after { content: ""; position: absolute; background: #fff; }
-  .mark { position: relative; }
-  .mark::before { width: 20px; height: 6px; } .mark::after { width: 6px; height: 20px; }
+  .mark { width: 34px; height: 34px; flex: none; }
   h1 { font-size: 20px; margin: 0; letter-spacing: -0.01em; }
   header .sub { color: #bdbdbd; font-size: 13px; }
   header .right { margin-left: auto; display: flex; gap: 8px; align-items: center; }
@@ -65,7 +62,7 @@
 </head>
 <body>
 <header>
-  <div class="mark" aria-hidden="true"></div>
+  <svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#d52b1e"/><path d="M14 96 L48 38 L62 60 L74 44 L106 96 Z" fill="#fff"/></svg>
   <div>
     <h1>Bergwacht</h1>
     <div class="sub">Post-quantum payment rollup on QoreChain · public settlement, sealed instructions, always-on watchtower</div>

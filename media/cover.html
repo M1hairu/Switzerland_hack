@@ -1,0 +1,25 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#121212;font-family:"Inter","Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff}
+.wrap{position:absolute;inset:0;display:grid;grid-template-columns:1.15fr 1fr}
+.left{padding:120px 0 0 130px}
+.mark{width:120px;height:120px;margin-bottom:56px}
+h1{font-size:150px;margin:0;letter-spacing:-5px;line-height:1}
+.tag{font-size:42px;line-height:1.3;color:#d8d8d8;margin-top:34px;max-width:900px}
+.foot{position:absolute;left:130px;bottom:90px;font:600 22px/1.4 "JetBrains Mono",monospace;color:#9a9a9a;letter-spacing:0.5px}
+.rfoot{margin-top:auto;margin-bottom:90px;font:600 22px/1.4 "JetBrains Mono",monospace;color:#777}
+.right{background:#f6f5f2;color:#121212;padding:120px 110px 0 90px;display:flex;flex-direction:column;gap:30px}
+.f{border-left:8px solid #d52b1e;padding:6px 0 6px 26px}
+.f b{display:block;font-size:38px;letter-spacing:-0.5px}
+.f span{font-size:27px;color:#555}
+</style></head><body><div class="wrap">
+<div class="left"><svg class="mark" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" fill="#d52b1e"/><path d="M14 96 L48 38 L62 60 L74 44 L106 96 Z" fill="#fff"/><path d="M48 38 L56 52 L50 50 L44 56 L40 52 Z" fill="#d52b1e" opacity=".35"/></svg><h1>Bergwacht</h1>
+<div class="tag">Post-quantum payment rollup on QoreChain: public settlement, sealed payment instructions, an always-on watchtower.</div>
+<div class="foot">ML-DSA-87 · ML-DSA-44 · ML-KEM-1024</div></div>
+<div class="right">
+<div class="f"><b>Sealed instructions</b><span>invoice and bank details for payer, payee, auditor only</span></div>
+<div class="f"><b>Independent watchtower</b><span>re-executes every batch, proves fraud on chain</span></div>
+<div class="f"><b>One-payment disclosure</b><span>open a single payment for a regulator, no key handed over</span></div>
+<div class="f"><b>EVM settlement check</b><span>contracts trust the rollup via pqcVerify</span></div>
+<div class="f"><b>Q-Day drill</b><span>a stolen classical key moves nothing</span></div>
+<div class="rfoot">Build Before Q-Day · Protocol Builders</div>
+</div></div></body></html>
