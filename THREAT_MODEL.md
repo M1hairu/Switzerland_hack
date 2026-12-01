@@ -193,7 +193,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   match the envelope's on-chain commitment, the body must decrypt (AES-256-GCM, header as
   associated data), and it must bind to the next L2 transaction. Other payments use other content
   keys; no ML-KEM secret key is handed over.
-- **Residual:** a ticket cannot be revoked; whoever holds it can read that one payment forever.
+- **Residual:** revocation is honored only by clients that hold the list; a ticket already copied out is still readable.
 
 ### T14. Running on a shared host rollup
 
