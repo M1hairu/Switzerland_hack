@@ -26,6 +26,13 @@ writeFileSync(path.join(web, "verify", "run.sh"), "echo SECRET-SCRIPT");
 writeFileSync(path.join(web, ".env"), "SECRET-DOTFILE");
 writeFileSync(path.join(web, ".hidden", "a.js"), "SECRET-HIDDEN");
 symlinkSync(path.join(site, "secret.json"), path.join(web, "verify", "link.json"));
+// evidence/*.json is public (committed to a public repo); the verifier page fetches it same-origin.
+const evidence = path.join(site, "evidence");
+mkdirSync(path.join(evidence, "sub"), { recursive: true });
+writeFileSync(path.join(evidence, "receipt-x-batch0.json"), '{"receipt":1}');
+writeFileSync(path.join(evidence, "ONCHAIN.md"), "SECRET-NOT-JSON");
+writeFileSync(path.join(evidence, "sub", "deep.json"), '{"SECRET":"deep"}');
+symlinkSync(path.join(site, "secret.json"), path.join(evidence, "link.json"));
 
 // A fake QoreChain: records what reaches it.
 const seen = [];
@@ -45,7 +52,7 @@ const listen = (app) => new Promise((r) => { const s = http.createServer(app).li
 before(async () => {
   await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
   const up = `http://127.0.0.1:${upstream.address().port}`;
-  const opts = { publicMode: true, webDir: web, upstreams: { rest: up, tm: up, evm: up }, rpcLimits: { bodyBytes: 1024, responseBytes: 4096, perMinute: 1000 } };
+  const opts = { publicMode: true, webDir: web, evidenceDir: evidence, upstreams: { rest: up, tm: up, evm: up }, rpcLimits: { bodyBytes: 1024, responseBytes: 4096, perMinute: 1000 } };
   const s = await listen(createApp(opts));
   base = { server: s, port: s.address().port };
   const l = await listen(createApp({ ...opts, rpcLimits: { ...opts.rpcLimits, perMinute: 3 } }));
@@ -112,6 +119,19 @@ test("static: traversal, dotfiles, symlinks out, unknown extensions and non-GET 
     assert.doesNotMatch(r.body, /SECRET|root:/, p);
   }
   assert.equal((await req("/", { method: "POST" })).status, 405);
+});
+
+test("evidence: /evidence/<name>.json is served read-only; nothing else from evidence/", async () => {
+  const r = await req("/evidence/receipt-x-batch0.json");
+  assert.equal(r.status, 200);
+  assert.match(r.headers["content-type"], /application\/json/);
+  assert.equal(r.body, '{"receipt":1}');
+  for (const p of ["/evidence/ONCHAIN.md", "/evidence/sub/deep.json", "/evidence/link.json", "/evidence/../secret.json", "/evidence/..%2fsecret.json", "/evidence/", "/evidence/.json"]) {
+    const x = await req(p);
+    assert.equal(x.status, 404, p);
+    assert.doesNotMatch(x.body, /SECRET/, p);
+  }
+  assert.equal((await req("/evidence/receipt-x-batch0.json", { method: "POST" })).status, 405);
 });
 
 test("rpc proxy: REST and Tendermint GETs reach the fixed upstream with path and query, no cookies either way", async () => {
