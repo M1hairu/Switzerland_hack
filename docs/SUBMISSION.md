@@ -1,0 +1,137 @@
+# Project page: ready to paste
+
+Texts and lists for the build.qorechain.io project page. Each claim points to a command, a file or
+a transaction in this repository. Before pasting, check that the numbers marked *(live)* still match
+the repository.
+
+## Testnet addresses
+
+The FAQ says a transaction from an address that is not listed does not count, so list every one.
+I checked each address read-only against the chain on 2026-12-01: every transaction below was
+signed by the address next to it and finished with `code=0`.
+
+Paste these into the **Testnet addresses** field, then press **Check again**.
+
+```
+qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx
+qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x
+qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4
+qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q
+qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4
+qor1gxqtj9am0xkzyjuvcweaecrdyhnjp6muwm7c6h
+qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh
+qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp
+qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh
+```
+
+| Address | Role | Proof (explorer) |
+|---|---|---|
+| `qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx` | operator: created `bergwacht-1`, submits anchored batches | [00EDCAED65…](https://explore.qore.network/qorechain-diana/tx/00EDCAED6514C77F6C7A1967F1B93EA558E84A46557D75E184A0BBC7E5602AD8) (MsgSend) |
+| `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x` | watcher: watchtower, escape-hatch batches, LP | [1031FDA907…](https://explore.qore.network/qorechain-diana/tx/1031FDA90703C581D0110E7383C5107F01C49E3DDA3AB7CCD2DD1F4250BAC498) (MsgSubmitBatch, batch 3) |
+| `qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4` | auditor: ML-KEM-1024 key, rotation drill | [1E37FFB9DF…](https://explore.qore.network/qorechain-diana/tx/1E37FFB9DFA1BE8C9052C23E3E2C4860C94AAE97F8708124C7C250951B7E96DB) (MsgRegisterKEMKey) |
+| `qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q` | ana: payer | [375D7F19E3…](https://explore.qore.network/qorechain-diana/tx/375D7F19E3CB67ACE15878A70EEF27931E3897E3FAD07CBFF0BEB04E1FF9F719) (MsgRegisterKEMKey) |
+| `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` | ben: payee | [00844077E8…](https://explore.qore.network/qorechain-diana/tx/00844077E8F3565A70F1829356B3A1F599F952D27F05BA10D06C8FF68FF02A16) (MsgRegisterKEMKey) |
+| `qor1gxqtj9am0xkzyjuvcweaecrdyhnjp6muwm7c6h` | EVM settler (unified with `0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C`) | [FDE04B6B8C…](https://explore.qore.network/qorechain-diana/tx/FDE04B6B8C2E1F6F8F3DE9689F81BE1B4E33E23C72B11275811C583C64F7EAA6) (MsgRegisterPQCKeyV2) |
+| `qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh` | teammate: posts on `bergwacht-1` (shared mode) | [4E48826386…](https://explore.qore.network/qorechain-diana/tx/4E488263868EACEC504C907FE7600E463B78C591A5E6C56727D172A771EE5F6C) (MsgPostRollupData) |
+| `qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp` | teammate: posts on `bergwacht-1` | [11E9AB4974…](https://explore.qore.network/qorechain-diana/tx/11E9AB49748E2A4F17942984C93E9FF09DBF24F4AC7F8D858375B42E84AC1D03) (MsgPostRollupData) |
+| `qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh` | teammate: deposit into `bergwacht-1` | [ABA4A629C0…](https://explore.qore.network/qorechain-diana/tx/ABA4A629C05370B7B94078FE50CE677B5591F1E32687D66F7EC377289DEED55E) (MsgDepositToRollup) |
+
+The three teammate addresses come from the `bergwacht-1` inbox (posts #25–#29, heights
+11111522–11111537). **The teammate should confirm they are his** before they go on the page.
+
+**Contracts on QoreChain's EVM** (chain id 9800): BergwachtSettlement
+`0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy tx
+`0x707479e6a783a3f268bdc538a8bf6af2d81060ac1d19c6a9e8c8549b7d95c503`. The page has no
+contract-address field, so it goes in the description. The FAQ asks for "link the deployment in your
+README", and the README already does.
+
+**Rollup:** `bergwacht-1` (optimistic, `qledger-v1`, based sequencing). The full list of
+transactions is in [`evidence/ONCHAIN.md`](../evidence/ONCHAIN.md).
+
+## Short description (one line)
+
+A post-quantum payment rollup on QoreChain. Payments settle in public, and every invoice and
+Travel Rule record travels next to its payment, sealed with ML-KEM-1024. A watchtower anyone can run
+re-executes the rollup and proves fraud.
+
+## What it does
+
+Businesses want rollups for payments, but they cannot put invoices, bank references and
+counterparty names on a public chain. Anything encrypted today with classical key exchange can be
+stored now and decrypted after Q-Day. Making the whole rollup private breaks the thing that keeps
+it honest: anyone must be able to re-execute it and prove fraud.
+
+Bergwacht splits every payment in two:
+
+- **The L2 transfer is public.** It carries the amount and accounts, is signed with ML-DSA-44, and
+  anyone can re-execute it, prove fraud on it and withdraw from it.
+- **The instruction is sealed.** It carries the RF creditor reference, the memo and the IVMS101
+  Travel Rule data, sealed with ML-KEM-1024 to the payer, the payee and an auditor whose keys come
+  from QoreChain's on-chain KEM registry.
+
+Both go into the rollup inbox as **two messages of one hybrid-signed QoreChain transaction**, so
+nobody can attach a note to someone else's payment. Seven binding rules are each pinned by a test
+(THREAT_MODEL T6).
+
+Live on testnet as `bergwacht-1`:
+
+- **Watchtower.** It re-executes every batch from the chain on its own machine. When an operator
+  published wrong roots, the chain rejected them (three rejections, in `evidence/ONCHAIN.md`).
+- **Escape hatch.** When the operator stalled, the watchtower submitted batches itself, and they
+  reached finality.
+- **Disclosure ticket.** It opens exactly one payment for a regulator. The other payments stay
+  sealed.
+- **Q-Day drill.** With a stolen classical key, the chain still refuses both a transfer and an
+  inbox post.
+- **EVM settlement contract.** It checks the batch anchor's ML-DSA-87 signature with the
+  `pqcVerify` precompile.
+- **Network board.** It re-executes every based `qledger-v1` rollup on the testnet. *(live:
+  `bergwacht board --compare evidence/network-board.json`)*
+
+A judge can check all of it in five minutes, read-only, with no keys: see "Judge in 5 minutes" in
+the README.
+
+## How it's made
+
+- **Stack.** Node.js 22, ES modules, no build step. `@qorechain/rdk` 0.9.0 for the rollup: create,
+  bond, post, `submitBatch`, `challengeBatch`, withdrawals, settlement receipts, fraud proofs.
+  `@qorechain/sdk` for hybrid signing and the PQC precompiles. `@noble/post-quantum` for ML-KEM
+  and ML-DSA. One Solidity contract, compiled with `solc` and deployed through scoped EVM windows.
+- **Watchtower.** It replays the inbox with the RDK's own `executeQledger`. We found that the
+  generic root validator flags honest `qledger-v1` batches, so we built the watchtower on an exact
+  replay that reproduces the chain's roots byte for byte. Inbox ranges are checked against the
+  chain's accumulator.
+- **Cryptography.**
+  - ML-KEM-1024 sealed envelopes, with the header bound as AES-GCM associated data.
+  - ML-DSA-44 for L2 accounts and the payer signature.
+  - ML-DSA-87 for batch anchors and every L1 transaction (hybrid with secp256k1).
+  - All of it is listed in a CycloneDX 1.6 CBOM (`cbom.json`) that a test enforces.
+- **Built AI-native, with the process as code.**
+  - Every change is a GitHub issue, worked in its own git worktree.
+  - A test is committed red first, then the code.
+  - A fresh-context reviewer agent sees only the diff, and nothing merges without its verdict and
+    green CI.
+  - Hooks refuse edits outside a taken issue. `main` is protected.
+  - A jury agent scores the repository from its artifacts, and its findings become issues.
+  - Reviews caught real bugs before merge, each with a red test and a fix commit (`AI_USAGE.md`).
+  - Two people and their agent sessions worked in parallel, coordinating through issue comments.
+- **Tests.** *(live: `npm test`)* offline tests for sealing, binding, replay, the watchtower, the
+  escape hatch, solvency and the CBOM. Mutation passes run on the guards. The red-team runner
+  counts attacks, controls, static checks and model checks separately.
+- **Honest limits.** These are in the README and in THREAT_MODEL residuals:
+  - Batches submitted by the escape hatch carry no PQC anchor.
+  - The `attest` contract is permissionless.
+  - The camt.054 export is not validated against the XSD.
+  - Some modules (ExitVault, instant exit) are tested offline only and not deployed.
+
+## Form checklist
+
+- Category: **Protocol Builders**. Special awards: **Quantum Campus** (all members are students)
+  and **AI-Native** (`AI_USAGE.md` in the repository).
+- Repository: public, Apache-2.0 (`LICENSE`), README, cover image (`media/cover.png`, 1920×1080).
+- Video: up to 3 minutes. It is recorded last, once everything else is final.
+- Kits and network features to tick: rdk (optimistic rollup, `qledger-v1`, based sequencing),
+  ML-DSA-87 / ML-DSA-44, ML-KEM-1024 KEM registry, settlement receipts, fraud proofs, EVM with the
+  `pqcVerify` / `pqcKeyStatus` precompiles. Match these to the exact labels on the form.
+- GitHub App: install it from **My space** so commits show in the feed. It is recommended, not
+  required.
