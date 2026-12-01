@@ -49,6 +49,18 @@ What to expect:
 - The older ticket `evidence/ticket-setoff-1-3217.json` (shared rollup `setoff-1`, ~3,200 posts) also
   checks VALID but replays that rollup's history first: ~2.5 min.
 
+**No Node at all:** [`web/verify.html`](web/verify.html) runs the same two checks in a browser tab.
+Drop a `receipt-*.json` or `ticket-*.json` (or pick one of ours, or pass `?file=`); the page reads
+QoreChain's public REST endpoint from your browser (it allows CORS, so no server of ours is involved)
+and shows each check VALID / NOT VALID, which reads it made, and a *flip one bit* button that changes
+one hex digit of the state root or content key and re-checks: NOT VALID. A ticket reads only its two
+posts by inbox sequence, so the `setoff-1` ticket takes ~1 s there. The page loads
+`web/verify/verify.js`, the committed esbuild bundle of `src/verify-core.mjs` (rebuild:
+`node scripts/build-web.mjs`); `test/web-verify.test.mjs` runs that bundle and the CLI on the same
+recorded chain responses and requires the same per-check result. If the endpoint ever refuses a
+browser, the page falls back to the dashboard's same-origin read-only proxy `/rpc/rest/…` and says
+so per read; through the proxy you trust our host to forward the chain's answers unchanged.
+
 ## Live on the testnet
 
 | | |
@@ -283,6 +295,8 @@ src/escape.mjs        escape hatch: when the watchtower takes over batching
 src/lifecycle.mjs     payment stages: posted → in batch → final → withdrawn
 src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
 src/disclose.mjs      disclosure tickets: make and check against the chain
+src/inbox-read.mjs    inbox posts out of chain txs + the accumulator check (CLI and browser share it)
+src/verify-core.mjs   browser verifier: receipt and ticket checks, read routing (bundled to web/verify/)
 src/compliance.mjs    RF reference (ISO 11649), Travel Rule (IVMS101), camt.054 XML (ISO 20022)
 config/               fictional Travel Rule profiles for ana and ben
 src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
@@ -290,6 +304,8 @@ contracts/            BergwachtSettlement.sol (pqcVerify, pqcKeyStatus, SHA-256 
 media/                cover, demo-video builder (scenes from real command output)
 src/server.mjs        local dashboard API (127.0.0.1 only)
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
+web/verify.html       verify a receipt or ticket in the browser; web/verify/verify.js is its bundle
+scripts/build-web.mjs builds web/verify/verify.js (esbuild, dev only)
 test/                 node:test suite (offline)
 evidence/             settlement receipts anyone can verify
 THREAT_MODEL.md       assets, actors, 19 threats, residual risks

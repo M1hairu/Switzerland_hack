@@ -39,6 +39,7 @@
     "viem": "^2.58.8"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "solc": "^0.8.28"
   }
 }
