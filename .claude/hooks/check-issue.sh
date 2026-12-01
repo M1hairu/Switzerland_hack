@@ -48,7 +48,7 @@ out="$(node -e '
         const sub = (words[k] || "").replace(/[)}]+$/, "");
         const WRITES = ["ci", "clean-install", "ic", "install-clean", "isntall-clean", "it", "cit", "install-test", "install-ci-test",
           "install", "i", "in", "ins", "inst", "insta", "instal", "isnt", "isnta", "isntal", "isntall", "add",
-          "uninstall", "un", "unlink", "remove", "rm", "r", "update", "up", "upgrade", "udpate", "dedupe", "ddp", "prune", "rebuild", "rb"];
+          "uninstall", "un", "link", "ln", "unlink", "remove", "rm", "r", "update", "up", "upgrade", "udpate", "dedupe", "ddp", "prune", "rebuild", "rb"];
         if (WRITES.includes(sub)) console.log("NPM\t" + at);
         continue;
       }
