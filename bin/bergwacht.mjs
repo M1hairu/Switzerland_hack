@@ -23,7 +23,7 @@ import {
 import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash } from "../src/sealed.mjs";
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
 import { wallet } from "../src/wallet.mjs";
-import { Replayer, isFinal, isRejected, batchKey } from "../src/watchtower.mjs";
+import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
@@ -126,7 +126,7 @@ const cmds = {
     const w = await wallet("operator");
     for (const role of ROLES.filter((r) => r !== "operator")) {
       const have = BigInt(await rest.getBalance(addr(role)).catch(() => "0"));
-      if (have >= 1_000_000n) { console.log(`  ${role.padEnd(9)} has ${qor(have)}: skip`); continue; }
+      if (have >= BigInt(toUqor(amount)) / 2n) { console.log(`  ${role.padEnd(9)} has ${qor(have)}: skip`); continue; }
       const res = await w.bankSend(addr(role), [{ denom: "uqor", amount: String(toUqor(amount)) }], { fee: "auto" });
       console.log(`  ${c.g("ok")}  ${amount} QOR → ${role}  ${c.d(`${EXPLORER}${res.transactionHash}`)}`);
       log({ kind: "tx", what: `operator → ${role} ${amount} QOR (fees)`, hash: res.transactionHash });
@@ -367,7 +367,7 @@ const cmds = {
     console.log(`  inbox: ${inbox.headSequence} posts, ${inbox.consumedSequence} settled in batches${shared() ? c.d(`  (ours since #${sinceSeq() + 1})`) : ""}`);
     const rp = replayer(id);
     const tip = await rp.sync();
-    const all = (await rest.listBatches(id)).sort((x, y) => x.submittedAt - y.submittedAt);
+    const all = (await allBatches(id)).sort((x, y) => x.submittedAt - y.submittedAt);
     const show = all.filter((b) => !shared() || b.inboxEnd > sinceSeq()).slice(-8);
     for (const b of show) {
       const v = rp.verdicts.get(batchKey(b));
@@ -395,7 +395,7 @@ const cmds = {
     const rp = replayer(id);
     const tip = await rp.sync();
     const byAddr = Object.fromEntries(ROLES.filter(hasAccount).map((r) => [addr(r), r]));
-    const all = (await rest.listBatches(id));
+    const all = (await allBatches(id));
     const status = new Map(all.map((b) => [String(b.batchIndex), b.status]));
     let paid = 0, shown = false;
     for (const [bi, list] of Object.entries(tip.withdrawals)) {
@@ -810,7 +810,10 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
     const onBatch = async (b, v, fresh) => {
       const tag = `batch ${b.batchIndex}`;
       if (v.rejected) {
-        console.log(`  ${tag}: ${c.r(b.status)}`);
+        const why = v.valid === false ? `: our replay agrees, published root ${short(b.stateRoot)} ≠ honest ${short(v.honestRoot)}`
+          : v.valid === true ? c.y(": our replay found this batch HONEST") : "";
+        console.log(`  ${tag}: ${c.r(b.status)}${c.d(why)}${v.valid === false ? c.d(" (another watchtower challenged first)") : ""}`);
+        if (v.valid === false) console.log(c.d(`    our fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
         log({ kind: "batch-status", index: b.batchIndex, status: b.status });
         return;
       }

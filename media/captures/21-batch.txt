@@ -1,0 +1,1 @@
+  [32mok[0m  batch 1: 4 posts (2 L2 txs, 2 sealed instructions), anchor signed with ML-DSA-87  [2mblock 11108136  https://explore.qore.network/qorechain-diana/tx/5C58697F9854C40833394BB4C2F7A27DB63B5CF81C544C5BCF89DD0280D929B3[0m

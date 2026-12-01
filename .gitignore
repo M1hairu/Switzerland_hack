@@ -4,3 +4,4 @@ node_modules/
 keys/
 *.mnemonic
 .DS_Store
+media/out/

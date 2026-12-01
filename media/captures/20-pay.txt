@@ -1,0 +1,2 @@
+  [32mok[0m  ana pays ben 0.75 QOR  [36m[sealed: INV-2026-0042][0m  [2mblock 11106499  https://explore.qore.network/qorechain-diana/tx/39F0F823FBD9082F1674AD03635AC2CCC7CAACC991685F7F00891990A2064024[0m
+[2m      one tx, two posts: sealed instruction (5466 B, ML-KEM-1024) + L2 tx 679b2621…1b73f845 (ML-DSA-44)[0m

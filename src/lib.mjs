@@ -133,7 +133,8 @@ export async function waitBlocks(n) {
 }
 
 // ---------- local state ----------
-const STATE_FILE = () => path.join(DIR, "state.json");
+// BERGWACHT_STATE=state-<id>.json keeps a second rollup's state (e.g. a shared host) side by side.
+const STATE_FILE = () => path.join(DIR, process.env.BERGWACHT_STATE ?? "state.json");
 export const state = existsSync(STATE_FILE()) ? JSON.parse(readFileSync(STATE_FILE(), "utf8")) : {};
 export function save() {
   ensureDir();

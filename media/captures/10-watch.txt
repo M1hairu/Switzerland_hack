@@ -1,0 +1,9 @@
+[1mwatchtower qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x on bergwacht-1[0m[2m  (independent re-execution every 1s; Ctrl-C to stop)[0m
+  batch 0: 10 posts re-executed, root b9697dde…78742afc [32mmatches[0m[36m  (10 of ours)[0m
+    [32m3/3 of our payments sealed and bound, 3 open to the auditor's current key[0m
+  batch 1: [31mrejected[0m[2m: our replay agrees, published root 33e37795…3d11caf7 ≠ honest 33e37795…3d11caf6[0m[2m (another watchtower challenged first)[0m
+  batch 1: 4 posts re-executed, root 33e37795…3d11caf6 [32mmatches[0m[36m  (4 of ours)[0m
+    [33m2/2 of our payments sealed and bound, 1 open to the auditor's current key, 1 STALE (sealed to a retired key after rotation)[0m
+  batch 2: [31mrejected[0m[2m: our replay agrees, published root 75b47e67…76e94e74 ≠ honest 75b47e67…76e94e75[0m[2m (another watchtower challenged first)[0m
+  batch 2: 2 posts re-executed, root 75b47e67…76e94e75 [32mmatches[0m[36m  (2 of ours)[0m
+    [32m1/1 of our payments sealed and bound, 1 open to the auditor's current key[0m

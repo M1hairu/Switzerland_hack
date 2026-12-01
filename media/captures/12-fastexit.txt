@@ -1,0 +1,5 @@
+  [32mok[0m  ana fast-exits 0.3 QOR through the LP [36m[sealed: pay qor16tgt…6yq9953q, fee 0.5%][0m  [2mblock 11106510  https://explore.qore.network/qorechain-diana/tx/F805B23C6B6932E5C960310A38392F6CCA2DD31A6AD8D476155AE75EF474574E[0m
+[2m      one tx, two posts: sealed instruction (5539 B, ML-KEM-1024) + L2 tx ee8f16a5…5f4a4bd4 (ML-DSA-44)[0m
+[2m  next: bergwacht lp  (the LP pays now, collects after the window)[0m
+  [32mok[0m  LP paid 0.2985 QOR to qor16tgt…6yq9953q now (withdrawal #1 of 0.3 QOR pending)  [2mhttps://explore.qore.network/qorechain-diana/tx/BD58462ED8BDCB86423ED5B0C4C1E75C1C68D1D67504F6F1E541AA07E617B88D[0m
+[2m      ML-DSA-87 receipt from the LP verifies; LP collects #1 with  bergwacht withdraw  after the window[0m

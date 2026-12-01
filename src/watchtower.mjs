@@ -25,6 +25,28 @@ export const isRejected = (s) => upper(s).includes("REJECT");
 const order = (a, b) => a.submittedAt - b.submittedAt || a.batchIndex - b.batchIndex;
 export const batchKey = (b) => `${b.batchIndex}@${b.submittedAt}`;
 
+/**
+ * Every batch of a rollup, rejected ones included. The chain's batch listing leaves rejected
+ * batches out, so a watchtower that only lists would never see a batch another watchtower already
+ * proved wrong. We fill the gaps and probe past the last listed index until the first 404.
+ * Rejected batches are terminal, so they are fetched once and remembered.
+ */
+const rejectedSeen = new Map(); // `${rollup}/${index}` → batch
+export async function allBatches(rollupId) {
+  const have = new Map((await rest.listBatches(rollupId)).map((b) => [b.batchIndex, b]));
+  const get = async (i) => {
+    const k = `${rollupId}/${i}`;
+    if (rejectedSeen.has(k)) return rejectedSeen.get(k);
+    const b = await rest.getBatch(rollupId, i).catch(() => null);
+    if (b && isRejected(b.status)) rejectedSeen.set(k, b);
+    return b;
+  };
+  const max = Math.max(-1, ...have.keys());
+  for (let i = 0; i < max; i++) if (!have.has(i)) { const b = await get(i); if (b) have.set(i, b); }
+  for (let i = max + 1; ; i++) { const b = await get(i); if (!b) break; have.set(i, b); }
+  return [...have.values()];
+}
+
 const wJson = (ws) => ws.map((w) => ({ index: String(w.index), recipient: w.recipient, amount: String(w.amount) }));
 
 export class Replayer {
@@ -74,7 +96,7 @@ export class Replayer {
    * @returns tip: the state after the last non-rejected batch, plus per-batch withdrawals
    */
   async sync({ onBatch } = {}) {
-    const batches = (await rest.listBatches(this.rollupId)).sort(order);
+    const batches = (await allBatches(this.rollupId)).sort(order);
     let ledger = ledgerFrom(this.final.ledger);
     let links = new Map(this.final.links);
     let inboxEnd = this.final.inboxEnd;
@@ -89,7 +111,11 @@ export class Replayer {
       const key = batchKey(b);
       if (isRejected(b.status)) {
         const fresh = !this.verdicts.has(key) || this.verdicts.get(key).status !== b.status;
-        this.verdicts.set(key, { ...(this.verdicts.get(key) ?? {}), status: b.status, rejected: true });
+        let own = this.verdicts.get(key) ?? {};
+        // Rejected before we got to it (another watchtower was faster): re-execute anyway, so the
+        // log says whether our replay agrees with the chain's verdict.
+        if (fresh && own.valid === undefined) own = await this.check(b, ledger, links).catch(() => ({}));
+        this.verdicts.set(key, { ...own, status: b.status, rejected: true });
         if (onBatch && fresh) await onBatch(b, this.verdicts.get(key), fresh);
         continue;
       }
