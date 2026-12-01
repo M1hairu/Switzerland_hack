@@ -480,7 +480,6 @@ const cmds = {
     const me = addr("auditor");
     const ring = kemKeyring("auditor");
     console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));
-    evs.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const rows = [];
     for (const p of pairs) {
       let line;
@@ -716,7 +715,6 @@ const cmds = {
     const maxPosts = Number(f["max-posts"] ?? 6000);
     const tip = await rest.getLatestHeight();
     const all = (await rest.listRollups()).filter((r) => String(r.status).toUpperCase().includes("ACTIVE"));
-    evs.sort((a, b) => (a.t < b.t ? -1 : a.t > b.t ? 1 : 0));
     const rows = [];
     console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes each one`));
     for (const r of all) {

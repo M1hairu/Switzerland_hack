@@ -1,6 +1,8 @@
-$ bergwacht audit
-[1mauditor qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4: inbox posts 3213..3222 of setoff-1[0m
-  #3217  ana  → ben                    0.75 QOR  [36mINV-2026-0042 [0m "12 wheels Gruyere AOP, net 30, IBAN CH93 0076 2011 6238 5295 7"  [32mreconciled[0m
-  #3219  ben  → qor1l9f6…rk8q5lq4      0.25 QOR  [36mW-0007        [0m "payroll top-up"  [32mreconciled[0m
-  #3221  ana  → qor1ydnc…s5h85h3x       0.3 QOR  [36mFX-mx54owkw   [0m "fast exit"  [32mreconciled[0m
-[2m  3 sealed payments, 0 unbound posts, 0 bare L2 txs[0m
+[1mauditor qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4: inbox posts 1..16 of bergwacht-1[0m
+  #  5  ana  → ben                    0.75 QOR  [36mINV-2026-0042 [0m "12 wheels Gruyere AOP, net 30"  [32mreconciled[0m
+  #  7  ben  → qor1l9f6…rk8q5lq4      0.25 QOR  [36mW-0007        [0m "payroll top-up"  [32mreconciled[0m
+  #  9  ana  → qor1ydnc…s5h85h3x       0.3 QOR  [36mFX-mx54zukp   [0m "fast exit"  [32mreconciled[0m
+  # 11  ana  → ben                     0.1 QOR  [36mINV-2026-0043 [0m "transport"  [32mreconciled[0m
+  # 13  ana  → ben                    0.05 QOR  [36mINV-2026-0051 [0m "[opened with rotated-out key #1]"  [32mreconciled[0m
+  # 15  ana  → ben                     0.1 QOR  [36mINV-2026-0044 [0m "pallets"  [32mreconciled[0m
+[2m  6 sealed payments, 0 unbound posts, 0 bare L2 txs[0m

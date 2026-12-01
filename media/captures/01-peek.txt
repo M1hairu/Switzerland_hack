@@ -1,12 +1,17 @@
-$ bergwacht peek
-[1mpublic view of setoff-1: what anyone reading QoreChain sees[0m
-  #3213  link: wallet qor16tgt…6yq9953q ↔ an L2 account (ML-DSA-44)
-  #3214  link: wallet qor1l9f6…rk8q5lq4 ↔ an L2 account (ML-DSA-44)
-  #3215  deposit from qor1mluu…qn7laxrx
-  #3216  deposit from qor1mluu…qn7laxrx
-  #3217  [36msealed instruction[0m  5499 B, ML-KEM-1024 to 3 keys, for L2 tx 46184590…ec5e27b3  [2m1d5efeb0cd099316715210fd562c20c4ea5381a1957e1b60[0m
-  #3218  L2 tx 46184590…ec5e27b3  0.75 QOR → L2 29ac223a…a6a18457  nonce 0
-  #3219  [36msealed instruction[0m  3769 B, ML-KEM-1024 to 2 keys, for L2 tx 6c1ef253…81546d40  [2mb0d466b796550aaa680f2d58568009b96d40b0f7c9e33e69[0m
-  #3220  L2 tx 6c1ef253…81546d40  0.25 QOR → withdraw qor1l9f6…rk8q5lq4  nonce 0
-  #3221  [36msealed instruction[0m  5539 B, ML-KEM-1024 to 3 keys, for L2 tx b25c11d1…3d98c5dc  [2m8fc968fb838ad687104aed568da3d8a0071f280c57a3ec25[0m
-  #3222  L2 tx b25c11d1…3d98c5dc  0.3 QOR → withdraw qor1ydnc…s5h85h3x  nonce 1
+[1mpublic view of bergwacht-1: what anyone reading QoreChain sees[0m
+  #  1  link: wallet qor16tgt…6yq9953q ↔ an L2 account (ML-DSA-44)
+  #  2  link: wallet qor1l9f6…rk8q5lq4 ↔ an L2 account (ML-DSA-44)
+  #  3  deposit from qor1mluu…qn7laxrx
+  #  4  deposit from qor1mluu…qn7laxrx
+  #  5  [36msealed instruction[0m  5466 B, ML-KEM-1024 to 3 keys, for L2 tx 679b2621…1b73f845  [2m63546eac421c92fd998f7f53eb2cade985ab58f6e41b196d[0m
+  #  6  L2 tx 679b2621…1b73f845  0.75 QOR → L2 29ac223a…a6a18457  nonce 0
+  #  7  [36msealed instruction[0m  3769 B, ML-KEM-1024 to 2 keys, for L2 tx f4522874…e8ea40c6  [2m303117bc26bfd1b8232e7ed380e12266674dc5355b28ccf0[0m
+  #  8  L2 tx f4522874…e8ea40c6  0.25 QOR → withdraw qor1l9f6…rk8q5lq4  nonce 0
+  #  9  [36msealed instruction[0m  5539 B, ML-KEM-1024 to 3 keys, for L2 tx ee8f16a5…5f4a4bd4  [2m14c8026fe7f80a04f0fcead34d28c6139e4ba2e5140ebec7[0m
+  # 10  L2 tx ee8f16a5…5f4a4bd4  0.3 QOR → withdraw qor1ydnc…s5h85h3x  nonce 1
+  # 11  [36msealed instruction[0m  5446 B, ML-KEM-1024 to 3 keys, for L2 tx 25fb1b0c…b8996b1d  [2me2a8a969892d6cdd11a015257d12dc54db1686f88f45e1fe[0m
+  # 12  L2 tx 25fb1b0c…b8996b1d  0.1 QOR → L2 29ac223a…a6a18457  nonce 2
+  # 13  [36msealed instruction[0m  5436 B, ML-KEM-1024 to 3 keys, for L2 tx 72d882b8…9341e47b  [2m5964f390a0dd7b572a805a080eddb54de91531459e9655ba[0m
+  # 14  L2 tx 72d882b8…9341e47b  0.05 QOR → L2 29ac223a…a6a18457  nonce 3
+  # 15  [36msealed instruction[0m  5444 B, ML-KEM-1024 to 3 keys, for L2 tx 05f2a126…52e59b24  [2mec39e2b709f730aa5b1cac8e4f623e6cd7fd7151bc715413[0m
+  # 16  L2 tx 05f2a126…52e59b24  0.1 QOR → L2 29ac223a…a6a18457  nonce 4
