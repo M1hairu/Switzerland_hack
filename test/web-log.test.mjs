@@ -61,3 +61,12 @@ test("unknown values are escaped", () => {
   const h = evText({ kind: "x<y>", v: "<script>" });
   assert.doesNotMatch(h, /<script>|<y>/);
 });
+
+test("every field of every known kind is escaped (chain data is untrusted)", () => {
+  const bad = "<i>x</i>";
+  for (const [kind, ev] of Object.entries(events)) {
+    if (kind === "qday") continue; // nested record, covered by its own renderer
+    const poisoned = Object.fromEntries(Object.entries(ev).map(([k, v]) => [k, k === "kind" || k === "t" || typeof v === "boolean" ? v : bad]));
+    assert.doesNotMatch(evText(poisoned), /<i>/, `kind ${kind} leaks raw HTML`);
+  }
+});
