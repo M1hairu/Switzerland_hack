@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { challengeDecision, attemptChallenge } from "../src/challenge.mjs";
+import { challengeDecision, makeChallenger } from "../src/challenge.mjs";
 
 process.env.BERGWACHT_DIR = mkdtempSync(path.join(tmpdir(), "bw-challenge-"));
 const { Replayer } = await import("../src/watchtower.mjs");
@@ -52,44 +52,82 @@ test("a failed attempt does not override the gates", () => {
   assert.equal(challengeDecision({ ...base, lastAttempt: last, alreadyRejected: true }).send, false);
 });
 
-// --- through the Replayer: a failed challenge is retried on the next sync (#1 item 2)
-const wrong = { batchIndex: 5, submittedAt: 100, status: "submitted", inboxStart: 0, inboxEnd: 2 };
+// --- through the Replayer (#1 item 2): a failed challenge is retried, and never stops the sync
+const b5 = { batchIndex: 5, submittedAt: 100, status: "submitted", inboxStart: 0, inboxEnd: 2 };
+const b6 = { batchIndex: 6, submittedAt: 101, status: "submitted", inboxStart: 2, inboxEnd: 4 };
 class Fake extends Replayer {
-  constructor() {
-    super("challenge-test", { listBatches: async () => [wrong] });
+  constructor(listed) {
+    super("challenge-test-" + Math.random(), { listBatches: async () => listed.map((b) => ({ ...b })) });
   }
   async check() { return { valid: false, entries: [], proof: new Uint8Array(1), proofChecks: true, honestRoot: "00" }; }
 }
 
-function harness({ sendResults, chainStatus = "submitted" }) {
-  const sent = [], attempts = new Map();
-  const onBatch = async (b, v) => {
-    await attemptChallenge({
-      batch: b, verdict: v, proofOk: v.proofChecks, windowOpen: b.status === "submitted",
-      lastAttempt: attempts.get(b.batchIndex),
-      send: async () => { sent.push(b.batchIndex); const r = sendResults.shift(); if (r instanceof Error) throw r; },
-      fetchBatch: async () => ({ status: chainStatus }),
-      isRejected: (s) => s === "rejected",
-      record: (a) => attempts.set(b.batchIndex, a),
-    });
-  };
-  return { sent, onBatch };
+function harness({ failing = new Set([5]), chain = {} }) {
+  const sent = [], results = [];
+  const ch = makeChallenger({
+    send: async (b) => { sent.push(b.batchIndex); if (failing.has(b.batchIndex)) throw new Error(`gas for ${b.batchIndex}`); },
+    fetchBatch: async (i) => chain[i] ?? { batchIndex: i, status: "submitted" },
+    isRejected: (s) => s === "rejected", isFinal: (s) => s === "finalized", keyOf: (b) => String(b.batchIndex),
+    onResult: (b, r) => results.push([b.batchIndex, r.kind]),
+  });
+  return { sent, results, ch, failing, chain };
 }
 
-test("a challenge that failed is sent again on the next sync", async () => {
-  const r = new Fake();
-  const { sent, onBatch } = harness({ sendResults: [new Error("out of gas"), undefined] });
-  await assert.rejects(r.sync({ onBatch }), /out of gas/);
-  await r.sync({ onBatch });
-  assert.deepEqual(sent, [5, 5]);
-  await r.sync({ onBatch });
-  assert.deepEqual(sent, [5, 5], "once it went through it is reported, not sent again");
+test("a challenge that keeps failing on batch 5 does not stop batch 6 from being challenged in the same sync", async () => {
+  const r = new Fake([b5, b6]);
+  const { sent, ch } = harness({});
+  await r.sync({ onBatch: ch.handle });
+  assert.deepEqual(sent, [5, 6]);
 });
 
-test("a failed challenge where the chain meanwhile rejected the batch: no error, nothing more sent", async () => {
-  const r = new Fake();
-  const { sent, onBatch } = harness({ sendResults: [new Error("already challenged")], chainStatus: "rejected" });
-  await r.sync({ onBatch });
-  await r.sync({ onBatch });
+test("the failed challenge is retried after the sync while its window is open", async () => {
+  const r = new Fake([b5, b6]);
+  const { sent, ch, failing } = harness({});
+  await r.sync({ onBatch: ch.handle });
+  await ch.retry(r.verdicts);
+  assert.deepEqual(sent, [5, 6, 5]);
+  failing.clear();
+  await ch.retry(r.verdicts);
+  assert.deepEqual(sent, [5, 6, 5, 5]);
+  await ch.retry(r.verdicts);
+  assert.deepEqual(sent, [5, 6, 5, 5], "once it went through, no more");
+});
+
+test("the retry stops when the chain rejected the batch meanwhile, with no error", async () => {
+  const r = new Fake([b5]);
+  const { sent, ch, chain, results } = harness({});
+  await r.sync({ onBatch: ch.handle });
+  chain[5] = { batchIndex: 5, status: "rejected" };
+  await ch.retry(r.verdicts);
+  await ch.retry(r.verdicts);
   assert.deepEqual(sent, [5]);
+  assert.ok(results.some(([i, k]) => i === 5 && k === "byOther"));
+});
+
+test("the retry stops when the window closed", async () => {
+  const r = new Fake([b5]);
+  const { sent, ch, chain } = harness({});
+  await r.sync({ onBatch: ch.handle });
+  chain[5] = { batchIndex: 5, status: "finalized" };
+  await ch.retry(r.verdicts);
+  await ch.retry(r.verdicts);
+  assert.deepEqual(sent, [5]);
+});
+
+test("a failure is reported once, not on every retry", async () => {
+  const r = new Fake([b5]);
+  const { ch, results } = harness({});
+  await r.sync({ onBatch: ch.handle });
+  await ch.retry(r.verdicts);
+  await ch.retry(r.verdicts);
+  assert.equal(results.filter(([, k]) => k === "failed").length, 1);
+});
+
+test("a retry that goes through is reported as sent", async () => {
+  const r = new Fake([b5]);
+  const { ch, results, failing } = harness({});
+  await r.sync({ onBatch: ch.handle });
+  failing.clear();
+  await ch.retry(r.verdicts);
+  assert.deepEqual(results.at(-1), [5, "sent"]);
 });
