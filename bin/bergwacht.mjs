@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import {
   signQledgerTx, encodeQledgerTx, decodeQledgerTx, planQledgerBatch, postRollupDataMsg,
   qledgerWithdrawalProof, buildSettlementReceipt, verifySettlementReceipt, decodeRdkTxError,
-  transitionRootValidator, fraudProofForBatch, kemKeyFingerprint, QledgerLedger,
+  kemKeyFingerprint, QledgerLedger,
 } from "@qorechain/rdk";
 import {
   DIR, CHAIN, EXPLORER, rdk, rest, c, short, qor, sleep, ROLES, USERS, createAccount, loadAccount, hasAccount,
@@ -23,6 +23,7 @@ import {
 import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash } from "../src/sealed.mjs";
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
 import { wallet } from "../src/wallet.mjs";
+import { Replayer } from "../src/watchtower.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -386,67 +387,69 @@ const cmds = {
     const f = flags(args);
     const id = rollupId();
     const tx = await connect("watcher");
-    const validate = transitionRootValidator(rdk, id);
-    const auditorKey = await rest.getKemKey(addr("auditor")).catch(() => undefined);
+    const replay = new Replayer(id);
+    const auditorKey = hasAccount("auditor") ? await rest.getKemKey(addr("auditor")).catch(() => undefined) : undefined;
     const auditorFp = auditorKey ? bytesToHex(kemKeyFingerprint(auditorKey.publicKey)) : undefined;
-    const seen = new Map();
-    console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (every ${f.interval ?? 4}s; Ctrl-C to stop)`));
+    const status = new Map();
+    console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
     log({ kind: "watch-start", watcher: tx.address });
     for (;;) {
       try {
-        const batches = await rest.listBatches(id);
+        const batches = (await rest.listBatches(id)).sort((a, b) => a.batchIndex - b.batchIndex || a.submittedAt - b.submittedAt);
         for (const b of batches) {
-          const key = `${b.batchIndex}:${b.status}`;
-          if (seen.get(b.batchIndex) === key) continue;
-          const first = !seen.has(b.batchIndex);
-          seen.set(b.batchIndex, key);
-          if (!first) {
-            console.log(`  batch ${b.batchIndex} is now ${isFinal(b.status) ? c.g(b.status) : isRejected(b.status) ? c.r(b.status) : b.status}`);
-            log({ kind: "batch-status", index: b.batchIndex, status: b.status });
+          const key = replay.key(b);
+          if (replay.done.has(key)) {
+            if (status.get(key) !== b.status) {
+              status.set(key, b.status);
+              console.log(`  batch ${b.batchIndex} is now ${isFinal(b.status) ? c.g(b.status) : isRejected(b.status) ? c.r(b.status) : b.status}`);
+              log({ kind: "batch-status", index: b.batchIndex, status: b.status });
+            }
             continue;
           }
-          if (isRejected(b.status)) { console.log(c.d(`  batch ${b.batchIndex}: already rejected`)); continue; }
-          // (1) correctness
-          const ok = await validate(b);
-          if (ok) {
-            console.log(`  batch ${b.batchIndex}: root ${short(b.stateRoot)} ${c.g("matches re-execution")}`);
+          replay.done.add(key);
+          status.set(key, b.status);
+          // (1) correctness: re-execute the inbox range on our own copy of the state
+          const r = await replay.check(b);
+          if (r.skipped) { console.log(c.d(`  batch ${b.batchIndex}: ${r.skipped}`)); continue; }
+          if (r.valid) {
+            console.log(`  batch ${b.batchIndex}: ${r.entries.length} posts re-executed, root ${short(b.stateRoot)} ${c.g("matches")}`);
+            log({ kind: "verified", index: b.batchIndex, posts: r.entries.length });
           } else {
-            console.log(`  batch ${b.batchIndex}: root ${short(b.stateRoot)} ${c.r("DOES NOT match re-execution")}`);
-            log({ kind: "fraud-detected", index: b.batchIndex, root: b.stateRoot });
-            if (!isFinal(b.status)) {
-              const proof = await fraudProofForBatch(rdk, id, b);
-              if (proof) {
-                const before = BigInt(await rest.getBalance(tx.address));
-                try {
-                  check(await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof }, { fee: "auto" }), `challenge batch ${b.batchIndex} with a ${proof.length}-byte fraud proof`);
-                  const after = BigInt(await rest.getBalance(tx.address));
-                  const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
-                  console.log(`    batch is now ${c.r(nb?.status ?? "rejected")}; operator bond slashed; watchtower ${qor(before)} → ${c.g(qor(after))}`);
-                  log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
-                  if (state.batches?.[String(b.batchIndex)]) { state.batches[String(b.batchIndex)].rejected = true; save(); }
-                } catch (e) {
-                  const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
-                  if (nb && isRejected(nb.status)) console.log(c.g(`    already rejected: another watchtower proved it first`));
-                  else console.log(c.r(`    challenge failed: ${e.message.slice(0, 160)}`));
-                }
+            console.log(`  batch ${b.batchIndex}: published root ${c.r(short(b.stateRoot))}, honest root ${c.g(short(r.honestRoot))}  ${c.r("FRAUD")}`);
+            console.log(c.d(`    fraud proof ${r.proof.length} B, local check: ${r.proofChecks}`));
+            log({ kind: "fraud-detected", index: b.batchIndex, root: b.stateRoot, honest: r.honestRoot });
+            if (isFinal(b.status)) {
+              console.log(c.r("    window already closed: too late to challenge"));
+            } else {
+              const before = BigInt(await rest.getBalance(tx.address));
+              try {
+                check(await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: r.proof }, { fee: "auto" }), `challenge batch ${b.batchIndex}: the chain re-executes it`);
+                const after = BigInt(await rest.getBalance(tx.address));
+                const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
+                console.log(`    batch is now ${c.r(nb?.status ?? "rejected")}; operator bond slashed (half burned, half to us); watchtower ${qor(before)} → ${c.g(qor(after))}`);
+                log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
+              } catch (e) {
+                const nb = await rest.getBatch(id, b.batchIndex).catch(() => null);
+                if (nb && isRejected(nb.status)) {
+                  console.log(c.g("    already rejected: another watchtower proved it first"));
+                  log({ kind: "challenge", index: b.batchIndex, reward: "0", by: "another watchtower" });
+                } else console.log(c.r(`    challenge failed: ${e.message.slice(0, 200)}`));
               }
+              const rec = state.batches?.[String(b.batchIndex)];
+              if (rec && !rec.honest) { rec.rejected = true; save(); }
             }
           }
-          // (2) confidentiality coverage, without opening anything
-          try {
-            const entries = await batchEntries(id, b);
-            const { pairs, unbound, bareTxs } = pairInstructions(entries);
-            const toAuditor = auditorFp ? pairs.filter((p) => p.post.fingerprints.includes(auditorFp)).length : pairs.length;
-            const covered = pairs.length + bareTxs.length === 0 ? "no payments" : `${pairs.length}/${pairs.length + bareTxs.length} payments sealed, ${toAuditor} open to the auditor`;
-            const warn = unbound.length || bareTxs.length || toAuditor < pairs.length;
-            console.log(`    ${warn ? c.y(covered) : c.g(covered)}${unbound.length ? c.y(`, ${unbound.length} unbound sealed posts`) : ""}`);
-            log({ kind: "coverage", index: b.batchIndex, sealed: pairs.length, bare: bareTxs.length, unbound: unbound.length, toAuditor });
-          } catch (e) {
-            console.log(c.d(`    coverage check skipped: ${e.message.slice(0, 120)}`));
-          }
+          // (2) confidentiality coverage, without decrypting anything
+          const { pairs, unbound, bareTxs } = pairInstructions(r.entries);
+          const toAuditor = auditorFp ? pairs.filter((p) => p.post.fingerprints.includes(auditorFp)).length : pairs.length;
+          const total = pairs.length + bareTxs.length;
+          const line = total === 0 ? "no payments in this batch" : `${pairs.length}/${total} payments sealed, ${toAuditor} open to the auditor`;
+          const warn = unbound.length || bareTxs.length || toAuditor < pairs.length;
+          console.log(`    ${warn ? c.y(line) : c.g(line)}${unbound.length ? c.y(`, ${unbound.length} unbound sealed posts`) : ""}`);
+          log({ kind: "coverage", index: b.batchIndex, sealed: pairs.length, bare: bareTxs.length, unbound: unbound.length, toAuditor });
         }
       } catch (e) {
-        console.log(c.d(`  (poll error: ${e.message.slice(0, 120)})`));
+        console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
       }
       if (f.once) return;
       await sleep(Number(f.interval ?? 4) * 1000);
