@@ -204,12 +204,33 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   only target) opened by a hybrid-signed native transaction, so a leaked ECDSA key of the settler
   can do almost nothing.
 - **Residual:** the anchor proves *who signed* the root, not that it is *final*. Callers must use
-  roots of batches past their challenge window (`bergwacht settle` only attests final batches);
+  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal`, src/settle.mjs:10, called at bin/bergwacht.mjs:680 before anything is signed or simulated);
   a contract-side finality check would need a chain query precompile that the testnet lacks.
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.
 
-### T17. Travel Rule data: who reads it, and what it proves
+### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
+
+- **Threat:** every batch can be a correct re-execution and still leave the rollup unable to pay,
+  for example if the chain's escrow is drained or mis-accounted, or a deposit is credited on L2
+  that never reached the escrow. No batch is wrong, so no fraud proof exists.
+- **Mitigation:** on every sync the watchtower checks `deposit_pool ≥ Σ L2 balances + Σ withdrawals
+  created and not yet paid out` ([`src/solvency.mjs`](src/solvency.mjs)). `deposit_pool` is the
+  chain's own figure for uqor deposited into the rollup and not withdrawn (not `escrow_balance`,
+  which is the stake-side pool: 9,900 QOR on `bergwacht-1`). Balances and withdrawals come from
+  our own replay including posts not yet in a batch; paid-out withdrawals
+  (`rdk_withdrawal_executed`) are not counted, since they already left the escrow. The ledger's
+  withdrawal-counter pseudo-account is not a balance. `bergwacht status` prints
+  `solvency: escrow X ≥ liabilities Y`; a breach is a red `SOLVENCY BREACH` line and a
+  `solvency-breach` event in the log. Tested for solvent, exactly solvent, short by 1 uqor and
+  paid-out withdrawals.
+- **Residual:** an alarm, not a fix: there is no on-chain action to take against it. It trusts the
+  chain's `deposit_pool` field (we cross-checked it once against `rdk_rollup_deposit` events minus
+  `rdk_withdrawal_executed`, but the watch loop does not recompute it). The invariant is
+  one-sided: an escrow above the liabilities (an unbatched deposit before it is credited, a
+  donation) is not flagged.
+
+### T18. Travel Rule data: who reads it, and what it proves
 
 - **What is sealed, to whom:** for `bergwacht pay`, the instruction carries the FATF Travel Rule
   record in IVMS101 shape (`src/compliance.mjs`): originator and beneficiary name (natural person:
