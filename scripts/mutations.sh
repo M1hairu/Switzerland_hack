@@ -24,6 +24,8 @@ MUTATIONS=(
   "$HOOK|~ in cd not expanded|s/process.env.HOME || \"~\"/\"~\"/"
   "$HOOK|git commit not checked|s/words\[w\] === \"commit\" || //"
   "$HOOK|malformed input accepted|s/exit 2; }/exit 0; }/"
+  "$HOOK|npm ci on a shared node_modules allowed|s/if \[ -L \"\$dir\/node_modules\" \]; then/if false; then/"
+  "$HOOK|npm ci not recognised|s/\[\"ci\", \"install\"/[\"zz\", \"zzz\"/"
 )
 
 survived=0

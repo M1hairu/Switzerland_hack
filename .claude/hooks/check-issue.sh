@@ -36,6 +36,8 @@ out="$(node -e '
       const words = raw.trim().replace(/^[({]\s*/, "").split(/\s+/).filter(Boolean);
       while (words.length && /^[A-Za-z_][A-Za-z0-9_]*=/.test(words[0])) words.shift();
       if (words[0] === "cd" && words[1]) { dir = path.resolve(dir, unq(words[1])); continue; }
+      // #184: npm commands that rewrite node_modules, checked against a shared (symlinked) node_modules below.
+      if (words[0] === "npm" && ["ci", "install", "i", "add", "uninstall", "un", "remove", "rm", "update", "up"].includes(words[1])) { console.log("NPM\t" + dir); continue; }
       if (words[0] !== "git") continue;
       let w = 1, at = dir;
       while (words[w] && words[w].startsWith("-")) {
@@ -51,6 +53,14 @@ mapfile -t targets <<< "$out"
 
 for target in "${targets[@]}"; do
   [ -n "$target" ] || continue
+  if [[ "$target" == NPM$'\t'* ]]; then
+    dir="${target#NPM$'\t'}"
+    if [ -L "$dir/node_modules" ]; then
+      echo "node_modules here is a symlink to the shared node_modules of the main checkout (#184): npm ci/install would rewrite it for every worktree. Run it once in the main checkout instead." >&2
+      exit 2
+    fi
+    continue
+  fi
   dir="$target"
   while [ ! -d "$dir" ] && [ "$dir" != / ]; do dir="$(dirname "$dir")"; done
   top="$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null)" || continue
