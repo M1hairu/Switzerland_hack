@@ -34,10 +34,16 @@ This document lists what we protect, against whom, how, and what we do **not** p
 ### T1. Operator publishes a wrong state root (steals or freezes funds)
 
 - **Mitigation:** optimistic settlement with a 1-hour challenge window. The watchtower
-  (`bergwacht watch`) re-executes every batch with the chain's own transition rule
-  (`transitionRootValidator`) and, on a mismatch, sends `challengeBatch` with a fraud proof
-  (`fraudProofForBatch`). The chain re-executes the batch itself, rejects it and slashes the
-  submitter bond: half burned, half to the challenger.
+  (`bergwacht watch`, `src/watchtower.mjs`) keeps its own copy of the state, built only from posts
+  read back from QoreChain and checked against the chain's inbox accumulator. For every batch it
+  re-executes the consumed range with `executeQledger` and compares both the state root and the
+  withdrawals root (`withdrawalsRootMatches`). On a mismatch it builds a fraud proof
+  (`buildQledgerFraudProof`), checks it locally (`checkQledgerFraud`) and only then sends
+  `challengeBatch`; the chain re-executes the batch itself, rejects it and slashes the submitter
+  bond: half burned, half to the challenger. (The RDK's generic `transitionRootValidator` flags
+  honest qledger-v1 batches on the testnet, so we do not use it.) A batch is marked checked only
+  after the check succeeded; a fraudulent batch is never applied, so later batches are judged on
+  the honest state.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
 - **Residual:** safety needs at least one honest, live watchtower within the window. The testnet
   already runs independent ones, and anyone can run ours.
@@ -73,25 +79,34 @@ This document lists what we protect, against whom, how, and what we do **not** p
   `(chain id, rollup id, epoch, member)`. No classical key exchange is involved, so a quantum
   adversary has nothing to break; AES-256 keeps ~128-bit security against Grover.
 - **Residual:** amounts, L2 account ids, timing and the number of recipients are public by design:
-  they are what makes fraud proofs possible. Bergwacht hides *why* and *to whom in the real
-  world*, not *how much between which L2 accounts*. Full amount privacy needs a zk rollup
+  they are what makes fraud proofs possible. The envelope header also lists each recipient's
+  QoreChain address and key fingerprint in clear (that is how a recipient finds its entry), so an
+  observer learns *which wallets* can read a payment, and the link posts tie wallets to L2
+  accounts. Bergwacht hides the *content* of the instruction (invoice, memo, bank details, names
+  behind the wallets), not *who pays whom how much*. Full amount privacy needs a zk rollup
   (QoreChain's `encapsulated` privacy mode), which is out of scope for this build.
 
 ### T6. Someone attaches a false instruction to another user's payment
 
 Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-FAKE".
 
-- **Mitigation:** the payer sends the sealed instruction and the L2 transaction as **two messages
-  of one QoreChain transaction**, hybrid-signed by the payer's wallet. They land atomically, from
-  the same poster, at consecutive inbox sequences. A verifier (`pairInstructions`) binds an
-  instruction only to the very next entry, only if it has the same poster and its SHA-256 equals
-  the hash the instruction names; then it checks the decrypted amount and payee against the L2
-  transaction. Mallory cannot produce a post from Ana's wallet.
-- **Front-running:** Mallory may copy Ana's L2 transaction from the mempool and post it first with
-  her own instruction. Then Mallory's pair has Mallory as poster, Ana's own pair fails to bind
-  ("next L2 transaction has another poster" or a duplicate nonce), and the watchtower reports a
-  payment without a valid instruction. The money still moves exactly as Ana signed; only the
-  annotation is disputed, and it is never attributed to Ana.
+- **Mitigation, four rules** (`pairInstructions`, tested in `test/binding.test.mjs`). An
+  instruction binds to a payment only when:
+  1. the very next inbox entry is the L2 transaction whose SHA-256 the instruction names;
+  2. both were posted by the same wallet: the payer sends them as two messages of ONE hybrid-signed
+     QoreChain transaction, so they land atomically at consecutive sequences;
+  3. that L2 transaction actually executed in our replay, so a re-posted copy never binds;
+  4. the wallet is the one **linked** to the payer's L2 account: once, each user posts a link (an
+     ML-DSA-44 signature by the L2 key over the wallet address, chain id and rollup id). Only the
+     L2 key holder can make it, and a copied link fails because the wallet address is signed.
+- **Replay:** Mallory re-posts Ana's already-paid transaction later with her own instruction. The
+  copy does not execute (nonce used), so it binds to nothing and is not counted as a payment.
+- **Front-running:** Mallory copies Ana's L2 transaction from the mempool and lands it first with
+  her own instruction. Her pair fails rule 4; Ana's later pair fails rule 3. The money moves exactly
+  as Ana signed, nobody's annotation is accepted, and the watchtower reports a payment with no valid
+  instruction. Ana re-posts her instruction for the record.
+- **Before this design:** an earlier version checked only rules 1–2; a reviewer showed that a
+  replayed copy let anyone attach an annotation. That is fixed and covered by tests.
 
 ### T7. Payment without an instruction (compliance gap)
 
@@ -106,8 +121,13 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Mitigation:** recipients' ML-KEM-1024 keys are read from QoreChain's KEM registry, written
   by a transaction hybrid-signed by the owner's account. The envelope records each recipient's key
   fingerprint, and `bergwacht keys` checks the on-chain key against the local one.
-- **Residual:** a compromised wallet can rotate its KEM key; later instructions then go to the
-  new key. Old instructions stay readable only with the old key.
+- **Rotation drill** (`bergwacht rotate auditor`): the auditor registers a new ML-KEM-1024 key on
+  chain; payers read the registry, so new instructions go to the new key; the old key is archived
+  so old instructions stay readable; the watchtower flags any payment sealed to the retired key
+  after the rotation block as STALE.
+- **Residual:** a compromised wallet can also rotate its KEM key; later instructions then go to
+  the attacker's key. The watchtower shows every rotation, but cannot tell an honest rotation from
+  a malicious one.
 
 ### T9. Data availability of instructions
 
@@ -127,6 +147,33 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Mitigation:** L2 transactions are signed over chain id and rollup id; envelopes are bound to
   `(chain id, rollup id)` (a test shows the same post does not open under another rollup id);
   receipts carry and check the chain id.
+
+### T12. Q-Day: the classical keys are broken
+
+- **Drill** (`bergwacht qday`, run on the testnet): Mallory holds Ana's secp256k1 private key.
+  A classical-only transfer from Ana's wallet is refused by the chain ("has a registered PQC key
+  and must include the hybrid signature extension"), and no fee is taken. Inside the rollup, L2
+  accounts are ML-DSA-44 only, so the classical key cannot sign for them. Sealed instructions use
+  ML-KEM-1024 only.
+- **Residual:** an account that never registered a PQC key is still classical-only until it does;
+  `src/wallet.mjs` registers the ML-DSA-87 key (with proof of possession) before the first
+  transaction of every Bergwacht account.
+
+### T13. Disclosure to a third party
+
+- **Mitigation:** a disclosure ticket (`bergwacht disclose <seq>`) carries only the 32-byte content
+  key of one envelope. Anyone checks it against the post on chain (`check-ticket`): the key must
+  match the envelope's on-chain commitment, the body must decrypt (AES-256-GCM, header as
+  associated data), and it must bind to the next L2 transaction. Other payments use other content
+  keys; no ML-KEM secret key is handed over.
+- **Residual:** a ticket cannot be revoked; whoever holds it can read that one payment forever.
+
+### T14. Running on a shared host rollup
+
+- Bergwacht can run on any based qledger-v1 rollup (`bergwacht use <id>`): anyone may post,
+  deposit, withdraw and challenge there. The host's operator then sequences and anchors our
+  batches. Our watchtower still re-executes every host batch from its own replay, so a wrong root
+  is provable no matter who submitted it; the host can delay settlement (liveness) but not steal.
 
 ## Out of scope
 
