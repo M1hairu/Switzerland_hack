@@ -313,13 +313,14 @@ config/               fictional Travel Rule profiles for ana and ben
 src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
 contracts/            BergwachtSettlement.sol (pqcVerify, pqcKeyStatus, SHA-256 state witness)
 media/                cover, demo-video builder (scenes from real command output)
-src/server.mjs        local dashboard API (127.0.0.1 only)
+src/server.mjs        dashboard API (127.0.0.1 only); public mode: no auditor view, read-only /rpc proxy
+deploy/vps/           the live site: systemd units, update and board timers, Caddy snippet
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
 web/verify.html       verify a receipt or ticket in the browser; web/verify/verify.js is its bundle
 scripts/build-web.mjs builds web/verify/verify.js (esbuild, dev only)
 test/                 node:test suite (offline)
 evidence/             settlement receipts anyone can verify
-THREAT_MODEL.md       assets, actors, 19 threats, residual risks
+THREAT_MODEL.md       assets, actors, 20 threats, residual risks
 ```
 
 ## Honest limits
