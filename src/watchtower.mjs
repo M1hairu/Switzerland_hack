@@ -106,8 +106,8 @@ export class Replayer {
   async report(onBatch, b, key) {
     if (!onBatch || this.reported.get(key) === b.status) return;
     const fresh = !this.reported.has(key);
-    this.reported.set(key, b.status);
     await onBatch(b, this.verdicts.get(key), fresh);
+    this.reported.set(key, b.status); // only once the callback went through: a throw means "report again"
   }
 
   sync(opts = {}) {
