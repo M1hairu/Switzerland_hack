@@ -132,6 +132,19 @@ is followed by rule and visible in the GitHub history.
   the plan, without one) has a comment with file:line proof and the commits that implemented it. Items that are not done stay open
   rather than being closed as done, and the two defects the audit found became #16 and #17.
 
+### 7. Reviews that caught real bugs
+
+The `reviewer` agent did not take the builder's word. These are product bugs it found before
+merge. Each became a red test, then a fix, and each can be checked with `git show`:
+
+| PR | What the review caught | Red test → fix |
+|---|---|---|
+| #33 | The rejected-batch cache in the watchtower hid a second rejection under the same index. The reviewer checked on testnet that the chain reuses a rejected index for the resubmission, and refused the builder's claim that the cache "only saves fetches" | `34b2eed` → `2b0ce9c` |
+| #30 | A sync with no callback could swallow a fraud report. `Replayer.sync` is now serialised, and what was reported is tracked apart from the verdicts | `89238fe` → `1032e68` |
+| #27 | The take-over log said the watchtower's batches carried an ML-DSA-87 anchor. On chain that anchor is null, because only the rollup creator can sign one. The batches are now logged as unanchored (THREAT_MODEL T18) | `6e603b3` |
+| #25 | The CBOM guard would have let ML-KEM-512 sit next to the listed ML-KEM-1024 (a silent downgrade). The guard is now an allowlist. The review also corrected the NIST security levels given for AES-256 and HKDF | `b714f89` → `69d051d`, `768ea3f` |
+| #28 | `settle` attested batches that were not final, contrary to THREAT_MODEL T16 (found by the issue audit, then confirmed by the reviewer against the live status strings) | `7af6931` → `d658d71` |
+
 ## What the AI did
 
 - Research: rules, competitors, platform capabilities, SDK source.
