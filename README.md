@@ -20,12 +20,14 @@ Testnet only (`qorechain-diana`).
 
 Two things the live run showed:
 
-- **Wrong roots die in one or two blocks.** We published two batches with a deliberately wrong
-  state root (`bergwacht cheat`). Independent watchtowers on the testnet proved them wrong one and
-  two blocks later; the chain rejected both batches, rolled the inbox back and slashed our
-  submitter bond (1,000 QOR each time). Our own watchtower re-executed both and reached the same
-  verdict, with a fraud proof that checks locally. The next honest batch re-included the rolled-back
-  payments and settled normally.
+- **Wrong roots die in one or two blocks.** We published three batches with a deliberately wrong
+  state root (`bergwacht cheat`). Three *different* independent watchtowers on the testnet proved
+  them wrong one or two blocks later; the chain rejected each batch, rolled the inbox back and
+  slashed our submitter bond (1,000 QOR each time). Our own watchtower re-executed every one and
+  reached the same verdict with a fraud proof that checks locally. Even pushed by WebSocket events
+  (`--subscribe`, the event arrives in the block that carries the batch) it lands one block behind
+  the fastest watchtower on the network, so we stopped racing. The next honest batch re-included
+  the rolled-back payments and settled normally.
 - **The chain's batch listing hides rejected batches**, so a watchtower that only lists batches
   never sees one somebody else already proved wrong. Ours fills the gaps (`allBatches` in
   [`src/watchtower.mjs`](src/watchtower.mjs)), and keys verdicts by `index@height`, because the
@@ -143,6 +145,7 @@ bw audit                                   # what the auditor sees, reconciled, 
                                            #   posted → in batch → final → withdrawn (src/lifecycle.mjs)
 bw batch                                   # settle on QoreChain (anchor signed with ML-DSA-87)
 bw cheat                                   # a wrong root: watched, proved, rejected, bond slashed
+bw watch --subscribe                       # react to batch_submitted events over the node's WebSocket, not to the next poll
 
 # after the 1-hour challenge window:
 bw withdraw                                # Merkle proofs, each from the recipient's own wallet; a second try is refused
@@ -176,6 +179,7 @@ src/watchtower.mjs    independent re-execution and fraud proofs
 src/inbox.mjs         reading the based inbox back from QoreChain
 src/lib.mjs           accounts, hybrid-signing RDK clients, state, event log
 src/wallet.mjs        multi-message hybrid transactions (the atomic pair), bank sends
+src/subscribe.mjs     batch_submitted events over the CometBFT WebSocket
 src/lifecycle.mjs     payment stages: posted → in batch → final → withdrawn
 src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
 src/disclose.mjs      disclosure tickets: make and check against the chain

@@ -1,0 +1,11 @@
+[1mwatchtower qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x on bergwacht-1[0m[2m  (independent re-execution every 2s; Ctrl-C to stop)[0m
+[2m  events: subscribed (wss://rpc-testnet.qore.host/websocket)[0m
+    [32m1/1 of our payments sealed and bound, 1 open to the auditor's current key[0m
+    [32m1/1 of our payments sealed and bound, 1 open to the auditor's current key[0m
+    [32m1/1 of our payments sealed and bound, 1 open to the auditor's current key[0m
+[2m  event: batch 5 submitted in block 11110164 (8E9C7345…D07E33D5)[0m
+  batch 5: published root [31ma6ec841e…341c08c8[0m, honest root [32ma6ec841e…341c08c9[0m  [31mFRAUD[0m
+[2m    fraud proof 9632 B, local check: holds[0m
+[32m    already rejected: another watchtower proved it first[0m
+  batch 5: [31mrejected[0m[2m: our replay agrees, published root a6ec841e…341c08c8 ≠ honest a6ec841e…341c08c9[0m[2m (another watchtower challenged first)[0m
+[2m    our fraud proof 9632 B, local check: holds[0m

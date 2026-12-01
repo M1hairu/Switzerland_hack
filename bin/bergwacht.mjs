@@ -27,6 +27,7 @@ import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watc
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
+import { subscribeBatches } from "../src/subscribe.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
 import { pqcKeypairFromEnv } from "@qorechain/rdk";
@@ -825,6 +826,7 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
     const quiet = Boolean(f.quiet);
     console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
     log({ kind: "watch-start", watcher: tx.address, rollup: id });
+    const eventAt = new Map(); // batchIndex → when the WebSocket event arrived
     const onBatch = async (b, v, fresh) => {
       const tag = `batch ${b.batchIndex}`;
       if (v.rejected) {
@@ -853,7 +855,9 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
         else {
           const before = BigInt(await rest.getBalance(tx.address));
           try {
-            check(await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: v.proof }, { fee: "auto" }), `challenge ${tag}: the chain re-executes it`);
+            const seen = eventAt.get(b.batchIndex);
+            const res = await tx.challengeBatch({ rollupId: id, batchIndex: BigInt(b.batchIndex), proof: v.proof }, { fee: "auto" });
+            check(res, `challenge ${tag}: the chain re-executes it` + (seen ? c.d(`  (${Date.now() - seen} ms after the event, block ${res.height})`) : ""));
             const after = BigInt(await rest.getBalance(tx.address));
             console.log(`    operator bond slashed (half burned, half to us); watchtower ${qor(before)} → ${c.g(qor(after))}`);
             log({ kind: "challenge", index: b.batchIndex, reward: String(after - before) });
@@ -880,12 +884,30 @@ BERGWACHT_ROLLUP=${state.rollupId ?? "<rollup>"} node bin/bergwacht.mjs watch --
       console.log(`    ${warn ? c.y(line) : c.g(line)}${U.length ? c.y(`; unbound: ${U.map((u) => u.reason).join("; ")}`) : ""}`);
       log({ kind: "coverage", index: b.batchIndex, sealed: P.length, bare: B.length, unbound: U.length, toAuditor, stale: stale.length });
     };
+    // One sync at a time: the poll loop and WebSocket events share the replayer.
+    let syncing = null, rerun = false;
+    const runSync = async () => {
+      if (syncing) { rerun = true; return syncing; }
+      syncing = (async () => {
+        try {
+          do { rerun = false; await rp.sync({ onBatch }); } while (rerun);
+        } catch (e) {
+          console.log(c.d(`  (sync error: ${e.message.slice(0, 160)})`));
+        } finally { syncing = null; }
+      })();
+      return syncing;
+    };
+    // --subscribe: react to batch_submitted events pushed by the node, not to the next poll.
+    if (f.subscribe && !f.once) {
+      const wsUrl = `${rdk.network.endpoints.rpc.replace(/^http/, "ws")}/websocket`;
+      subscribeBatches(wsUrl, id, (ev) => {
+        eventAt.set(ev.batchIndex, Date.now());
+        console.log(c.d(`  event: batch ${ev.batchIndex} submitted in block ${ev.height} (${short(ev.txHash)})`));
+        runSync();
+      }, { onState: (st) => console.log(c.d(`  events: ${st} (${wsUrl})`)) });
+    }
     for (;;) {
-      try {
-        await rp.sync({ onBatch });
-      } catch (e) {
-        console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
-      }
+      await runSync();
       if (f.once) return;
       await sleep(Number(f.interval ?? 4) * 1000);
     }

@@ -1,2 +1,1 @@
-  [32mok[0m  [33mbatch 2: published with a WRONG state root[0m  [2mblock 11108241  https://explore.qore.network/qorechain-diana/tx/0F56E1A2681EAE32D04AD70E28A963CD9F24CB2AAF2EBA64FB203F212CF2F3BB[0m
-[2m  the operator's bond is now at stake: anyone may prove the root wrong during the challenge window[0m
+  [32mok[0m  [33mbatch 5: published with a WRONG state root[0m  [2mblock 11110164  https://explore.qore.network/qorechain-diana/tx/8E9C734573D5C10D43F078D3478441170F574B3FB0F3966BE456F7ECD07E33D5[0m
