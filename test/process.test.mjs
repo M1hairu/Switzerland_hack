@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync, chmodSync, mkdirSync, copyFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, chmodSync, mkdirSync, copyFileSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -146,4 +146,28 @@ test('hook expands ~ in cd', () => {
   const f = fixture({ branch: 'main' });
   const r = sh('bash', [HOOK], { env: { ...f.env, HOME: f.dir }, input: JSON.stringify({ tool_name: 'Bash', cwd: '/', tool_input: { command: 'cd ~/repo && git commit -m x' } }) });
   assert.equal(r.status, 2);
+});
+
+// #184: a worktree's node_modules is a symlink to the shared one; npm ci there would wipe it for everyone.
+test('hook refuses npm ci / install in a directory whose node_modules is a symlink', () => {
+  const f = fixture({ branch: 'worktree-13-process' });
+  const shared = join(f.dir, 'shared-node_modules');
+  mkdirSync(shared);
+  symlinkSync(shared, join(f.repo, 'node_modules'));
+  for (const command of ['npm ci', 'npm install', 'npm i lodash', `cd ${f.repo} && npm ci --no-audit`, 'npm uninstall x', 'npm update']) {
+    const r = hook(f, { tool_name: 'Bash', cwd: f.repo, tool_input: { command } });
+    assert.equal(r.status, 2, command);
+    assert.match(r.stderr, /shared node_modules/);
+  }
+  for (const command of ['npm test', 'npm run dashboard', 'npm ls', 'echo "npm ci"']) {
+    const r = hook(f, { tool_name: 'Bash', cwd: f.repo, tool_input: { command } });
+    assert.equal(r.status, 0, `${command}: ${r.stderr}`);
+  }
+});
+
+test('hook allows npm ci where node_modules is a real directory', () => {
+  const f = fixture({ branch: 'worktree-13-process' });
+  mkdirSync(join(f.repo, 'node_modules'));
+  const r = hook(f, { tool_name: 'Bash', cwd: f.repo, tool_input: { command: 'npm ci' } });
+  assert.equal(r.status, 0, r.stderr);
 });
