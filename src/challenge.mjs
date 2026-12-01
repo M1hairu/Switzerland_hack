@@ -17,22 +17,39 @@ export function challengeDecision({ batch, verdict, proofOk, windowOpen, already
 }
 
 /**
- * Decide, send, and on failure ask the chain whether somebody else got there first.
- * A failure that is not "already rejected" is recorded and rethrown, so the caller (the Replayer's
- * onBatch) does not mark the batch reported and the next sync decides again.
- * @returns {Promise<{ sent: boolean, reason: string, byOther?: boolean }>}
+ * The challenger the watch loop uses. `handle` is the Replayer's onBatch; `retry` is called after
+ * each sync. A failed send never throws (it would abort the sync and hide later batches): it is
+ * remembered per batch and retried by `retry` while the window is open and the chain has not
+ * rejected the batch. `onResult(batch, { kind, ... })`, kind: skipped | sent | byOther | failed.
+ * A failure is reported once, on the first attempt that fails.
  */
-export async function attemptChallenge({ batch, verdict, proofOk, windowOpen, lastAttempt, send, fetchBatch, isRejected, record = () => {} }) {
-  const d = challengeDecision({ batch, verdict, proofOk, windowOpen, alreadyRejected: Boolean(verdict?.rejected) || isRejected(batch.status), lastAttempt });
-  if (!d.send) return { sent: false, reason: d.reason };
-  try {
-    await send();
-    record(undefined);
-    return { sent: true, reason: d.reason };
-  } catch (e) {
-    const nb = await fetchBatch().catch(() => null);
-    if (nb && isRejected(nb.status)) { record(undefined); return { sent: false, reason: "already rejected: another watchtower proved it first", byOther: true }; }
-    record({ failed: true, error: e.message });
-    throw e;
-  }
+export function makeChallenger({ send, fetchBatch, isRejected, isFinal, keyOf, onResult }) {
+  const attempts = new Map(); // key → { failed, error, batch }
+  const handle = async (b, v) => {
+    const key = keyOf(b), last = attempts.get(key);
+    const d = challengeDecision({ batch: b, verdict: v, proofOk: v?.proofChecks === true, windowOpen: !isFinal(b.status), alreadyRejected: Boolean(v?.rejected) || isRejected(b.status), lastAttempt: last });
+    if (!d.send) { attempts.delete(key); return onResult(b, { kind: "skipped", reason: d.reason }); }
+    try {
+      await send(b, v);
+    } catch (e) {
+      const nb = await fetchBatch(b.batchIndex).catch(() => null);
+      if (nb && isRejected(nb.status)) { attempts.delete(key); return onResult(b, { kind: "byOther", reason: "already rejected: another watchtower proved it first" }); }
+      attempts.set(key, { failed: true, error: e.message, batch: b });
+      if (!last?.failed) await onResult(b, { kind: "failed", error: e.message });
+      return;
+    }
+    attempts.delete(key);
+    return onResult(b, { kind: "sent", reason: d.reason });
+  };
+  const retry = async (verdicts) => {
+    for (const [key, a] of [...attempts]) {
+      try {
+        const nb = await fetchBatch(a.batch.batchIndex).catch(() => null);
+        if (!nb) continue; // cannot tell: keep it for the next sync
+        if (isRejected(nb.status)) { attempts.delete(key); await onResult(a.batch, { kind: "byOther", reason: "already rejected: another watchtower proved it first" }); continue; }
+        await handle({ ...a.batch, status: nb.status }, verdicts.get(key));
+      } catch { /* a retry never stops the loop */ }
+    }
+  };
+  return { handle, retry, pending: () => [...attempts.keys()] };
 }

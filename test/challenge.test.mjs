@@ -6,7 +6,7 @@ import path from "node:path";
 import { challengeDecision, makeChallenger } from "../src/challenge.mjs";
 
 process.env.BERGWACHT_DIR = mkdtempSync(path.join(tmpdir(), "bw-challenge-"));
-const { Replayer } = await import("../src/watchtower.mjs");
+const { Replayer, batchKey } = await import("../src/watchtower.mjs");
 
 const base = { batch: { batchIndex: 5, status: "submitted" }, verdict: { valid: false }, proofOk: true, windowOpen: true, alreadyRejected: false, lastAttempt: undefined };
 
@@ -67,7 +67,7 @@ function harness({ failing = new Set([5]), chain = {} }) {
   const ch = makeChallenger({
     send: async (b) => { sent.push(b.batchIndex); if (failing.has(b.batchIndex)) throw new Error(`gas for ${b.batchIndex}`); },
     fetchBatch: async (i) => chain[i] ?? { batchIndex: i, status: "submitted" },
-    isRejected: (s) => s === "rejected", isFinal: (s) => s === "finalized", keyOf: (b) => String(b.batchIndex),
+    isRejected: (s) => s === "rejected", isFinal: (s) => s === "finalized", keyOf: batchKey,
     onResult: (b, r) => results.push([b.batchIndex, r.kind]),
   });
   return { sent, results, ch, failing, chain };
