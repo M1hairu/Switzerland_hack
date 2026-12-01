@@ -11,7 +11,7 @@ import path from "node:path";
 const keyDir = mkdtempSync(path.join(tmpdir(), "bw-public-keys-"));
 mkdirSync(path.join(keyDir, "auditor.json"));
 process.env.BERGWACHT_DIR = keyDir;
-const { createApp, assertNoKeys } = await import("../src/server.mjs");
+const { createApp, assertNoKeys, boardFile } = await import("../src/server.mjs");
 
 // A web root with the dashboard, the verifier pages (#150) and traps around it.
 const site = mkdtempSync(path.join(tmpdir(), "bw-public-site-"));
@@ -169,4 +169,12 @@ test("rpc proxy: a client over the per-minute budget gets 429", async () => {
   assert.deepEqual(codes, [200, 200, 200, 429, 429]);
   // another client still has its budget
   assert.equal((await req("/rpc/rest/x", { port: limited.port, headers: { "x-forwarded-for": "203.0.113.8" } })).status, 200);
+});
+
+test("/api/board reads the board timer's fresh snapshot when it exists, else the committed evidence", () => {
+  const fresh = path.join(site, "network-board.json");
+  assert.match(boardFile(fresh), /evidence\/network-board\.json$/);
+  assert.match(boardFile(undefined), /evidence\/network-board\.json$/);
+  writeFileSync(fresh, JSON.stringify({ rows: [] }));
+  assert.equal(boardFile(fresh), fresh);
 });
