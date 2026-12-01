@@ -182,6 +182,22 @@ test("fraud: a wrong state root is flagged with the honest root and a proof that
   assert.deepEqual(tip.pending, []);
 });
 
+test("fraud: a later final batch is judged on the honest state and is not saved as final past the fraud", async () => {
+  const id = freshId();
+  const env = { chainId: CHAIN, rollupId: id };
+  const c = new FakeChain(id, [dep(ana, 3_000_000), pay(env, 0, 500_000), pay(env, 1, 200_000), dep(ben, 40)]).install();
+  const b0 = c.batch({ index: 0, from: 0, to: 2, parent: new QledgerLedger(), status: FINAL, submittedAt: 10 });
+  c.batch({ index: 1, from: 2, to: 3, parent: b0.ledger, status: PENDING, submittedAt: 20, tamper: { state: true } });
+  // the next batch is right about its own range, on the state without the fraudulent one
+  const b2 = c.batch({ index: 2, from: 3, to: 4, parent: b0.ledger, status: FINAL, submittedAt: 30 });
+  const rp = new Replayer(id);
+  const tip = await rp.sync();
+  assert.equal(rp.verdicts.get(key(b2.b)).valid, true);
+  assert.equal(rp.final.batchIndex, 0, "the saved final state stops before the fraudulent batch");
+  assert.equal(rp.final.inboxEnd, 2);
+  assert.equal(tip.standingFraud, true);
+});
+
 test("fraud: a wrong withdrawals root is flagged too, state root alone being right", async () => {
   const id = freshId();
   const env = { chainId: CHAIN, rollupId: id };
