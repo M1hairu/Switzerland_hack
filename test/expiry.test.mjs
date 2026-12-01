@@ -29,8 +29,11 @@ test("a negative notAfter throws", () => {
   assert.throws(() => expiryStatus({ notAfter: -100n, height: -100n }), /notAfter/);
 });
 
-test("heights are bigint", () => {
+test("heights are bigint, including past Number.MAX_SAFE_INTEGER", () => {
   assert.throws(() => expiryStatus({ notAfter: 10, height: 10n }), /bigint/);
   assert.throws(() => expiryStatus({ notAfter: 10n, height: 10 }), /bigint/);
   assert.throws(() => expiryStatus({ notAfter: "50", height: 50n }), /bigint/);
+  const h = 2n ** 53n;
+  assert.equal(expiryStatus({ notAfter: h, height: h }), "valid");
+  assert.equal(expiryStatus({ notAfter: h, height: h + 1n }), "expired");
 });
