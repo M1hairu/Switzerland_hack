@@ -281,7 +281,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   limit mean long legal names (> 50 bytes) do not fit. Profiles in the repo are fictional.
   The record has IVMS101 shape but is **not a complete IVMS101 Travel Rule dataset**: a
   natural-person originator has no geographic address, national ID, customer ID or date and place
-  of birth (constraint C1 requires one), and a legal person may come without an LEI (C6). A real
+  of birth (IVMS101 requires one of them), and a legal person may come without an LEI. A real
   VASP would have to add them, which a 3-recipient post at 6 KiB has no room for.
   The payee learns the payer's name, which a plain on-chain transfer would not tell it.
 

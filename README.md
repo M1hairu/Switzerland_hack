@@ -262,8 +262,8 @@ THREAT_MODEL.md       assets, actors, 19 threats, residual risks
   (no VASP-to-VASP protocol such as TRISA/TRP, no KYC).
 - The record has IVMS101 shape but is not a complete IVMS101 Travel Rule dataset: a natural-person
   originator carries no geographic address, national ID, customer ID or date and place of birth
-  (IVMS101 constraint C1 needs one of them), and a legal person may have no LEI (C6 asks for
-  one where it exists). There is no room for them in a 3-recipient post at 6 KiB.
+  (IVMS101 requires one of them for a natural-person originator), and a legal person may have no
+  LEI or other national identifier. There is no room for them in a 3-recipient post at 6 KiB.
 
 ## Credits
 

@@ -2,12 +2,12 @@
 <Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.054.001.08">
   <BkToCstmrDbtCdtNtfctn>
     <GrpHdr>
-      <MsgId>BW-bergwacht-1-mx58ko50</MsgId>
-      <CreDtTm>2026-12-01T21:55:59Z</CreDtTm>
+      <MsgId>BW-bergwacht-1-mx58mjxj</MsgId>
+      <CreDtTm>2026-12-01T21:57:27Z</CreDtTm>
     </GrpHdr>
     <Ntfctn>
       <Id>bergwacht-1-ana</Id>
-      <CreDtTm>2026-12-01T21:55:59Z</CreDtTm>
+      <CreDtTm>2026-12-01T21:57:27Z</CreDtTm>
       <Acct>
         <Id>
           <Othr>
@@ -448,10 +448,74 @@
           </TxDtls>
         </NtryDtls>
       </Ntry>
+      <Ntry>
+        <NtryRef>23</NtryRef>
+        <Amt Ccy="QOR">0.03</Amt>
+        <CdtDbtInd>DBIT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>RF18539007547034</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.03</Amt>
+            <CdtDbtInd>DBIT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>ISO</Issr>
+                  </Tp>
+                  <Ref>RF18539007547034</Ref>
+                </CdtrRefInf>
+                <AddtlRmtInf>cheese order, Travel Rule demo</AddtlRmtInf>
+              </Strd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 23, L2 tx SHA-256 b2434f5d0dec89defbf0eab76200eea26911521c4b8ebdd4775324a4c2788593</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
     </Ntfctn>
     <Ntfctn>
       <Id>bergwacht-1-ben</Id>
-      <CreDtTm>2026-12-01T21:55:59Z</CreDtTm>
+      <CreDtTm>2026-12-01T21:57:27Z</CreDtTm>
       <Acct>
         <Id>
           <Othr>
@@ -889,6 +953,70 @@
               <Ustrd>race</Ustrd>
             </RmtInf>
             <AddtlTxInf>Bergwacht inbox post 21, L2 tx SHA-256 d8ce33e66db82b770ca91a3f323fbb3b6e13e2c7d927985bd4beac879f588090</AddtlTxInf>
+          </TxDtls>
+        </NtryDtls>
+      </Ntry>
+      <Ntry>
+        <NtryRef>23</NtryRef>
+        <Amt Ccy="QOR">0.03</Amt>
+        <CdtDbtInd>CRDT</CdtDbtInd>
+        <Sts>
+          <Cd>PDNG</Cd>
+        </Sts>
+        <BkTxCd>
+          <Prtry>
+            <Cd>BERGWACHT-L2</Cd>
+            <Issr>Bergwacht</Issr>
+          </Prtry>
+        </BkTxCd>
+        <NtryDtls>
+          <TxDtls>
+            <Refs>
+              <EndToEndId>RF18539007547034</EndToEndId>
+            </Refs>
+            <Amt Ccy="QOR">0.03</Amt>
+            <CdtDbtInd>CRDT</CdtDbtInd>
+            <RltdPties>
+              <Dbtr>
+                <Pty>
+                  <Nm>Ana Alpenrose</Nm>
+                </Pty>
+              </Dbtr>
+              <DbtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q</Id>
+                  </Othr>
+                </Id>
+              </DbtrAcct>
+              <Cdtr>
+                <Pty>
+                  <Nm>Ben&apos;s Fromagerie GmbH</Nm>
+                </Pty>
+              </Cdtr>
+              <CdtrAcct>
+                <Id>
+                  <Othr>
+                    <Id>qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4</Id>
+                  </Othr>
+                </Id>
+              </CdtrAcct>
+            </RltdPties>
+            <RmtInf>
+              <Strd>
+                <CdtrRefInf>
+                  <Tp>
+                    <CdOrPrtry>
+                      <Cd>SCOR</Cd>
+                    </CdOrPrtry>
+                    <Issr>ISO</Issr>
+                  </Tp>
+                  <Ref>RF18539007547034</Ref>
+                </CdtrRefInf>
+                <AddtlRmtInf>cheese order, Travel Rule demo</AddtlRmtInf>
+              </Strd>
+            </RmtInf>
+            <AddtlTxInf>Bergwacht inbox post 23, L2 tx SHA-256 b2434f5d0dec89defbf0eab76200eea26911521c4b8ebdd4775324a4c2788593</AddtlTxInf>
           </TxDtls>
         </NtryDtls>
       </Ntry>
