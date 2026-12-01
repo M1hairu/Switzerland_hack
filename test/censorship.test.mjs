@@ -43,11 +43,11 @@ test("a consumed post never alarms, however old", () => {
 test("one row per poster, and it is the oldest unconsumed height past the limit", () => {
   const rows = waiting({
     posts: [
+      { poster: "ben", height: 70, consumed: false },
+      { poster: "ben", height: 55, consumed: false },
       { poster: "ana", height: 80, consumed: false },
       { poster: "ana", height: 40, consumed: false },
       { poster: "ana", height: 10, consumed: true },
-      { poster: "ben", height: 70, consumed: false },
-      { poster: "ben", height: 55, consumed: false },
     ],
     nowHeight: 100,
     maxWait: 10,
