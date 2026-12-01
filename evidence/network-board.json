@@ -1,10 +1,11 @@
 {
-  "at": "2026-12-01T20:10:36.650Z",
-  "height": 11106105,
+  "at": "2026-12-01T23:17:37.108Z",
+  "height": 11113939,
   "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only)",
   "rows": [
     {
       "rollup": "net-01",
+      "idHash": "62a494505c095b0be85e303be878af24844f65f3117e4d60a8bdb2e385b01048",
       "posts": 249,
       "lag": 249,
       "batches": 0,
@@ -15,178 +16,250 @@
       "ok": true
     },
     {
+      "rollup": "bergwacht-1",
+      "idHash": "60e57914d0f68c8a8a922ec6ab63ae60d7f183e6922042bf4a9f8712c3f376db",
+      "posts": 29,
+      "lag": 0,
+      "batches": 8,
+      "verified": 8,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 2350,
+      "ok": true,
+      "rootBatch": 6,
+      "stateRoot": "6696e434b0845359985dca4d3b48613ff8334987bbefc9b514ec5271be49b845"
+    },
+    {
       "rollup": "net-02",
-      "note": "not based (zk/private): skipped"
+      "idHash": "6059dc12c9bc60e67f8ac3c1527018331362490930ce34ff33177aef7d788e53",
+      "posts": 13,
+      "lag": 1,
+      "batches": 2,
+      "verified": 2,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 75,
+      "ok": true,
+      "rootBatch": 0,
+      "stateRoot": "8252c13f9ce6525d4d6ae4b6c66eda78fcb2e0a3f625ba9134e8333cc8f990eb"
     },
     {
       "rollup": "net-03",
+      "idHash": "69a8c6c42a121ce2042f3c69192ba2bf127def7c6d6094920db6fe74edd5abfc",
       "note": "not based (zk/private): skipped"
     },
     {
       "rollup": "net-04",
-      "posts": 67,
-      "lag": 0,
-      "batches": 5,
-      "verified": 5,
-      "fraud": 0,
-      "rejected": 0,
-      "lastBatchAgo": 3227,
-      "ok": true
+      "idHash": "d7309912b4d253db05685d1590b8c5ae6a1ddef520a214561c6f65f1ae20aa04",
+      "note": "not based (zk/private): skipped"
     },
     {
       "rollup": "net-05",
+      "idHash": "d41f70640d1432c098f61b378df80db19104423533dabd0622b48622648ad51e",
+      "posts": 80,
+      "lag": 0,
+      "batches": 6,
+      "verified": 6,
+      "fraud": 0,
+      "rejected": 0,
+      "lastBatchAgo": 5482,
+      "ok": true,
+      "rootBatch": 5,
+      "stateRoot": "fd1e1bbacc378e635bcdb6829d41b6d76fcca5ae276396e34af7ef4b69925f16"
+    },
+    {
+      "rollup": "net-06",
+      "idHash": "2f66cb69d3c134c409235b3bb704f6bfcc54a96d504903b18d693d0f9df263f1",
       "posts": 2,
       "lag": 0,
       "batches": 2,
       "verified": 2,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 213360,
-      "ok": true
+      "lastBatchAgo": 221194,
+      "ok": true,
+      "rootBatch": 1,
+      "stateRoot": "064869b57de5cfa8d71457b19405b3241e8d8f1f738b34ef453ab757210dc3bd"
     },
     {
-      "rollup": "net-06",
+      "rollup": "net-07",
+      "idHash": "0a2260813a9120b29b2c9086ee2d7f02cc50f083f41321f75266a3650c569291",
       "posts": 4457,
       "lag": 330,
       "batches": 123,
       "verified": 123,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 6178,
-      "ok": true
+      "lastBatchAgo": 14012,
+      "ok": true,
+      "rootBatch": 122,
+      "stateRoot": "d852e716e7eb44bc1c397c80df99c0c1470c7cd92581b8d5b9272eab9ac52df1"
     },
     {
-      "rollup": "net-07",
+      "rollup": "net-08",
+      "idHash": "036ca9090522c4b3b33afe3a25dfd4af675265be70435cd797dc5e16b18c0a54",
       "posts": 28,
       "lag": 0,
       "batches": 5,
       "verified": 5,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 482514,
-      "ok": true
-    },
-    {
-      "rollup": "net-08",
-      "posts": 8,
-      "lag": 3,
-      "batches": 1,
-      "verified": 1,
-      "fraud": 0,
-      "rejected": 0,
-      "lastBatchAgo": 252590,
-      "ok": true
+      "lastBatchAgo": 490348,
+      "ok": true,
+      "rootBatch": 4,
+      "stateRoot": "a73fe27beb3205dea880537d1ba4a6061fd5541b8417f103c7449ecefd61ccc1"
     },
     {
       "rollup": "net-09",
+      "idHash": "b5a22f4f847aab23f4810ff8279a05940f3364c0ffb1b8572f0d2f593f6a8b4f",
       "posts": 8,
       "lag": 3,
       "batches": 1,
       "verified": 1,
       "fraud": 0,
-      "rejected": 0,
-      "lastBatchAgo": 65767,
-      "ok": true
+      "rejected": 1,
+      "lastBatchAgo": 260424,
+      "ok": true,
+      "rootBatch": 0,
+      "stateRoot": "90c3b848513c96a0b7514327529ff5bf6f0949dfafe4b114621aa6c01505b723"
     },
     {
       "rollup": "net-10",
+      "idHash": "7b25d9cd9c8f0a592603f2f27d6315c495ebcb6caa64cff394ecbf8487198cd5",
+      "posts": 10,
+      "lag": 5,
+      "batches": 1,
+      "verified": 1,
+      "fraud": 0,
+      "rejected": 1,
+      "lastBatchAgo": 73601,
+      "ok": true,
+      "rootBatch": 0,
+      "stateRoot": "35e3183ec9911c54538af775891502aff7ed6cbe143ef932c15c731b06af92e6"
+    },
+    {
+      "rollup": "net-11",
+      "idHash": "806a10bffc714cfb16ff02e21e5e8e750d5a8d3d7d93702935889ae99bab5af2",
       "posts": 21,
       "lag": 1,
       "batches": 4,
       "verified": 4,
       "fraud": 0,
-      "rejected": 0,
-      "lastBatchAgo": 11405,
-      "ok": true
+      "rejected": 1,
+      "lastBatchAgo": 19239,
+      "ok": true,
+      "rootBatch": 3,
+      "stateRoot": "dd84cb52c62aa8c98e9965107acd08caa1df88013f23c358c72fee7ddcde5d65"
     },
     {
-      "rollup": "net-11",
+      "rollup": "net-12",
+      "idHash": "6f46c64e23a15535b36f4999dff0dff681ffc96f79dedbe0691eaaa0a8703203",
       "posts": 18,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     },
     {
-      "rollup": "net-12",
+      "rollup": "net-13",
+      "idHash": "0fe555aa7b4dbd10ff88501dfb00f4c86259d0933a8b9db36a91ecf8d296e421",
       "posts": 109,
       "lag": 1,
       "batches": 23,
       "verified": 23,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 221680,
-      "ok": true
+      "lastBatchAgo": 229514,
+      "ok": true,
+      "rootBatch": 22,
+      "stateRoot": "0fe0f00e1a7b4f4e02a07ce4feda87b7491ca936266e325192c53c1989e8d5d2"
     },
     {
-      "rollup": "net-13",
-      "posts": 36017,
-      "lag": 15,
+      "rollup": "net-14",
+      "idHash": "8d693857c1c02a82fcfc98a75f9278e3c5632be0e0289e88072aa1c122867a1b",
+      "posts": 36758,
+      "lag": 18,
       "note": ">6000 posts: skipped (use --max-posts)"
     },
     {
       "rollup": "setoff-1",
-      "posts": 3226,
-      "lag": 34,
-      "batches": 143,
-      "verified": 143,
+      "idHash": "f0f3b5a8da13a1263183afa0a28405b3ca9b122a552488220e4214aedbf485a1",
+      "posts": 3390,
+      "lag": 51,
+      "batches": 147,
+      "verified": 147,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 1192,
-      "ok": true
+      "lastBatchAgo": 2520,
+      "ok": true,
+      "rootBatch": 146,
+      "stateRoot": "275e1a2dffcbca51918428a9bdc95b0dd4b9d221f212811cb023868aead40ad9"
     },
     {
-      "rollup": "net-14",
+      "rollup": "net-15",
+      "idHash": "a180852481967f3cad4ab75c051c12ebb14ce764cd18204958327adb74d06a22",
       "posts": 257,
       "lag": 0,
       "batches": 40,
       "verified": 40,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 140628,
-      "ok": true
+      "lastBatchAgo": 148462,
+      "ok": true,
+      "rootBatch": 39,
+      "stateRoot": "8ab873d773379de99c3148769ae60649b893722c4c730b0a0eca3153d9b278e0"
     },
     {
-      "rollup": "net-15",
+      "rollup": "net-16",
+      "idHash": "b031fa93f8e7f3d959a74784e4ba913def7bc6119e2ba4b4b6fb2a2033d0c88e",
       "posts": 131,
       "lag": 14,
       "batches": 14,
       "verified": 14,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 369323,
-      "ok": true
+      "lastBatchAgo": 377157,
+      "ok": true,
+      "rootBatch": 13,
+      "stateRoot": "a6fbadafffc3d5eff8d3ee4f01cb81cbe754f501d7d67e255dffcc9cd566eef0"
     },
     {
-      "rollup": "net-16",
+      "rollup": "net-17",
+      "idHash": "6b175dfa82cd8d9762046e29474bada4a9eff032ea1a415e6e9d149e367e0f18",
       "posts": 21,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     },
     {
-      "rollup": "net-17",
+      "rollup": "net-18",
+      "idHash": "6778ed7d0fa333a0625dcca2f3166249f7893c7aea3d93f94d10aa1537c6e008",
       "posts": 4,
       "lag": 0,
       "batches": 2,
       "verified": 2,
       "fraud": 0,
       "rejected": 0,
-      "lastBatchAgo": 263933,
-      "ok": true
+      "lastBatchAgo": 271767,
+      "ok": true,
+      "rootBatch": 1,
+      "stateRoot": "51e8d33ae819f05264a733e935a38450a07cacba2c71625270c26779cbef4e06"
     },
     {
-      "rollup": "net-18",
+      "rollup": "net-19",
+      "idHash": "1e41d8a1645f7a57c1955933adbf50454bb4db4b36b6cc701bdd06b6c3c60813",
       "posts": 52,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     },
     {
-      "rollup": "net-19",
+      "rollup": "net-20",
+      "idHash": "1c9ec6e0c1bee4be9eeff51fcd065b17102ffe340091c4f1f9931b969614a001",
       "posts": 74,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     },
     {
-      "rollup": "net-20",
-      "posts": 703,
+      "rollup": "net-21",
+      "idHash": "bdd9f536de8ceebfd2821c377fcd41cd0f1255b5a3a850dc016cce37078ca5f8",
+      "posts": 718,
       "lag": 0,
       "note": "history pruned by the node: cannot re-execute from genesis"
     }
