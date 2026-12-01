@@ -45,3 +45,18 @@ test("every hash survives", () => {
   for (const h of [WIN, SCOPED]) assert.ok(md.includes(h.slice(0, 10)));
   for (const h of [DEPLOY, ATTEST]) assert.ok(md.includes(h.slice(0, 18)));
 });
+
+test("instants are compared, not strings: '…:51Z' and '…:51.500Z' order correctly across formats", () => {
+  const a = { t: "2026-12-01T20:00:00.000Z", kind: "tx", what: "A", hash: "AAAAAAAAAAAA" };
+  const b = { t: "2026-12-01T20:00:00.000Z", kind: "tx", what: "B", hash: "BBBBBBBBBBBB" };
+  // as strings "…:51.500Z" < "…:51Z" ('.' < 'Z'), as instants B is later
+  const rows = evidenceRows([b, a], { AAAAAAAAAAAA: "2026-12-01T20:00:51Z", BBBBBBBBBBBB: "2026-12-01T20:00:51.500Z" });
+  assert.match(rows[0], /\| A \|/);
+  assert.match(rows[1], /\| B \|/);
+});
+
+test("equal times keep log order (stable)", () => {
+  const mk = (w) => ({ t: "2026-12-01T20:00:00.000Z", kind: "tx", what: w, hash: w.repeat(12) });
+  const rows = evidenceRows([mk("X"), mk("Y"), mk("Z")], {});
+  assert.deepEqual(rows.map((r) => r.match(/\| ([XYZ]) \|/)[1]), ["X", "Y", "Z"]);
+});
