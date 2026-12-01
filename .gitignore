@@ -9,3 +9,9 @@ media/out/
 # per-issue worktrees and hook state
 .claude/worktrees/
 .claude/.last-green-test-run
+
+scripts/.work/
+scripts/watch-competitors.sh
+scripts/competitors-*.md
+scripts/competitors-*.txt
+docs/competitors*.md

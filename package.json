@@ -12,7 +12,19 @@
     "setup": "git config core.hooksPath .githooks",
     "test": "node --test test/*.test.mjs",
     "watch": "node bin/bergwacht.mjs watch",
-    "dashboard": "node src/server.mjs"
+    "dashboard": "node src/server.mjs",
+    "redteam": "node redteam/run.mjs --write",
+    "redteam:eth": "node redteam/eth-call.mjs",
+    "judge": "node scripts/judge.mjs",
+    "archive": "node scripts/archive-receipts.mjs",
+    "metrics": "node scripts/metrics.mjs",
+    "evidence-check": "node scripts/evidence-check.mjs",
+    "inbox-archive": "node scripts/inbox-archive.mjs",
+    "bytecode-pin": "node scripts/bytecode-pin.mjs",
+    "public-verify": "bash scripts/public-verify.sh",
+    "demo:fraud": "node scripts/demo-fraud.mjs",
+    "onchain-verify": "node scripts/onchain-verify.mjs",
+    "drill:fraud": "node scripts/drill/fraud-live.mjs"
   },
   "engines": {
     "node": ">=22"
