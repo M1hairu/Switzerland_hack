@@ -70,6 +70,14 @@
           {
             "location": "contracts/BergwachtSettlement.sol",
             "additionalContext": "the only caller of the PQC precompile 0x0a01 (verify) and 0x0a02 (key lookup): checks the creator's ML-DSA-87 anchor signature before a state root is stored"
+          },
+          {
+            "location": "src/instant-exit.mjs",
+            "additionalContext": "ML-DSA-87 exit claim attestations"
+          },
+          {
+            "location": "contracts/BergwachtExitVault.sol",
+            "additionalContext": "PQC verify/key-status precompiles and keccak ids"
           }
         ]
       },
@@ -118,6 +126,18 @@
           {
             "location": "src/replay.mjs",
             "additionalContext": "ml_dsa44.sign/verify on link posts (wallet to L2 account)"
+          },
+          {
+            "location": "src/exit-packet.mjs",
+            "additionalContext": "sealed exit packet + ML-DSA-44 cancel"
+          },
+          {
+            "location": "src/fraud-drill.mjs",
+            "additionalContext": "offline fraud drill roots and proofs"
+          },
+          {
+            "location": "src/sealed.mjs",
+            "additionalContext": "v2 payer ML-DSA-44 over sealed JSON"
           }
         ]
       },
@@ -174,6 +194,18 @@
           {
             "location": "src/server.mjs",
             "additionalContext": "kemKeyFingerprint for the dashboard"
+          },
+          {
+            "location": "src/exit-packet.mjs",
+            "additionalContext": "sealed exit packet + ML-DSA-44 cancel"
+          },
+          {
+            "location": "src/fastexit.mjs",
+            "additionalContext": "LP ML-KEM fingerprint pin"
+          },
+          {
+            "location": "src/recipient-bind.mjs",
+            "additionalContext": "on-chain KEM key binding check"
           }
         ]
       },
@@ -217,6 +249,10 @@
           {
             "location": "src/sealed.mjs",
             "additionalContext": "body encryption and key wrap inside sealEnvelope/openEnvelope"
+          },
+          {
+            "location": "src/exit-packet.mjs",
+            "additionalContext": "sealed exit packet + ML-DSA-44 cancel"
           }
         ]
       },
@@ -259,6 +295,10 @@
           {
             "location": "src/sealed.mjs",
             "additionalContext": "inside sealEnvelope/openEnvelope"
+          },
+          {
+            "location": "src/exit-packet.mjs",
+            "additionalContext": "sealed exit packet + ML-DSA-44 cancel"
           }
         ]
       },
@@ -325,6 +365,38 @@
           {
             "location": "contracts/BergwachtSettlement.sol",
             "additionalContext": "SHA-256 state tree: leaf and node hashing in the on-chain state witness"
+          },
+          {
+            "location": "src/coverage.mjs",
+            "additionalContext": "coverage body hash"
+          },
+          {
+            "location": "src/data-receipt.mjs",
+            "additionalContext": "data receipt digests"
+          },
+          {
+            "location": "src/exit-packet.mjs",
+            "additionalContext": "sealed exit packet + ML-DSA-44 cancel"
+          },
+          {
+            "location": "src/fastexit.mjs",
+            "additionalContext": "LP ML-KEM fingerprint pin"
+          },
+          {
+            "location": "src/fraud-drill.mjs",
+            "additionalContext": "offline fraud drill roots and proofs"
+          },
+          {
+            "location": "src/inbox-hash.mjs",
+            "additionalContext": "posted data hash recovery"
+          },
+          {
+            "location": "src/recipient-bind.mjs",
+            "additionalContext": "on-chain KEM key binding check"
+          },
+          {
+            "location": "src/withdraw-passport.mjs",
+            "additionalContext": "passport digest"
           }
         ]
       },
@@ -384,6 +456,10 @@
           {
             "location": "src/watchtower.mjs",
             "additionalContext": "withdrawalsRootMatches and fraud proofs compare SHAKE-256 roots"
+          },
+          {
+            "location": "src/fraud-drill.mjs",
+            "additionalContext": "offline fraud drill roots and proofs"
           }
         ]
       },
@@ -425,6 +501,10 @@
           {
             "location": "contracts/BergwachtSettlement.sol",
             "additionalContext": "mapping key of settled batches"
+          },
+          {
+            "location": "contracts/BergwachtExitVault.sol",
+            "additionalContext": "PQC verify/key-status precompiles and keccak ids"
           }
         ]
       },
@@ -675,6 +755,14 @@
           {
             "location": "src/sealed.mjs",
             "additionalContext": "sealEnvelope draws the content key and KEM randomness (getRandomValues)"
+          },
+          {
+            "location": "src/exit-packet.mjs",
+            "additionalContext": "sealed exit packet + ML-DSA-44 cancel"
+          },
+          {
+            "location": "src/fraud-drill.mjs",
+            "additionalContext": "offline fraud drill roots and proofs"
           }
         ]
       },
