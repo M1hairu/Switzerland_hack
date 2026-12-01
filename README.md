@@ -101,6 +101,7 @@ commits to the sealed post, so the chain keeps it available and ordered next to 
 | Solvency invariant | `bergwacht status` and `watch` print `solvency: escrow X ≥ liabilities Y`: the chain's `deposit_pool` against our replayed L2 balances plus withdrawals not yet paid out, red alarm on a breach even without a fraud proof ([`src/solvency.mjs`](src/solvency.mjs), T17) |
 | ML-KEM data protection | [`src/sealed.mjs`](src/sealed.mjs): ML-KEM-1024 sealed instructions in the inbox, keys from the on-chain registry |
 | Threat model | [`THREAT_MODEL.md`](THREAT_MODEL.md) |
+| Crypto inventory | [`cbom.json`](cbom.json): CycloneDX 1.6 CBOM of every algorithm, where it runs and its NIST level; `test/cbom.test.mjs` fails on an unlisted primitive or a classical key exchange |
 
 ## What is new compared with QoreChain's Workshop 4
 
