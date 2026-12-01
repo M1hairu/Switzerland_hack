@@ -242,7 +242,9 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Live:** on `bergwacht-1` the watcher account (not the rollup's creator) bonded (tx `723E9237…`)
   and submitted batch 3 by hand (`1031FDA9…`), which shows the chain accepts a non-creator
   submitter. Then `watch --takeover 30`, with the operator idle, submitted batch 4 on its own
-  (`24269A4E…`, `media/captures/17-escape.txt`). Its replay verified both.
+  (`24269A4E…`, `media/captures/17-escape.txt`). Its replay verified both. Later the persistent
+  watchtower (`watch --subscribe --takeover 60`) batched posts #23–#24 the same way as batch 6
+  (`894C0114…`, `media/captures/28-escape-live.txt`).
 - **Why it grants no extra power:** a watchtower batch is an ordinary batch: anyone can challenge
   it for a full window and the watchtower's bond is slashed if it is wrong.
 - **Residual:** whoever takes over needs 1,000 QOR of bond and pays fees; it never takes over
