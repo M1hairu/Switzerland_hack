@@ -114,6 +114,15 @@ test("checkSettlement: a stored root that differs is a mismatch; nothing stored 
   assert.equal(none.stored, false);
 });
 
+test("checkSettlement: a NON-zero stored root that differs is a mismatch; an equal one matches", async () => {
+  const other = `0x${"ab".repeat(31)}11`;
+  const d = await run(mock({ stored: other }));
+  assert.equal(d.stored, true);
+  assert.equal(d.storedMatches, false);
+  const e = await run(mock({ stored: `0x${ROOT.toUpperCase()}` }));
+  assert.equal(e.storedMatches, true);
+});
+
 test("checkSettlement: a real anchor the contract refuses is accepted:false", async () => {
   const r = await run(mock({ acceptReal: false }));
   assert.equal(r.accepted, false);
