@@ -20,7 +20,7 @@ export function sourceFiles(root = ROOT) {
 
 /** primitive (bom-ref) -> how its use shows up in source (direct imports/calls and the RDK/SDK calls that run it). */
 export const DETECTORS = {
-  "alg-ml-kem-1024": /ml_kem(?:512|768|1024)?\b|\bsealEnvelope\b|\bopenEnvelope\b|\bkemKeyFingerprint\b|\bregisterKemKey\b/,
+  "alg-ml-kem-1024": /ml_kem(?:512|768|1024)?\b|\bsealEnvelope\b|\bopenEnvelope\b|\bkemKeyFingerprint\b|\bkemKeypairFromSeed\b|\bregisterKemKey\b/,
   "alg-ml-dsa-87": /\bpqcSign\b|\bpqcVerify\b|\bpqcKeypairFromEnv\b|\bsignProofOfPossession\b|\bconnectTx\b|\bPQC_VERIFY\b|\bEthNativeSigner\b|\bensurePqcRegistered\b/,
   "alg-ml-dsa-44": /ml_dsa(?:44|65|87)\b|\bsignQledgerTx\b|\bqledgerKeypairFromSeed\b/,
   "alg-aes-256-gcm": /@noble\/ciphers|\bgcm\s*\(/,
@@ -109,7 +109,6 @@ test("secp256k1 is honestly classical (level 0) and explains why it is acceptabl
   assert.match(why, /hybrid/i);
   assert.match(why, /scoped/i);
   assert.ok(!c.cryptoProperties.algorithmProperties.cryptoFunctions.includes("encrypt"), "never used for confidentiality");
-  assert.ok(!c.cryptoProperties.algorithmProperties.cryptoFunctions.includes("keygen") || true);
 });
 
 test("the source uses no primitive that cbom.json does not list, and no classical key exchange", () => {
