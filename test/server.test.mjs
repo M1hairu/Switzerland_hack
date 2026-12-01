@@ -14,7 +14,7 @@ const batch = { batchIndex: 5, submittedAt: 100, status: "submitted", inboxStart
 function fake({ fail = false } = {}) {
   const r = new Replayer("server-test", { listBatches: async () => { r.lists++; await delay(5); if (fail && r.lists > 1) throw new Error("REST down"); return [batch]; } });
   r.lists = 0;
-  r.check = async () => ({ valid: true, entries: [], proof: new Uint8Array(1), proofChecks: true, honestRoot: "00" });
+  r.check = async (b, ledger, links) => ({ valid: true, entries: [], executed: [], withdrawals: [], ledger, links, honestRoot: "00" });
   return r;
 }
 
