@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Offline red-team: fixed fixtures, each attack refused, control cases pass.
-// Covers sealed binding, disclosure tickets, settlement receipts, and data receipts.
+// Covers sealed binding, disclosure tickets, fraud proofs and data receipts (settlement-receipt forgery: see `bergwacht verify`, not this runner).
 //
 //   node redteam/run.mjs           print PASS/FAIL table, exit 1 on any fail
 //   node redteam/run.mjs --write   also write redteam/RESULTS.md
