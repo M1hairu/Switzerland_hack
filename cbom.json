@@ -343,8 +343,8 @@
             "additionalContext": "key commitment, post hash in tickets, HKDF hash"
           },
           {
-            "location": "src/inbox.mjs",
-            "additionalContext": "qledgerAccumulate/postedDataHash: the inbox accumulator that binds each batch to its posts (threat T2)"
+            "location": "src/inbox-read.mjs",
+            "additionalContext": "qledgerAccumulate/postedDataHash: the inbox accumulator that binds each batch to its posts (threat T2); shared by the CLI index and the browser verifier (web/verify)"
           },
           {
             "location": "src/replay.mjs",
