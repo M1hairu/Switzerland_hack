@@ -304,10 +304,14 @@ THREAT_MODEL.md       assets, actors, 19 threats, residual risks
   official XSD.
 - Travel Rule data is what the payer's profile says; nothing verifies the identity behind it
   (no VASP-to-VASP protocol such as TRISA/TRP, no KYC).
-- The record has IVMS101 shape but is not a complete IVMS101 Travel Rule dataset: a natural-person
-  originator carries no geographic address, national ID, customer ID or date and place of birth
-  (IVMS101 requires one of them for a natural-person originator), and a legal person may have no
-  LEI or other national identifier. There is no room for them in a 3-recipient post at 6 KiB.
+- The record has IVMS101 shape but is not a complete IVMS101 Travel Rule dataset. One recipient
+  can carry a natural-person geographic address (street, post code, town, country) or a date and
+  place of birth, plus the existing name fields; countries are ISO 3166-1 alpha-2. `fit` in
+  `src/ivms-full.mjs` estimates compact JSON plus one ML-KEM-1024 ciphertext (1568 bytes) and the
+  sealed post header, and accepts that estimate only for exactly one recipient under
+  `QLEDGER_MAX_POST_BYTES` (6144). Three recipients are refused. Both identifiers are accepted
+  only when the same estimate still fits. A national ID or customer ID is still absent, and a
+  legal person may have no LEI.
 
 ## Credits
 

@@ -301,10 +301,14 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   (no KYC, no VASP-to-VASP exchange such as TRISA/TRP), and a payer can lie about the beneficiary's
   name; the payee and the auditor can see the lie but the chain cannot. Compact keys and a size
   limit mean long legal names (> 50 bytes) do not fit. Profiles in the repo are fictional.
-  The record has IVMS101 shape but is **not a complete IVMS101 Travel Rule dataset**: a
-  natural-person originator has no geographic address, national ID, customer ID or date and place
-  of birth (IVMS101 requires one of them), and a legal person may come without an LEI. A real
-  VASP would have to add them, which a 3-recipient post at 6 KiB has no room for.
+  The record has IVMS101 shape but is **not a complete IVMS101 Travel Rule dataset**. For one
+  recipient, a natural-person originator can carry a geographic address or a date and place of
+  birth (IVMS101 requires one of them) plus the name fields; countries are ISO 3166-1 alpha-2.
+  `fit` (`src/ivms-full.mjs`) estimates compact JSON plus one ML-KEM-1024 ciphertext (1568 bytes)
+  and the sealed post header, and accepts it only for exactly one recipient when that estimate is
+  within `QLEDGER_MAX_POST_BYTES` (6144). Three recipients are refused. Both identifiers are
+  accepted only when the estimate still fits. A national ID or customer ID is still absent, and
+  a legal person may come without an LEI.
   The payee learns the payer's name, which a plain on-chain transfer would not tell it.
 
 ## Out of scope
