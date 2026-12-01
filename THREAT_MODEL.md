@@ -324,6 +324,27 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   VASP would have to add them, which a 3-recipient post at 6 KiB has no room for.
   The payee learns the payer's name, which a plain on-chain transfer would not tell it.
 
+### T20. The public dashboard host (bergwacht.5-129-231-165.sslip.io)
+
+- **Threat:** a public web host leaks a key, decrypts sealed instructions for anyone, serves files
+  outside the site, or becomes an open relay that writes to QoreChain.
+- **Mitigation:** no keys on the host. With `BERGWACHT_PUBLIC=1` the server refuses to start if
+  any role file is in `BERGWACHT_DIR`, answers 403 to the auditor view without reading the auditor
+  account, and binds 127.0.0.1 behind Caddy. Static files: only `web/`, an extension allowlist,
+  no dotfiles, real path checked (no `..`, encoded separators or symlinks out). The `/rpc/*` proxy
+  has fixed upstreams (the public QoreChain REST, CometBFT RPC and EVM endpoints), GET/HEAD only for
+  REST and CometBFT, and for CometBFT only single-segment read routes (`broadcast_*`, `unsafe_*`, sub-paths and
+  encoded slashes refused). EVM accepts POST of read methods only (`eth_call`, `eth_getCode`, …;
+  `eth_send*` refused). The upstream gets a body rebuilt from the checked `jsonrpc`/`id`/`method`/`params`
+  fields, never the client's bytes, and a key that differs from these only in case (`"Method"`) is
+  refused. This matters because geth reads keys case-insensitively and the last one wins. Every
+  proxied answer is served as `application/json` with `nosniff` and a sandbox CSP, so the
+  upstream's own HTML is never served as a page. Caps: 64 KiB request, 8 MiB answer,
+  600 requests a minute per client. Tests: `test/server-public.test.mjs`.
+- **Residual:** the page and its numbers come from our server; a judge who does not trust it
+  re-runs the same reads with `bergwacht status` (Judge in 5 minutes). The proxy is an open read
+  relay to public endpoints, rate-limited, not authenticated.
+
 ## Out of scope
 
 - Hiding amounts or the L2 transaction graph (needs zk settlement).
