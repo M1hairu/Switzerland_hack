@@ -4,6 +4,8 @@ Bergwacht was built by a two-person student team for
 **Build Before Q-Day: The QoreChain Developer Fest** (Protocol Builders, and the
 **Best AI-Native Build** special award). The implementer for most of the
 repository is an AI coding agent (Claude Code, Claude Opus / Sonnet by role).
+The teammate also worked in Cursor: 23 of the teammate's commits on `main` carry its
+`Co-authored-by: Cursor` trailer (`git log --grep="Co-authored-by: Cursor"`).
 The humans set direction, chose scope, ran every wallet and testnet action that
 needs a real key, and decided what ships. This file is the disclosure the award
 asks for: the **workflow**, the **generated work**, and the **human
@@ -288,6 +290,7 @@ Recorded because this is the useful part of an AI-native disclosure:
 | Tool | Role |
 |---|---|
 | Claude Code (Anthropic) — Opus / Sonnet by agent role | Research, design drafts, implementation, tests, docs, critique rounds, reviewer and jury sessions |
+| Cursor (the teammate's editor and agent) | Part of the teammate's work (#56, #64–#110); 23 commits carry the `Co-authored-by: Cursor` trailer. PRs #111–#173 got the same fresh-context review verdict as the rest before merge; #50 is the exception described below |
 | GitHub Issues + `scripts/issues.sh` | Task queue, assignment, worktree open, progress notes |
 | Claude Code hooks + git hooks | Enforce worktree and green tests |
 | GitHub Actions CI | Re-run `npm test` on every PR / `main` |
