@@ -308,6 +308,7 @@
   @keyframes spin { to { transform: rotate(360deg); } }
 </style>
 <link rel="stylesheet" href="batch-stack.css">
+<link rel="stylesheet" href="tower.css">
 </head>
 <body>
 <script src="atmos.js"></script>
@@ -372,6 +373,7 @@
   </section>
 
   <section id="batch-stack" aria-label="Settlement batches in 3D"></section>
+  <section id="tower" aria-label="Batches as rings on the watch tower"></section>
 
   <section class="dash card cell batches">
     <h2>Settlement batches</h2>
@@ -683,5 +685,6 @@ tick();
 setInterval(tick, 4000);
 </script>
 <script type="module" src="batch-stack.js"></script>
+<script type="module" src="tower.js"></script>
 </body>
 </html>

@@ -1,0 +1,2 @@
+#tower { width: min(1100px, 100%); box-sizing: border-box; height: 520px; margin: 8px auto 24px; background: #000; border: 1px solid #ffffff1a; border-radius: 4px; overflow: hidden; }
+#tower canvas { display: block; }
