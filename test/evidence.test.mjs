@@ -165,3 +165,10 @@ test("fetchChainTimes: rollups only for txs the chain returned; an error answer 
   assert.deepEqual(rollups, { [H("a")]: ["setoff-1"] });
   assert.deepEqual(Object.keys(times), [H("a")]);
 });
+
+test("#261 onchainMarkdown: a hand-written fast-exit section survives regeneration, before 'Verify yourself'", () => {
+  const md = onchainMarkdown({ rollupId: "bergwacht-1", accounts: [], tables: "TABLES", extra: "## Fast exits\n\nROW-F805" });
+  assert.ok(md.includes("## Fast exits\n\nROW-F805"));
+  assert.ok(md.indexOf("ROW-F805") < md.indexOf("## Verify yourself"));
+  assert.ok(md.indexOf("TABLES") < md.indexOf("ROW-F805"));
+});
