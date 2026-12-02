@@ -1,15 +1,20 @@
 /* web/brand.css — Bergwacht identity — one file for the cover, the dashboard, the verifier and the video cards.
    Night-blue and black, parchment type, silver for secondary text, ONE gold for the watch's fire,
-   coral only for a failure. Square corners, 1px hairlines. Fonts: EB Garamond, JetBrains Mono (OFL). */
+   coral only for a failure. Square corners, 1px hairlines. Fonts (OFL): EB Garamond for big headings only,
+   Inter for all reading text (#226: small italic Garamond was unreadable), JetBrains Mono for hashes and numbers. */
 @font-face{font-family:"EB Garamond";src:url(fonts/eb-garamond-latin-400-normal.woff2) format("woff2");font-weight:400;font-style:normal}
 @font-face{font-family:"EB Garamond";src:url(fonts/eb-garamond-latin-500-normal.woff2) format("woff2");font-weight:500;font-style:normal}
 @font-face{font-family:"EB Garamond";src:url(fonts/eb-garamond-latin-400-italic.woff2) format("woff2");font-weight:400;font-style:italic}
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-400-normal.woff2) format("woff2");font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-500-normal.woff2) format("woff2");font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:"Inter";src:url(fonts/inter-latin-600-normal.woff2) format("woff2");font-weight:600;font-style:normal;font-display:swap}
 @font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format("woff2");font-weight:400}
 @font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono-latin-600-normal.woff2) format("woff2");font-weight:600}
 :root{
   --night:#05070d; --deep:#0a1020; --field:rgba(4,6,12,.6);
   --hair:rgba(255,255,255,.14); --hair-strong:rgba(255,255,255,.28);
-  --parchment:#ece6d8; --parchment-dim:#cfc8b8; --silver:#9aa3b2; --silver-dim:#6d7584;
+  --parchment:#ece6d8; --parchment-dim:#cfc8b8; --silver:#9aa3b2; --silver-dim:#8a92a1;
   --gold:#E8B04B; --coral:#ff7a66;
   --serif:"EB Garamond",Garamond,Georgia,serif; --mono:"JetBrains Mono",ui-monospace,monospace;
+  --sans:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
