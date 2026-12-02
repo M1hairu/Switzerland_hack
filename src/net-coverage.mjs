@@ -107,7 +107,7 @@ export async function coverRollup(r, { rest, newReplayer }) {
   const rejected = rp.batches.filter((b) => isRejected(b.status)).length;
   const batches = rp.batches.filter((b) => !isRejected(b.status)).map((b) => {
     const v = rp.verdicts?.get(keyOf(b));
-    if (v?.valid === undefined) return { index: b.batchIndex, state: "unchecked", reason: failure ?? "not reached by the replay" };
+    if (v?.valid === undefined) return { index: b.batchIndex, state: "unchecked", reason: failure ?? rp.stopped ?? "not reached by the replay" };
     if (v.valid === false) return { index: b.batchIndex, state: "divergent", reason: "replay disagrees with the published batch" };
     return {
       index: b.batchIndex,

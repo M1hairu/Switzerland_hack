@@ -106,7 +106,11 @@ export class Replayer {
    * @param {{ ours?: Set<string>, resume?: boolean, prepareProofs?: boolean }} [opts] `ours`: addresses whose batches we remember;
    *   `resume: false` ignores a saved snapshot, so every batch is re-executed by this process (public dashboard)
    */
-  constructor(rollupId, { ours = new Set(), listBatches = allBatches, resume = true, prepareProofs = true, commitCheck = false } = {}) {
+  constructor(rollupId, { ours = new Set(), listBatches = allBatches, resume = true, prepareProofs = true, commitCheck = false, source, checkpoint, deadline, concurrency = 1 } = {}) {
+    this.src = source ?? { entries: batchEntries, accAt };
+    this.cp = checkpoint; // { file, every = 250, keep = 6 }: resumable coverage scan (#291)
+    this.deadline = deadline ?? Infinity;
+    this.concurrency = Math.max(1, concurrency);
     this.commitCheck = commitCheck; // also recompute each batch's inbox range hash (network coverage)
     this.rollupId = rollupId;
     this.ours = ours;
@@ -140,15 +144,15 @@ export class Replayer {
     const v = await this.checkState(b, ledger, links);
     if (!this.commitCheck) return v;
     // The committed inbox range hash, recomputed from the posts and the chain's accumulator at inboxStart.
-    const from = BigInt(b.inboxStart), accFrom = await accAt(this.rollupId, b.inboxStart);
-    const entries = v.entries ?? await batchEntries(this.rollupId, b);
+    const from = BigInt(b.inboxStart), accFrom = await (this.pre?.get(batchKey(b))?.acc ?? this.src.accAt(this.rollupId, b.inboxStart));
+    const entries = v.entries ?? await this.src.entries(this.rollupId, b);
     const accTo = qledgerAccumulate({ ...this.env, from, accFrom, entries });
     const replayedDataHash = bytesToHex(inboxRangeHash({ ...this.env, from, to: BigInt(b.inboxEnd), accFrom, accTo }));
     return { ...v, commit: { dataHash: b.dataHash, replayedDataHash } };
   }
 
   async checkState(b, ledger, links) {
-    const entries = await batchEntries(this.rollupId, b);
+    const entries = await (this.pre?.get(batchKey(b))?.entries ?? this.src.entries(this.rollupId, b));
     const next = ledger.clone();
     const nextLinks = new Map(links);
     const r = replayDetailed(this.env, next, entries, nextLinks);
@@ -194,6 +198,40 @@ export class Replayer {
     return run;
   }
 
+  /** Keep the verdicts so far plus the last few state snapshots (bounded), atomically. */
+  writeCheckpoint(done, snaps) {
+    const keep = this.cp.keep ?? 6;
+    while (snaps.length > keep) snaps.shift();
+    ensureDir();
+    const tmp = `${this.cp.file}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify({ rollupId: this.rollupId, done, snaps }), { mode: 0o600 });
+    renameSync(tmp, this.cp.file);
+  }
+
+  /**
+   * Load the checkpoint and check every stored position against the chain's current listing (same
+   * batch, same published state root and data hash, same rejected flag). The first disagreement
+   * truncates the history there, and the newest snapshot at or before it is where the run restarts.
+   */
+  restore(batches) {
+    const fresh = { start: 0, done: [], snaps: [] };
+    let saved;
+    try { saved = JSON.parse(readFileSync(this.cp.file, "utf8")); } catch { return fresh; }
+    if (saved.rollupId !== this.rollupId || !Array.isArray(saved.done) || !Array.isArray(saved.snaps)) return fresh;
+    let ok = 0;
+    for (; ok < saved.done.length && ok < batches.length; ok++) {
+      const e = saved.done[ok], b = batches[ok];
+      if (e.k !== batchKey(b) || e.s !== b.stateRoot || e.d !== b.dataHash || Boolean(e.r) !== isRejected(b.status)) break;
+      if (e.v?.valid && !e.r && String(e.v.honestRoot).toLowerCase() !== String(b.stateRoot).toLowerCase()) break;
+    }
+    const snaps = saved.snaps.filter((x) => x.pos <= ok);
+    const snap = snaps.at(-1);
+    const start = snap?.pos ?? 0;
+    const done = saved.done.slice(0, start);
+    for (let i = 0; i < start; i++) this.verdicts.set(done[i].k, { ...done[i].v, status: batches[i].status, ...(done[i].r ? { rejected: true } : {}) });
+    return { start, done, snaps, snap };
+  }
+
   async syncOnce({ onBatch } = {}) {
     const batches = (await this.listBatches(this.rollupId)).sort(order);
     this.batches = batches; // the listing this sync judged (the dashboard shows the same one)
@@ -206,7 +244,29 @@ export class Replayer {
     const ledgerAt = new Map(); // batchIndex → state after it (this sync's non-final batches + the final one)
     if (this.final.batchIndex !== undefined) ledgerAt.set(this.final.batchIndex, ledger);
     const pending = [];
-    for (const b of batches) {
+    let start = 0, done = [], snaps = [];
+    if (this.cp && this.commitCheck) {
+      const r = this.restore(batches);
+      ({ start, done, snaps } = r);
+      if (r.snap) { ledger = ledgerFrom(r.snap.ledger); links = new Map(r.snap.links); inboxEnd = r.snap.inboxEnd; Object.assign(withdrawals, r.snap.withdrawals); }
+    }
+    this.pre = new Map();
+    const prefetch = (pos) => {
+      for (let j = pos; j < Math.min(batches.length, pos + this.concurrency); j++) {
+        const q = batches[j], k = batchKey(q);
+        if (this.pre.has(k) || isRejected(q.status)) continue;
+        const p = { entries: this.src.entries(this.rollupId, q), acc: this.src.accAt(this.rollupId, q.inboxStart) };
+        p.entries.catch(() => {}); p.acc.catch(() => {});
+        this.pre.set(k, p);
+      }
+    };
+    const snapshot = (pos) => ({ pos, ledger: ledgerToJson(ledger), links: [...links], inboxEnd, withdrawals: { ...withdrawals } });
+    let pos = start;
+    try {
+    for (; pos < batches.length; pos++) {
+      const b = batches[pos];
+      if (Date.now() > this.deadline) { this.stopped = "run budget exhausted: the replay of this rollup did not complete"; break; }
+      if (this.concurrency > 1) prefetch(pos);
       if (b.submittedAt < this.final.lastSubmittedAt ||
         (b.submittedAt === this.final.lastSubmittedAt && b.batchIndex <= (this.final.batchIndex ?? Infinity))) continue;
       const key = batchKey(b);
@@ -216,10 +276,12 @@ export class Replayer {
         // log says whether our replay agrees with the chain's verdict.
         if (own.valid === undefined) own = await this.check(b, ledger, links).catch(() => ({}));
         this.verdicts.set(key, { ...own, status: b.status, rejected: true });
+        if (this.cp) done.push({ k: key, s: b.stateRoot, d: b.dataHash, r: 1, v: { valid: own.valid, honestRoot: own.honestRoot, commit: own.commit } });
         await this.report(onBatch, b, key);
         continue;
       }
-      const v = await this.check(b, ledger, links);
+      let v;
+      try { v = await this.check(b, ledger, links); } finally { this.pre.delete(key); }
       // commitCheck (network coverage over thousands of batches): keep the verdict, not the state it was built from
       this.verdicts.set(key, this.commitCheck ? { valid: v.valid, honestRoot: v.honestRoot, commit: v.commit, status: b.status } : { ...v, status: b.status });
       if (v.valid) {
@@ -238,7 +300,17 @@ export class Replayer {
       } else {
         canAdvance = false; // a fraudulent batch is never applied; later ones are judged on the honest state
       }
+      if (this.cp) {
+        const sv = this.verdicts.get(key);
+        done.push({ k: key, s: b.stateRoot, d: b.dataHash, v: { valid: sv.valid, honestRoot: sv.honestRoot, commit: sv.commit } });
+        if (done.length % (this.cp.every ?? 250) === 0) { snaps.push(snapshot(pos + 1)); this.writeCheckpoint(done, snaps); }
+      }
       await this.report(onBatch, b, key);
+    }
+    } finally {
+      // an RPC failure or the deadline: keep everything verified so far, so the next run starts here
+      if (this.cp && this.commitCheck && done.length) { snaps.push(snapshot(done.length)); this.writeCheckpoint(done, snaps); }
+      this.pre = undefined;
     }
     this.save();
     // A batch our replay proved wrong that the chain still lists as standing (judged on this

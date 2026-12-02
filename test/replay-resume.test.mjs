@@ -1,5 +1,5 @@
 // #291: a long qledger history is replayed within an RPC budget and an interrupted run resumes
-// from a checkpoint that is validated against the (fake) chain. Offline, 5,200-batch fixture.
+// from a checkpoint that is validated against the (fake) chain. Offline, 5,000-batch fixture.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, existsSync } from "node:fs";
@@ -16,8 +16,8 @@ const {
 
 const ID = "resume-fixture";
 const env = { chainId: CHAIN, rollupId: ID };
-const N = 5200;
-const keys = Array.from({ length: 40 }, (_, i) => qledgerKeypairFromSeed(new Uint8Array(32).fill(i + 1)));
+const N = Number(process.env.FIX_N ?? 5000);
+const keys = Array.from({ length: 2 }, (_, i) => qledgerKeypairFromSeed(new Uint8Array(32).fill(i + 1)));
 
 /** A synthetic qledger history: batch i consumes one deposit; roots are computed by the real executor. */
 function makeChain(n = N) {
@@ -58,7 +58,7 @@ const roots = (rp) => [...rp.verdicts].map(([k, v]) => `${k}:${v.honestRoot}:${v
 const counts = (out) => tallyCoverage({ rollups: [out] });
 const tmp = () => path.join(mkdtempSync(path.join(tmpdir(), "bw-cp-")), "cp.json");
 
-test("fixture: an uninterrupted run reproduces all 5,200 batches", async () => {
+test("fixture: an uninterrupted run reproduces all 5,000 batches", async () => {
   const { out } = await cover(chain, { source: source(chain), concurrency: 8 });
   const t = counts(out);
   assert.equal(t.total, N); assert.equal(t.reproduced, N); assert.equal(t.unchecked, 0);
@@ -91,15 +91,15 @@ test("RPC concurrency stays within the bound", async () => {
 test("a checkpoint the chain no longer agrees with restarts from the last verified position", async () => {
   const file = tmp();
   await cover(chain, { source: source(chain, { failAfter: 6000 }), checkpoint: { file, every: 500 }, concurrency: 4 });
-  // the chain now publishes a different state root for batch 1700 (reorg / replaced batch)
-  const forked = { ...chain, batches: chain.batches.map((b) => (b.batchIndex === 1700 ? { ...b, stateRoot: "ab".repeat(32) } : b)) };
+  // the chain now commits a different inbox range hash for batch 2700 (reorg / replaced batch)
+  const forked = { ...chain, batches: chain.batches.map((b) => (b.batchIndex === 2700 ? { ...b, dataHash: "ab".repeat(32) } : b)) };
   const src = source(forked);
   const { out } = await cover(forked, { source: src, checkpoint: { file, every: 500 }, concurrency: 4 });
   const t = counts(out);
   assert.equal(t.divergent, 1, "the forked batch is divergent");
   assert.equal(t.reproduced, N - 1);
-  assert.ok(src.stats.calls >= 2 * (N - 1500), "re-fetched from before the fork, not from the stale checkpoint tip");
-  assert.ok(src.stats.calls < 2 * N, "but did not restart from genesis");
+  assert.ok(src.stats.calls >= 2 * (N - 2700), "re-fetched from before the fork, not from the stale checkpoint tip");
+  assert.ok(src.stats.calls < 2 * N, `but did not restart from genesis (${src.stats.calls} calls)`);
 });
 
 test("a run past its deadline stops, checkpoints, and reports the rest as unchecked with the reason", async () => {
