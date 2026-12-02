@@ -34,10 +34,10 @@ posted to the same based inbox.
 
 They land atomically, from the same poster, at consecutive inbox sequences, so an instruction
 cannot be attached to someone else's payment. The batch's `data_hash` commits to the sealed post,
-so the chain keeps it available and ordered next to the payment. Binding is four rules
-(`pairInstructions`, [`src/sealed.mjs`](src/sealed.mjs), T6): consecutive posts, same wallet,
-the L2 tx actually executed, and a wallet↔L2 **link post** (ML-DSA-44). Replay and front-running
-are covered by tests.
+so the chain keeps it available and ordered next to the payment. Binding is the seven rules of T6
+(`pairInstructions`, [`src/sealed.mjs`](src/sealed.mjs)): next entry, same wallet, L2 tx,
+matching hash, same L1 transaction, executed-only, and a wallet↔L2 **link post** (ML-DSA-44).
+Replay and front-running are covered by tests.
 
 ```
  Ana's wallet ── one hybrid-signed tx ──▶ rollup inbox on QoreChain (based sequencing)
@@ -64,6 +64,46 @@ when no fraud proof fires ([`src/solvency.mjs`](src/solvency.mjs), T17).
 
 <!-- #230: the one place (with "Where the watchtower runs" in docs/SUBMISSION.md) that says where the armed watcher runs; change both together. -->
 **Where the watchtower runs:** the armed watchtower, `bergwacht watch --subscribe --takeover 60` (it holds the watcher key, challenges and batches), runs on our VPS as a systemd service (`deploy/vps/`), next to the keyless replay behind the dashboard; anyone can run the same replay without keys.
+
+## Protocol surface
+
+Workshop 4 shows the rollup lifecycle (create, batch, withdraw, receipt, one fraud). Bergwacht
+keeps that lifecycle and adds the payment layer Protocol Builders actually score.
+
+| Capability | Where it lives | Proof |
+|---|---|---|
+| ML-DSA-87 batch anchors + hybrid-signed txs | `bergwacht batch`; every account registers ML-DSA-87 first | 17 `MsgSubmitBatch` / `MsgExec` txs on Diana; `npm run judge` row 7 |
+| Based inbox, optimistic `qledger-v1` | `bergwacht create` (RDK profile `nft`: optimistic + fraud proofs) | chain record: `settlement_mode: optimistic`, `proof_system: fraud`, `sequencing: based` |
+| Sealed instructions (ML-KEM-1024 → payer, payee, auditor) | [`src/sealed.mjs`](src/sealed.mjs); keys from on-chain KEM registry | `bw pay` / `bw audit`; CBOM + `test/cbom.test.mjs` |
+| Binding: atomic pair + link posts + executed-only | `pairInstructions`; [`test/binding.test.mjs`](test/binding.test.mjs) | replay / front-run cases in the suite |
+| Watchtower with its own replay (both roots, local proof check) | [`src/watchtower.mjs`](src/watchtower.mjs) | three external challenges + our atomic drill on batch 8 |
+| Escape hatch / takeover | `bw watch --takeover N` | batches 3, 4, 6, 7, 10, 12 on Diana (T18) |
+| Solvency invariant | [`src/solvency.mjs`](src/solvency.mjs) | `bw status` / `watch`: `escrow ≥ liabilities` |
+| Withdrawal (Merkle; second try refused) | `bw exit` → `bw withdraw` | ONCHAIN withdraw rows |
+| Fast exit (LP pays now, collects after window) | `bw fastexit` / `bw lp` | txs `F805B23C…` / `BD58462E…` / `8EFBFE2C…` + receipt in `evidence/` |
+| Disclosure ticket (one payment, no ML-KEM secret handed over) | [`src/disclose.mjs`](src/disclose.mjs) | `bw check-ticket evidence/ticket-bergwacht-1-23.json` |
+| Settlement receipt verified against the chain | `bw receipt` / `bw verify` | `evidence/receipt-bergwacht-1-batch0.json` |
+| EVM settlement via `pqcVerify` | `contracts/BergwachtSettlement.sol` | `bw check-settlement bergwacht-1 0` |
+| Portable proof bundle (offline re-execution + chain check) | [`src/proof-bundle.mjs`](src/proof-bundle.mjs) | `evidence/proof-bundle-bergwacht-1-batch8.json` on `web/verify.html` |
+| Crypto-agility | `bw rotate auditor`; stale-key flag | ONCHAIN auditor rotation + watchtower STALE |
+| Stolen-key probe | `bw qday` | classical-only txs refused; no hash to link (T12) |
+| Network board (based qledger-v1 rollups whose history the node still serves; 15 of 21 in the committed snapshot) | `bw board` | `evidence/network-board.json`, `evidence/net-coverage.json` |
+| Compliance: ISO 11649 RF, Travel Rule IVMS101, camt.054 | [`src/compliance.mjs`](src/compliance.mjs) | `test/compliance.test.mjs`; `evidence/camt054-bergwacht-1.xml` |
+| Threat model + CBOM | [`THREAT_MODEL.md`](THREAT_MODEL.md), [`cbom.json`](cbom.json) | 20 threats; CBOM test fails on unlisted / classical KEX |
+| App layer on any based rollup | `bw use <id>` | same sealing + watch path without creating a rollup |
+| Dashboard (public + auditor views) | `web/index.html`, [`src/server.mjs`](src/server.mjs) | live site + `npm run dashboard` |
+
+### What QoreChain features it uses
+
+- **`rdk` module, optimistic `qledger-v1` rollup with based sequencing**: create, bond, deposit,
+  post, `submitBatch`, `challengeBatch`, `executeWithdrawal`.
+- **ML-DSA-87** on every QoreChain transaction (hybrid signing) and on every batch anchor.
+- **ML-DSA-44** for L2 accounts inside the rollup.
+- **ML-KEM-1024 KEM registry** (`registerKemKey`, `getKemKey`) as the public phone book, and the
+  RDK's `sealEnvelope` / `openEnvelope` for the instructions.
+- **Settlement receipts** (`buildSettlementReceipt`, `verifySettlementReceipt`).
+- **Fraud proofs** (`buildQledgerFraudProof`, `checkQledgerFraud`) and Merkle withdrawal proofs.
+- **Rollup profile `nft`.** `bergwacht create` uses the RDK preset `nft` because it is an optimistic preset with fraud proofs (the other is `custom`; `defi`, `gaming` and `enterprise` are not optimistic-with-fraud-proof presets), which is what the watchtower needs. The name is the SDK's; the chain's record for `bergwacht-1` shows `profile: nft`, `settlement_mode: optimistic`, `proof_system: fraud`, `execution_vm: qledger-v1`, `sequencing: based`. The repository records no other reason for the choice, and nothing in the NFT sense is used.
 
 ## Judge in 5 minutes
 
@@ -173,46 +213,6 @@ We lied to the chain four times on purpose. Each line says what it shows and wha
 The chain's batch listing hides rejected batches, so a watchtower that only lists batches never sees
 one somebody else already proved wrong. Ours fills the gaps (`allBatches` in
 [`src/watchtower.mjs`](src/watchtower.mjs)), and keys verdicts by `index@height`.
-
-## Protocol surface
-
-Workshop 4 shows the rollup lifecycle (create, batch, withdraw, receipt, one fraud). Bergwacht
-keeps that lifecycle and adds the payment layer Protocol Builders actually score.
-
-| Capability | Where it lives | Proof |
-|---|---|---|
-| ML-DSA-87 batch anchors + hybrid-signed txs | `bergwacht batch`; every account registers ML-DSA-87 first | 17 `MsgSubmitBatch` / `MsgExec` txs on Diana; `npm run judge` row 7 |
-| Based inbox, optimistic `qledger-v1` | `bergwacht create` (RDK profile `nft`: optimistic + fraud proofs) | chain record: `settlement_mode: optimistic`, `proof_system: fraud`, `sequencing: based` |
-| Sealed instructions (ML-KEM-1024 → payer, payee, auditor) | [`src/sealed.mjs`](src/sealed.mjs); keys from on-chain KEM registry | `bw pay` / `bw audit`; CBOM + `test/cbom.test.mjs` |
-| Binding: atomic pair + link posts + executed-only | `pairInstructions`; [`test/binding.test.mjs`](test/binding.test.mjs) | replay / front-run cases in the suite |
-| Watchtower with its own replay (both roots, local proof check) | [`src/watchtower.mjs`](src/watchtower.mjs) | three external challenges + our atomic drill on batch 8 |
-| Escape hatch / takeover | `bw watch --takeover N` | batches 3, 4, 6, 7, 10, 12 on Diana (T18) |
-| Solvency invariant | [`src/solvency.mjs`](src/solvency.mjs) | `bw status` / `watch`: `escrow ≥ liabilities` |
-| Withdrawal (Merkle; second try refused) | `bw exit` → `bw withdraw` | ONCHAIN withdraw rows |
-| Fast exit (LP pays now, collects after window) | `bw fastexit` / `bw lp` | txs `F805B23C…` / `BD58462E…` / `8EFBFE2C…` + receipt in `evidence/` |
-| Disclosure ticket (one payment, no ML-KEM secret handed over) | [`src/disclose.mjs`](src/disclose.mjs) | `bw check-ticket evidence/ticket-bergwacht-1-23.json` |
-| Settlement receipt verified against the chain | `bw receipt` / `bw verify` | `evidence/receipt-bergwacht-1-batch0.json` |
-| EVM settlement via `pqcVerify` | `contracts/BergwachtSettlement.sol` | `bw check-settlement bergwacht-1 0` |
-| Portable proof bundle (offline re-execution + chain check) | [`src/proof-bundle.mjs`](src/proof-bundle.mjs) | `evidence/proof-bundle-bergwacht-1-batch8.json` on `web/verify.html` |
-| Crypto-agility | `bw rotate auditor`; stale-key flag | ONCHAIN auditor rotation + watchtower STALE |
-| Stolen-key probe | `bw qday` | classical-only txs refused; no hash to link (T12) |
-| Network board (based qledger-v1 rollups whose history the node still serves; 15 of 21 in the committed snapshot) | `bw board` | `evidence/network-board.json`, `evidence/net-coverage.json` |
-| Compliance: ISO 11649 RF, Travel Rule IVMS101, camt.054 | [`src/compliance.mjs`](src/compliance.mjs) | `test/compliance.test.mjs`; `evidence/camt054-bergwacht-1.xml` |
-| Threat model + CBOM | [`THREAT_MODEL.md`](THREAT_MODEL.md), [`cbom.json`](cbom.json) | 20 threats; CBOM test fails on unlisted / classical KEX |
-| App layer on any based rollup | `bw use <id>` | same sealing + watch path without creating a rollup |
-| Dashboard (public + auditor views) | `web/index.html`, [`src/server.mjs`](src/server.mjs) | live site + `npm run dashboard` |
-
-### What QoreChain features it uses
-
-- **`rdk` module, optimistic `qledger-v1` rollup with based sequencing**: create, bond, deposit,
-  post, `submitBatch`, `challengeBatch`, `executeWithdrawal`.
-- **ML-DSA-87** on every QoreChain transaction (hybrid signing) and on every batch anchor.
-- **ML-DSA-44** for L2 accounts inside the rollup.
-- **ML-KEM-1024 KEM registry** (`registerKemKey`, `getKemKey`) as the public phone book, and the
-  RDK's `sealEnvelope` / `openEnvelope` for the instructions.
-- **Settlement receipts** (`buildSettlementReceipt`, `verifySettlementReceipt`).
-- **Fraud proofs** (`buildQledgerFraudProof`, `checkQledgerFraud`) and Merkle withdrawal proofs.
-- **Rollup profile `nft`.** `bergwacht create` uses the RDK preset `nft` because it is an optimistic preset with fraud proofs (the other is `custom`; `defi`, `gaming` and `enterprise` are not optimistic-with-fraud-proof presets), which is what the watchtower needs. The name is the SDK's; the chain's record for `bergwacht-1` shows `profile: nft`, `settlement_mode: optimistic`, `proof_system: fraud`, `execution_vm: qledger-v1`, `sequencing: based`. The repository records no other reason for the choice, and nothing in the NFT sense is used.
 
 ## Run it
 
