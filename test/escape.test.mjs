@@ -6,7 +6,7 @@ import { takeOverDecision } from "../src/escape.mjs";
 // at block 1000, now is block 1200, take over after 120 blocks.
 const base = { head: 18, consumed: 16, oldestPendingHeight: 1000, tipHeight: 1200, stallBlocks: 120, unresolvedFraud: false };
 
-test("the operator has stalled past the limit: take over", () => {
+test("T18: the operator has stalled past the limit: take over", () => {
   assert.deepEqual(takeOverDecision(base), { takeOver: true, reason: "posts #17..#18 unbatched for 200 blocks (limit 120)" });
 });
 

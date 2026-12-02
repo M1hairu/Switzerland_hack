@@ -83,7 +83,7 @@ function mock({ stored = `0x${ROOT}`, acceptReal = true, forgedError = revert("B
 }
 const run = (client) => checkSettlement({ client, address: "0xC0", abi: [], from: "0x" + "00".repeat(20), args: attestArgs(RECEIPT, CREATOR) });
 
-test("checkSettlement: real anchor accepted, forged root reverts BadAnchorSignature, stored root matches", async () => {
+test("T16: real anchor accepted, forged root reverts BadAnchorSignature, stored root matches", async () => {
   const client = mock();
   const r = await run(client);
   assert.equal(r.accepted, true);

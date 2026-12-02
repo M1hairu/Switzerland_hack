@@ -36,7 +36,7 @@ test("classical twin: secp256k1 signer can attest an invented state root", async
   assert.notEqual(fakeRoot, keccak256(toBytes("honest-root")));
 });
 
-test("production BergwachtSettlement.sol has no ecrecover; demo twin does", () => {
+test("T12: production BergwachtSettlement.sol has no ecrecover; demo twin does", () => {
   const prod = readFileSync(path.join(ROOT, "contracts", "BergwachtSettlement.sol"), "utf8");
   const demo = readFileSync(path.join(ROOT, "contracts", "demo", "ClassicalSettlement.sol"), "utf8");
   assert.equal(/\becrecover\b/.test(prod), false);
