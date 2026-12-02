@@ -136,18 +136,72 @@ test("checkSettlement: a failing key() read surfaces its error, not settled(null
   await assert.rejects(run(client), /rpc down/);
 });
 
-// ---- T16 residual (#156): attest is open and the last call wins; pinned until the AlreadyAttested redeploy ----
+// ---- T16 overwrite (#265): one record per (creator, layer, batch, root); nothing is last-write-wins ----
 import { readFileSync } from "node:fs";
+import { anchorFinality } from "../src/settle.mjs";
 const CONTRACT_SRC = readFileSync(new URL("../contracts/BergwachtSettlement.sol", import.meta.url), "utf8");
 const CONTRACT_ABI = JSON.parse(readFileSync(new URL("../contracts/out/BergwachtSettlement.json", import.meta.url), "utf8")).abi;
+const fn = (name) => CONTRACT_ABI.find((e) => e.type === "function" && e.name === name);
 const attestBody = () => CONTRACT_SRC.slice(CONTRACT_SRC.indexOf("function attest("), CONTRACT_SRC.indexOf("// ---", CONTRACT_SRC.indexOf("function attest(")));
 
-// A source guard, not proof of on-chain behaviour: it reads the .sol text and the compiled ABI. The live proof is
-// `bergwacht check-settlement bergwacht-1 0` (see THREAT_MODEL T16).
-test("T16 source guard: attest has no caller restriction and no AlreadyAttested guard, so a later call overwrites the stored root", () => {
-  const body = attestBody();
-  assert.match(body, /external \{/, "attest is external with no modifier");
-  assert.doesNotMatch(body, /msg\.sender|onlyOwner|AlreadyAttested|settled\[[^\]]*\]\.stateRoot\s*!=|\.attestedAt\s*!=/);
-  assert.match(body, /settled\[key\(creator, layerId, batchIndex\)\] = Settled\(/, "unconditional overwrite of the slot");
-  assert.equal(CONTRACT_ABI.some((e) => e.type === "error" && e.name === "AlreadyAttested"), false);
+// Source and compiled-ABI guards (no EVM offline; the ABI is recompiled with `node scripts/compile.mjs`).
+test("T16 #265: the same batch index anchored with two roots lands in two records (the slot key includes the root)", () => {
+  assert.deepEqual(fn("key").inputs.map((i) => i.name), ["creator", "layerId", "batchIndex", "stateRoot"]);
+  assert.match(attestBody(), /settled\[key\(creator, layerId, batchIndex, stateRoot\)\] = Settled\(/);
+  assert.doesNotMatch(attestBody(), /settled\[key\(creator, layerId, batchIndex\)\]/);
+});
+
+test("T16 #265: proveBalance names the root it trusts, so a later conflicting anchor cannot change what it checks", () => {
+  assert.ok(fn("proveBalance").inputs.some((i) => i.name === "stateRoot" && i.type === "bytes32"));
+  assert.match(CONTRACT_SRC, /settled\[key\(creator, layerId, batchIndex, stateRoot\)\]/);
+});
+
+test("T16 #265: the contract grants no finality: an attested record is evidence of a signature only", () => {
+  assert.doesNotMatch(attestBody(), /isFinal|finalized|finality\s*=/);
+});
+
+test("T16 #265: check-settlement reads the record of the root it checks", async () => {
+  const reads = [];
+  const client = mock();
+  const rc = client.readContract;
+  client.readContract = async (req) => { reads.push(req); return rc(req); };
+  await run(client);
+  assert.deepEqual(reads.find((r) => r.functionName === "key").args, [CREATOR, RECEIPT.layerId, BigInt(RECEIPT.layerHeight), `0x${ROOT}`]);
+});
+
+// ---- anchorFinality (#265): final only against the canonical finalized Diana batch ----
+const batchRest = (impl) => ({ getBatch: impl });
+const REC = { rollupId: "r1", batchIndex: 4, stateRoot: "ab".repeat(32) };
+const chainBatch = (over = {}) => ({ rollupId: "r1", batchIndex: 4, stateRoot: "0x" + "ab".repeat(32), status: "BATCH_STATUS_FINALIZED", ...over });
+
+test("anchorFinality: root equals the canonical finalized batch -> final", async () => {
+  const r = await anchorFinality(REC, batchRest(async () => chainBatch()));
+  assert.equal(r.state, "final");
+});
+
+test("anchorFinality: a validly signed anchor for another root at that index is root-mismatch, never final", async () => {
+  const r = await anchorFinality({ ...REC, stateRoot: "cd".repeat(32) }, batchRest(async () => chainBatch()));
+  assert.equal(r.state, "root-mismatch");
+  assert.equal(r.chainRoot, "ab".repeat(32));
+});
+
+test("anchorFinality: a matching root whose batch is still in its window or rejected is not-final", async () => {
+  assert.equal((await anchorFinality(REC, batchRest(async () => chainBatch({ status: "BATCH_STATUS_SUBMITTED" })))).state, "not-final");
+  assert.equal((await anchorFinality(REC, batchRest(async () => chainBatch({ status: "BATCH_STATUS_REJECTED" })))).state, "not-final");
+});
+
+test("anchorFinality: a failed read is unavailable, distinct from root-mismatch and from final", async () => {
+  const down = await anchorFinality(REC, batchRest(async () => { throw new Error("rpc down"); }));
+  assert.equal(down.state, "unavailable");
+  assert.match(down.error, /rpc down/);
+  const gone = await anchorFinality(REC, batchRest(async () => { throw Object.assign(new Error("404"), { status: 404 }); }));
+  assert.equal(gone.state, "unavailable");
+  assert.equal(gone.notFound, true);
+  const none = await anchorFinality(REC, batchRest(async () => null));
+  assert.equal(none.state, "unavailable");
+});
+
+test("anchorFinality: a record for another batch index or without a root is not final", async () => {
+  assert.equal((await anchorFinality(REC, batchRest(async () => chainBatch({ batchIndex: 5 })))).state, "unavailable");
+  assert.equal((await anchorFinality(REC, batchRest(async () => chainBatch({ stateRoot: undefined })))).state, "unavailable");
 });
