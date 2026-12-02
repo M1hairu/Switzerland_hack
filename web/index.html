@@ -197,7 +197,7 @@
     <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
   </section>
   <section class="dash stats">
-    <div class="stat"><div class="v" id="s-escrow">–</div><div class="k">in rollup escrow on QoreChain</div></div>
+    <div class="stat"><div class="v" id="s-escrow">–</div><div class="k">in rollup escrow on QoreChain <span class="mute" id="s-stake"></span></div></div>
     <div class="stat"><div class="v" id="s-bond">–</div><div class="k">operator bond at stake</div></div>
     <div class="stat"><div class="v" id="s-inbox">–</div><div class="k">inbox posts settled / posted</div></div>
     <div class="stat"><div class="v" id="s-batches">–</div><div class="k">batches final · pending · rejected</div></div>
@@ -205,7 +205,7 @@
   </section>
 
   <section class="dash card batches">
-    <h2>Settlement batches <span class="cap">state roots anchored with ML-DSA-87</span></h2>
+    <h2>Settlement batches <span class="cap">anchored: root signed into a multilayer anchor (ML-DSA-87) · unanchored: submitted by a non-creator (T18)</span></h2>
     <div class="scroll"><table><thead><tr><th>#</th><th>status · our check</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
   </section>
 
@@ -229,7 +229,7 @@
     </section>
     <section class="card">
       <h2>Parties</h2>
-      <table><thead><tr><th>role</th><th>address</th><th class="num">QOR</th><th>ML-KEM key</th></tr></thead><tbody id="parties"></tbody></table>
+      <table><thead><tr><th>role</th><th>address</th><th class="num">QOR</th><th id="parties-last">ML-KEM key</th></tr></thead><tbody id="parties"></tbody></table>
     </section>
   </aside>
 </main>
@@ -257,7 +257,12 @@ function evText(e) {
     case "verified": return `batch ${esc(e.index)} re-executed: ${n(e.posts, "post")}, root matches ${CK}${e.ours ? ` <span class="mute">· ${esc(e.ours)} of ours</span>` : ""}`;
     case "fraud-detected": return `<span class="bad">${X} watchtower: batch ${esc(e.index)} root ${e.root ? mono(short(e.root, 6, 4)) + " " : ""}does not match re-execution</span>`;
     case "challenge": return e.by ? `<span class="ok">batch ${esc(e.index)} proven fraudulent by ${esc(e.by)}; bond slashed</span> ${CK}` : `<span class="ok">watchtower proved fraud on batch ${esc(e.index)}; bond slashed, reward ${q(e.reward)} QOR</span> ${CK}`;
-    case "fraud-upheld": return `<span class="ok">chain upheld the fraud proof on batch ${esc(e.index)}${e.rollup ? ` of ${esc(e.rollup)}` : ""}${e.height ? ` at block ${mono(e.height)}` : ""}${e.challenger ? `; challenger ${mono(short(e.challenger, 9, 5))}` : ""}</span> ${CK}${e.hash ? ` · ${txLink(e.hash, mono(short(e.hash, 6, 4)))}` : ""}`;
+    case "fraud-upheld": {
+      const gap = e.height != null && e.submittedAt != null ? Number(e.height) - Number(e.submittedAt) : null;
+      return `<span class="ok">chain rejected the root of batch ${esc(e.index)}${e.rollup ? ` of ${esc(e.rollup)}` : ""}${gap != null ? ` ${n(gap, "block")} after submission` : ""}${e.height ? ` at block ${mono(e.height)}` : ""}${e.challenger ? `; challenger ${mono(short(e.challenger, 9, 5))}` : ""}</span> ${CK}`
+        + (e.ours === "agree" ? ` <span class="mute">· our replay reached the same verdict</span>` : "")
+        + (e.hash ? ` · ${txLink(e.hash, mono(short(e.hash, 6, 4)))}` : "");
+    }
     case "coverage": return `batch ${esc(e.index)}: ${esc(e.sealed)} sealed, ${esc(e.bare)} bare, ${esc(e.toAuditor)} open to auditor` + (e.stale ? `, <span class="bad">${esc(e.stale)} stale</span>` : "") + (e.bare || e.unbound ? ` <span class="warn">· not all sealed</span>` : ` ${CK}`);
     case "batch-status": return `batch ${esc(e.index)} → <span class="st ${cls(e.status)}">${esc(nice(e.status))}</span>`;
     case "receipt": return `settlement receipt for batch ${esc(e.batch)}: <span class="${e.valid ? "ok" : "bad"}">${e.valid ? "valid" : "NOT VALID"}</span>${e.valid ? " " + CK : ""}; tampered copy ${e.forgedValid ? '<span class="bad">VALID</span>' : '<span class="ok">rejected</span>'}`;
@@ -292,20 +297,21 @@ async function loadOverview() {
   $("chain").textContent = o.chain;
   $("rid").textContent = o.shared ? `${o.rollupId} (shared host)` : o.rollupId;
   $("rstatus").textContent = `${nice(o.rollup.status)} · ${nice(o.rollup.settlement)} · window ${Math.round(o.rollup.window / 60)} min`;
-  $("s-escrow").textContent = `${q(o.rollup.escrow)} QOR`;
+  $("s-escrow").textContent = o.rollup.escrow == null ? "unknown" : `${q(o.rollup.escrow)} QOR`;
+  $("s-stake").textContent = `· deposit_pool; stake-side pool ${q(o.rollup.stakePool)} QOR apart`;
   $("s-bond").textContent = `${q(o.bond.amount)} QOR`;
   $("s-inbox").textContent = `${o.inbox.consumed} / ${o.inbox.head}`;
-  const fin = o.batches.filter((b) => cls(b.status) === "ok").length, rej = o.batches.filter((b) => cls(b.status) === "bad").length;
-  $("s-batches").textContent = `${fin} · ${o.batches.length - fin - rej} · ${rej}`;
+  $("s-batches").textContent = `${o.counts.final} · ${o.counts.pending} · ${o.counts.rejected}`;
   $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr>
     <td class="mono">${b.index}</td>
-    <td><span class="st ${cls(b.status)}">${esc(nice(b.status))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by our watchtower") + '">✓</span>' : b.verified === false ? ` ${X} <span class="bad">fraud</span>` : ""}</td>
+    <td><span class="st ${cls(b.status)}">${esc(nice(b.status))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by this server") + '">✓</span>' + (b.verifiedBy === "snapshot" ? ' <span class="mute">snapshot</span>' : ' <span class="mute">replay</span>') : b.verified === false ? (cls(b.status) === "bad" ? ' <span class="mute">· our replay agrees</span>' : ` ${X} <span class="bad">fraud</span>`) : ""}${b.anchored === true ? ' <span class="mute">· anchored</span>' : b.anchored === false ? ' <span class="warn">· unanchored</span>' : ""}</td>
     <td class="mono">${esc(short(b.root, 10, 8))}</td><td class="num">${b.posts}</td>
     <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`;
   $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;
-  $("l2").innerHTML = o.accounts.map((a) => `<tr><td><b>${esc(a.owner)}</b> <span class="mono mute">${esc(short(a.id, 6, 4))}</span></td><td class="num">${q(a.balance)} QOR</td><td class="mute num">nonce ${a.nonce}</td></tr>`).join("") || `<tr><td class="mute">after the first batch</td></tr>`;
-  $("parties").innerHTML = o.parties.map((p) => `<tr><td><b>${p.role}</b></td><td class="mono">${esc(short(p.address, 9, 5))}</td><td class="num">${q(p.balance)}</td>
-    <td class="mono">${p.kem ? `<span class="${p.kem.matchesLocal === false ? "bad" : "ok"}">${p.kem.fp.slice(0, 10)}…</span>` : p.role === "operator" || p.role === "watcher" ? '<span class="mute">—</span>' : '<span class="warn">not registered</span>'}</td></tr>`).join("");
+  $("l2").innerHTML = o.accounts.map((a) => `<tr><td>${a.owner ? `<b>${esc(a.owner)}</b> ` : ""}<span class="mono${a.owner ? " mute" : ""}">${esc(short(a.id, 6, 4))}</span></td><td class="num">${q(a.balance)} QOR</td><td class="mute num">nonce ${a.nonce}</td></tr>`).join("") || `<tr><td class="mute">after the first batch</td></tr>`;
+  $("parties-last").textContent = o.public ? "on chain" : "ML-KEM key";
+  $("parties").innerHTML = o.parties.map((p) => `<tr><td><b>${esc(p.role)}</b></td><td class="mono">${esc(short(p.address, 9, 5))}</td><td class="num">${q(p.balance)}</td>
+    <td class="mono">${o.public ? `<span class="mute">${esc(p.note ?? "")}${p.batches && p.batches.length ? `: ${esc(p.batches.join(", "))}` : ""}</span>` : p.kem ? `<span class="${p.kem.matchesLocal === false ? "bad" : "ok"}">${p.kem.fp.slice(0, 10)}…</span>` : p.role === "operator" || p.role === "watcher" ? '<span class="mute">—</span>' : '<span class="warn">not registered</span>'}</td></tr>`).join("");
 }
 
 const ago = (n) => (n == null ? "–" : `${Number(n).toLocaleString("en-US")} blocks`);

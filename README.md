@@ -4,7 +4,7 @@
 
 ![Bergwacht: a post-quantum payment rollup on QoreChain](media/cover.png)
 
-- Live dashboard: https://bergwacht.5-129-231-165.sslip.io
+- Live dashboard: https://bergwacht.5-129-231-165.sslip.io (key-less public mode: re-executes every batch itself, so each ✓ is a replay by that server; counts the wrong roots the chain rejected from its `rdk_fraud_upheld` events, since a resubmission reuses the index; escrow = the chain's `deposit_pool`; L2 balances from the replayed ledger; anchored / unanchored per batch)
 - Verify a receipt or ticket in your browser: https://bergwacht.5-129-231-165.sslip.io/verify.html
 
 *Bergwacht* is Swiss German for mountain rescue: the people who watch the mountain so nobody falls
@@ -27,7 +27,7 @@ with an empty key directory.
 ```sh
 git clone https://github.com/M1hairu/Switzerland_hack && cd Switzerland_hack
 npm ci                        # ~5 s
-npm test                      # ~1 s: all offline (sealing, binding, replay, watchtower, escape hatch, CBOM, …)
+npm test                      # ~3–7 s: all offline (sealing, binding, replay, watchtower, escape hatch, CBOM, …)
 export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
 node bin/bergwacht.mjs status                                         # ~7–15 s: every batch re-executed by YOUR machine
 node bin/bergwacht.mjs verify evidence/receipt-bergwacht-1-batch0.json      # ~2 s: VALID, 6 checks against the chain
