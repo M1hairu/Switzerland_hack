@@ -1,4 +1,5 @@
-// A watchtower verdict file, checkable from the signer's ML-DSA-44 key alone.
+// A watchtower verdict file, checked against the watchtower's expected ML-DSA-44 key.
+// The key inside the file is never trusted on its own.
 //
 // Signed message: SHA-256( UTF-8( "bergwacht-verdict-v1" || canonical JSON ) )
 // of exactly { rollupId, batchIndex, height, stateRoot, ok }.
@@ -7,19 +8,12 @@
 import { createHash } from "node:crypto";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
 import { bytesToHex, hexToBytes } from "@qorechain/rdk";
+import { canonical } from "./sealed.mjs";
 
 export const DOMAIN = "bergwacht-verdict-v1";
 
 const FIELDS = ["rollupId", "batchIndex", "height", "stateRoot", "ok"];
 const enc = new TextEncoder();
-
-function canonical(obj) {
-  if (Array.isArray(obj)) return `[${obj.map(canonical).join(",")}]`;
-  if (obj && typeof obj === "object") {
-    return `{${Object.keys(obj).sort().map((k) => `${JSON.stringify(k)}:${canonical(obj[k])}`).join(",")}}`;
-  }
-  return JSON.stringify(obj);
-}
 
 function shapeError(verdict) {
   if (!verdict || typeof verdict !== "object" || Array.isArray(verdict)) return "verdict must be an object";
@@ -62,15 +56,24 @@ export function signVerdict(verdict, signer) {
 }
 
 /**
- * Check a verdict file. Never throws.
+ * Check a verdict file against the expected signer key. Never throws.
+ * @param {object} file
+ * @param {Uint8Array} expectedPublicKey  ML-DSA-44 public key of the watchtower the caller trusts
  * @returns {{ ok: true } | { ok: false, reason: string }}
  */
-export function verifyVerdict(file) {
+export function verifyVerdict(file, expectedPublicKey) {
   if (!file || typeof file !== "object" || Array.isArray(file)) return { ok: false, reason: "bad file" };
   if (typeof file.publicKey !== "string" || typeof file.signature !== "string") return { ok: false, reason: "bad file" };
   if (!file.verdict || typeof file.verdict !== "object" || Array.isArray(file.verdict)) return { ok: false, reason: "bad file" };
   const err = shapeError(file.verdict);
   if (err) return { ok: false, reason: err };
+  let expectedHex = "";
+  try {
+    expectedHex = bytesToHex(expectedPublicKey);
+  } catch {
+    expectedHex = "";
+  }
+  if (!expectedHex || file.publicKey.toLowerCase() !== expectedHex) return { ok: false, reason: "unexpected key" };
   let good = false;
   try {
     const pk = hexToBytes(file.publicKey);
