@@ -8,8 +8,17 @@ export function createChallengeClock({ now = Date.now } = {}) {
   /** @type {Map<string, { detectedAt: number, broadcastAt?: number, includedAt?: number, msDetectToBroadcast?: number, msDetectToInclude?: number, lie?: string }>} */
   const rows = new Map();
 
+  function lastStored(row) {
+    let last = row.detectedAt;
+    if (row.broadcastAt != null && row.broadcastAt > last) last = row.broadcastAt;
+    if (row.includedAt != null && row.includedAt > last) last = row.includedAt;
+    return last;
+  }
+
   function detected(key, { lie = "stateRoot" } = {}) {
     const t = now();
+    const existing = rows.get(key);
+    if (existing && t < lastStored(existing)) return existing.detectedAt;
     rows.set(key, { detectedAt: t, lie });
     return t;
   }
@@ -17,14 +26,18 @@ export function createChallengeClock({ now = Date.now } = {}) {
   function broadcast(key) {
     const r = rows.get(key);
     if (!r) return;
-    r.broadcastAt = now();
+    const t = now();
+    if (t < lastStored(r)) return;
+    r.broadcastAt = t;
     r.msDetectToBroadcast = r.broadcastAt - r.detectedAt;
   }
 
   function included(key) {
     const r = rows.get(key);
     if (!r) return;
-    r.includedAt = now();
+    const t = now();
+    if (t < lastStored(r)) return;
+    r.includedAt = t;
     r.msDetectToInclude = r.includedAt - r.detectedAt;
   }
 
