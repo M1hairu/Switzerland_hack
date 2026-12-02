@@ -4,7 +4,8 @@ After=network-online.target
 
 [Service]
 WorkingDirectory=%h/apps/bergwacht
-# No keys on this host: BERGWACHT_DIR is an empty directory and public mode refuses to start next to any.
+# No key in this unit's BERGWACHT_DIR: an empty directory, and public mode refuses to start next to any.
+# (The armed watcher, bergwacht-watch.service, keeps its own testnet key elsewhere: THREAT_MODEL T20.)
 Environment=NODE_ENV=production PORT=8787 BERGWACHT_PUBLIC=1 BERGWACHT_ROLLUP=bergwacht-1
 Environment=BERGWACHT_DIR=%h/.local/share/bergwacht-site/dash
 Environment=BERGWACHT_BOARD_FILE=%h/.local/share/bergwacht-site/network-board.json

@@ -1,0 +1,7 @@
+# #235: first cycle of the armed watchtower on the VPS (journalctl --user -u bergwacht-watch, host ams-1-vm-6mcp)
+# Recheck: journalctl --user -u bergwacht-watch -n 20 on the host; the watcher's address is in evidence/ONCHAIN.md (accounts).
+2026-12-02T17:18:24+00:00 Started bergwacht-watch.service - Bergwacht armed watchtower: re-executes every bergwacht-1 batch, challenges a wrong root, batches if the operator stalls (#235).
+2026-12-02T17:18:26+00:00 watchtower qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x on bergwacht-1  (independent re-execution every 5s; Ctrl-C to stop)
+2026-12-02T17:18:26+00:00   events: subscribed (wss://rpc-testnet.qore.host/websocket)
+2026-12-02T17:18:26+00:00   solvency: escrow 8.45 QOR ≥ liabilities 8.45 QOR (balances 8.45 QOR + unpaid withdrawals 0 QOR)
+2026-12-02T17:18:26+00:00   escape hatch: nothing pending
