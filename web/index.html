@@ -186,7 +186,7 @@
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="#ece6d8" stroke-width="1.6" stroke-linecap="square"/><circle cx="12.5" cy="7" r="3.6" fill="none" stroke="#E8B04B" stroke-width=".8" stroke-opacity=".55"/><circle cx="12.5" cy="7" r="1.7" fill="#E8B04B"/></svg>
       <h1>Bergwacht</h1>
     </div>
-    <div class="sub">Post-quantum payment rollup on QoreChain · public settlement, sealed instructions, always-on watchtower</div>
+    <div class="sub">Post-quantum payment rollup on QoreChain · public settlement, sealed instructions, a watchtower anyone can run</div>
     <div class="go"><a href="/video/bergwacht-demo.mp4">▶ Watch the 3-minute demo</a><a href="/verify.html">Verify a receipt, ticket or proof bundle</a><a href="https://github.com/M1hairu/Switzerland_hack">Code and evidence</a></div>
   </div>
 </header>
@@ -280,7 +280,7 @@ function evText(e) {
     case "failed": return `<span class="bad">challenge failed${e.index != null ? ` on batch ${esc(e.index)}` : ""}${e.error ? `: ${esc(String(e.error).slice(0, 200))}` : ""}</span>`;
     case "qday": {
       const q = e.qday ?? { attempts: [], balanceUntouched: false, allRefused: false };
-      return `<div class="qday ${q.allRefused && q.balanceUntouched ? "" : "bad"}"><b>Q-Day drill</b> · classical key stolen
+      return `<div class="qday ${q.allRefused && q.balanceUntouched ? "" : "bad"}"><b>Stolen-key probe</b> · classical key stolen
         ${q.attempts.map((a) => `<div>${a.verdict === "refused" ? `${CK} <span class="ok">refused</span>` : `${X} <span class="bad">ACCEPTED</span>`} ${esc(a.what)}${a.reason ? `<div class="why">chain: ${esc(a.reason)}</div>` : ""}</div>`).join("")}
         <div>${q.balanceUntouched ? `${CK} <span class="ok">balance untouched</span>` : '<span class="bad">balance changed</span>'}</div></div>`;
     }

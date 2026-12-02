@@ -4,9 +4,10 @@ https://bergwacht.5-129-231-165.sslip.io — the dashboard (`src/server.mjs`) in
 batches with watchtower verdicts, the sealed inbox in public view, the network board, and the
 same-origin read-only proxy `/rpc/rest/…`, `/rpc/tm/…`, `/rpc/evm` for the browser verifier.
 
-No keys on this host. `BERGWACHT_DIR` is an empty directory; with `BERGWACHT_PUBLIC=1` the server
+No key in the dashboard's directory: its `BERGWACHT_DIR` is empty; with `BERGWACHT_PUBLIC=1` the server
 refuses to start if any role file is in it, answers `403` to `/api/inbox?view=auditor`, and binds
-127.0.0.1 only: Caddy is the one way in.
+127.0.0.1 only: Caddy is the one way in. The armed watchtower (#235) is the one process on this
+host with a key: the testnet watcher key only, in its own directory (THREAT_MODEL T20).
 
 | What | Where |
 |---|---|
@@ -16,6 +17,7 @@ refuses to start if any role file is in it, answers `403` to `/api/inbox?view=au
 | deploy | `bergwacht-update.timer` every 5 min → `update.sh`: fetch, reset, `npm ci --omit=dev` only when `package-lock.json` changed, refresh units, restart |
 | network board | `bergwacht-board.timer` at :07 and :37 → `board.sh`: `node bin/bergwacht.mjs board` (~9 min), copy `evidence/network-board.json` to `~/.local/share/bergwacht-site/network-board.json` (`$BERGWACHT_BOARD_FILE`), restore the committed file |
 | lock | `~/.local/share/bergwacht-site/deploy.lock`, shared by both: board runs never overlap and the code never changes under one |
+| armed watchtower | `bergwacht-watch.service` (#235): `watch --subscribe --takeover 60` on bergwacht-1 as the watcher; key dir `~/.config/bergwacht-watch` (700; `watcher.json`, `state.json`, 600); enabled by hand, restarted by `update.sh` on a code change; needs `loginctl enable-linger takopi` |
 | key-less dirs | `~/.local/share/bergwacht-site/{dash,board}` (replay snapshots and the event log only) |
 | Caddy | `~/etc/bergwacht.caddy`, one `import` line in `~/etc/Caddyfile` |
 
@@ -33,6 +35,10 @@ install -m 644 deploy/vps/*.service deploy/vps/*.timer ~/.config/systemd/user/
 systemctl --user daemon-reload
 systemctl --user enable --now bergwacht-dashboard.service bergwacht-update.timer bergwacht-board.timer
 systemctl --user start bergwacht-board.service        # first board now (~9 min)
+# armed watchtower (#235): only the testnet watcher key, copied from the operator's machine
+install -d -m 700 ~/.config/bergwacht-watch            # then scp watcher.json state.json into it, chmod 600
+loginctl enable-linger takopi                          # user services keep running with no login
+systemctl --user enable --now bergwacht-watch.service  # stop the watcher anywhere else first: one key, one process
 
 cp ~/etc/Caddyfile ~/etc/Caddyfile.bak-bergwacht
 cp deploy/vps/bergwacht.caddy ~/etc/bergwacht.caddy
@@ -46,7 +52,8 @@ printf '\n# bergwacht.5-129-231-165.sslip.io (M1hairu/Switzerland_hack)\nimport 
 curl -s https://bergwacht.5-129-231-165.sslip.io/api/overview | head -c 300
 curl -s -o /dev/null -w '%{http_code}\n' 'https://bergwacht.5-129-231-165.sslip.io/api/inbox?view=auditor'   # 403
 journalctl --user -u bergwacht-update -u bergwacht-board -n 50
+journalctl --user -u bergwacht-watch -n 20                 # "watchtower qor1ydncl… on bergwacht-1", events: subscribed
 ```
 
-Remove: `systemctl --user disable --now bergwacht-dashboard.service bergwacht-update.timer bergwacht-board.timer`,
+Remove: `systemctl --user disable --now bergwacht-watch.service bergwacht-dashboard.service bergwacht-update.timer bergwacht-board.timer`, `rm -r ~/.config/bergwacht-watch`,
 delete the `import` line, `caddy reload`.

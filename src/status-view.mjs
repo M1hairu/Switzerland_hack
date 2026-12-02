@@ -43,3 +43,17 @@ export function balanceLines({ accounts, links, locals, qor, linked, unlinked })
   const lines = rows.map(([label, a, note]) => `    ${label.padEnd(width)} ${qor(a.balance).padStart(14)}  nonce ${a.nonce}  ${note}`);
   return lines.length ? lines : ["    no L2 accounts in the replayed ledger yet (nothing deposited or paid)"];
 }
+
+/**
+ * Which batches `bergwacht status` lists. Own rollup: every batch, 0…N, in submission order (the
+ * chain keeps one batch per index, so N+1 lines). Shared host: only the batches that reach our posts
+ * (inbox past `sinceSeq`), and of those the last `cap`, since a host may have hundreds.
+ * @returns {{ show: object[], hidden: number }} `hidden`: batches of ours left out by the cap
+ */
+export function statusBatches(all, { shared, sinceSeq = 0, cap = 8 }) {
+  const sorted = [...all].sort((x, y) => x.submittedAt - y.submittedAt || x.batchIndex - y.batchIndex);
+  if (!shared) return { show: sorted, hidden: 0 };
+  const ours = sorted.filter((b) => b.inboxEnd > sinceSeq);
+  const show = ours.slice(-cap);
+  return { show, hidden: ours.length - show.length };
+}
