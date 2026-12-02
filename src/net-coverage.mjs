@@ -54,8 +54,28 @@ export function tallyCoverage({ at, height, rollups = [] } = {}) {
     for (const k of ["total", "reproduced", "divergent", "unchecked"]) out[k] += row[k];
     out.rollups.push(row);
   }
-  out.reconciled = out.reproduced + out.divergent + out.unchecked === out.total;
+  out.reconciled = checkCoverage(out).length === 0;
   return out;
+}
+
+/** Problems found re-adding a tally (as saved in evidence/): empty when everything reconciles. */
+export function checkCoverage(t) {
+  const bad = [];
+  const sum = (k) => (t.rollups ?? []).reduce((n, r) => n + (r[k] ?? 0), 0);
+  if (t.reproduced + t.divergent + t.unchecked !== t.total) bad.push("reproduced + divergent + unchecked != total");
+  for (const k of ["total", "reproduced", "divergent", "unchecked"]) if (sum(k) !== t[k]) bad.push(`rollups add up to ${sum(k)} ${k}, not ${t[k]}`);
+  const reasons = {};
+  for (const r of t.rollups ?? []) {
+    if (r.reproduced + r.divergent + r.unchecked !== r.total) bad.push(`${r.rollup}: parts != total`);
+    let covered = 0;
+    for (const g of r.ranges ?? []) {
+      if (!g.reason) bad.push(`${r.rollup}: unchecked range ${g.from}-${g.to} has no reason`);
+      covered += g.to - g.from + 1; reasons[g.reason] = (reasons[g.reason] ?? 0) + g.to - g.from + 1;
+    }
+    if (covered !== r.unchecked) bad.push(`${r.rollup}: ranges cover ${covered} batches, ${r.unchecked} unchecked`);
+  }
+  if (JSON.stringify(Object.entries(reasons).sort()) !== JSON.stringify(Object.entries(t.reasons ?? {}).sort())) bad.push("reason counts differ from the ranges");
+  return bad;
 }
 
 const allUnchecked = (list, reason) => list.map((b) => ({ index: b.batchIndex, state: "unchecked", reason }));

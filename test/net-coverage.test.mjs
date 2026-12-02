@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { classifyBatch, tallyCoverage, coverRollup, unreadableReason } from "../src/net-coverage.mjs";
+import { readFileSync, existsSync } from "node:fs";
+import { classifyBatch, tallyCoverage, coverRollup, unreadableReason, checkCoverage } from "../src/net-coverage.mjs";
 
 const H = (c) => c.repeat(64);
 const ok = { stateRoot: H("a"), replayedStateRoot: H("a"), dataHash: H("b"), replayedDataHash: H("b") };
@@ -30,14 +31,15 @@ test("totals reconcile and every unchecked range carries a reason", () => {
         { index: 0, state: "reproduced" }, { index: 1, state: "divergent" },
         { index: 2, state: "unchecked", reason: "RPC failure" }, { index: 3, state: "unchecked", reason: "RPC failure" },
         { index: 5, state: "unchecked", reason: "history pruned" },
+        { index: 7, state: "unchecked", reason: "history pruned" },
       ] },
       { rollup: "r3", batches: [], reason: "not based (zk/private)" },
     ],
   });
-  assert.equal(t.total, 9);
+  assert.equal(t.total, 10);
   assert.equal(t.reproduced, 5);
   assert.equal(t.divergent, 1);
-  assert.equal(t.unchecked, 3);
+  assert.equal(t.unchecked, 4);
   assert.equal(t.reproduced + t.divergent + t.unchecked, t.total);
   assert.equal(t.reconciled, true);
   assert.equal(t.rollupsListed, 3);
@@ -45,9 +47,9 @@ test("totals reconcile and every unchecked range carries a reason", () => {
   assert.equal(t.at, "2026-12-02T10:00:00.000Z");
   assert.equal(t.height, 123);
   const r2 = t.rollups.find((r) => r.rollup === "r2");
-  assert.deepEqual(r2.ranges, [{ from: 2, to: 3, reason: "RPC failure" }, { from: 5, to: 5, reason: "history pruned" }]);
+  assert.deepEqual(r2.ranges, [{ from: 2, to: 3, reason: "RPC failure" }, { from: 5, to: 5, reason: "history pruned" }, { from: 7, to: 7, reason: "history pruned" }]);
   assert.deepEqual(t.rollups.find((r) => r.rollup === "r3").unreadable, "not based (zk/private)");
-  assert.deepEqual(t.reasons, { "RPC failure": 2, "history pruned": 1 });
+  assert.deepEqual(t.reasons, { "RPC failure": 2, "history pruned": 2 });
 });
 
 test("an unchecked batch without a reason, or an unknown state, is refused", () => {
@@ -109,4 +111,25 @@ test("coverRollup: rejected batches are not counted; non qledger-v1 and not-base
   const down = await coverRollup({ rollupId: "d", executionVm: "qledger-v1" }, { rest: { getInbox: async () => { throw new Error("fetch failed"); } }, newReplayer: () => { throw new Error("no"); } });
   assert.equal(down.batches.length, 0);
   assert.match(down.reason, /RPC failure/);
+});
+
+test("checkCoverage re-adds a saved tally and refuses any that does not reconcile", () => {
+  const good = tallyCoverage({ at: "t", height: 1, rollups: [
+    { rollup: "r1", batches: [{ index: 0, state: "reproduced" }, { index: 1, state: "unchecked", reason: "x" }, { index: 2, state: "divergent" }] },
+    { rollup: "r2", batches: [{ index: 0, state: "reproduced" }] },
+  ] });
+  assert.deepEqual(checkCoverage(good), []);
+  const bump = (f) => { const c = structuredClone(good); f(c); return checkCoverage(c); };
+  assert.ok(bump((c) => { c.reproduced++; }).length, "total vs parts");
+  assert.ok(bump((c) => { c.total++; c.reproduced++; }).length, "totals vs rollups");
+  assert.ok(bump((c) => { c.rollups[0].ranges = []; }).length, "unchecked batches without a range");
+  assert.ok(bump((c) => { delete c.rollups[0].ranges[0].reason; }).length, "range without reason");
+  assert.ok(bump((c) => { c.reasons = {}; }).length, "reason counts");
+});
+
+test("the committed evidence/net-coverage.json reconciles", { skip: !existsSync(new URL("../evidence/net-coverage.json", import.meta.url)) }, () => {
+  const doc = JSON.parse(readFileSync(new URL("../evidence/net-coverage.json", import.meta.url), "utf8"));
+  assert.deepEqual(checkCoverage(doc), []);
+  assert.ok(doc.at && doc.height > 0 && doc.command);
+  assert.ok(!JSON.stringify(doc).match(/"rollup":\s*"(?!net-\d+|bergwacht-|setoff-1)/), "other teams' ids stay anonymised");
 });
