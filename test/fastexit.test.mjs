@@ -8,7 +8,7 @@ test("quote accepts under the exposure cap", () => {
   assert.equal(q.payUqor, String(995_000n));
 });
 
-test("quote refuses when exposure would exceed the cap", () => {
+test("T15: quote refuses when exposure would exceed the cap", () => {
   // 4.5 QOR open + ~1 QOR pay > 5 QOR cap
   const q = quoteFastExit({
     amountUqor: 1_000_000n,

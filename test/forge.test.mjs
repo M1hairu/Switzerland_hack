@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FORGERIES, runForgeMatrix } from "../src/forge.mjs";
 
-test("forge matrix flips every listed field", () => {
+test("T4: forge matrix flips every listed field", () => {
   const receipt = {
     type: "settlement-receipt",
     chainId: "qorechain-diana",
