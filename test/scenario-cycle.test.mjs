@@ -100,6 +100,11 @@ test("the public receipt and the attestations carry no IBAN, no amount, no refer
     bytesToHex(fx.auditor.secretKey), bytesToHex(fx.payee.secretKey)];
   for (const s of secrets) assert.equal(publicText.toLowerCase().includes(s.toLowerCase()), false, `public artifacts leak ${s.slice(0, 12)}…`);
   assert.equal(r.public.receipt.type, "bergwacht-data-receipt");
+  // the attestations carry the exit amount (the vault pays it, and the L2 withdrawal is public anyway), never the closed details
+  const posts = r.attestationPosts.map((p) => Buffer.from(p).toString("latin1")).join("|");
+  assert.ok(r.attestationPosts.length >= 2);
+  for (const s of [IBAN, IBAN.replace(/ /g, ""), REF, "Muster AG"]) assert.equal(posts.includes(s), false);
+  assert.equal(posts.includes(Buffer.from(r.ticket.ticket.contentKey, "hex").toString("latin1")), false);
 
   // the auditor's ticket opens this one payment, checked against the same posts, and plays no part in the exit
   assert.equal(r.ticket.check.valid, true, JSON.stringify(r.ticket.check.checks));

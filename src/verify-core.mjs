@@ -15,6 +15,7 @@
 
 import { RestClient, verifySettlementReceipt, getNetwork } from "@qorechain/rdk";
 import { checkTicket } from "./disclose.mjs";
+import { checkDataReceiptOffline } from "./data-receipt.mjs";
 import { postsFromTx, depositsFromTx, checkedRange } from "./inbox-read.mjs";
 
 export const DEFAULT_REST = getNetwork("testnet").endpoints.rest;
@@ -60,6 +61,31 @@ export const TICKET_CHECKS = [
   ["sameWallet", "both posts come from the same wallet"],
   ["amountAndPayee", "decrypted amount and payee equal the L2 payment"],
 ];
+
+/** Data-receipt checks (#215): inclusion of a sealed post and its L2 payment in one batch. */
+export const INCLUSION_CHECKS = [
+  ["type", "the file is a Bergwacht data receipt"],
+  ["sameBatch", "the sealed post and the L2 payment after it are both inside the batch's inbox range"],
+  ["postHash", "the sealed post's bytes are the ones the receipt names (SHA-256)"],
+  ["parses", "the post is a sealed instruction (ciphertext only)"],
+  ["l2TxMatchesPost", "the instruction names the L2 payment the receipt names"],
+  ["boundNextIsL2", "the entry after the sealed post is an L2 payment"],
+  ["nextHashMatches", "that L2 payment is the one the instruction names"],
+  ["sameL1TxField", "the receipt's same-L1-transaction flag agrees with its L1 hashes"],
+  ["batchFinal", "the batch is final (its challenge window has closed)"],
+];
+export const EXECUTED_LABEL = "the L2 payment executed: inclusion does not show it; only a replay of the batch (a watchtower) can";
+
+/**
+ * Offline view of a data receipt next to the two posts it names. Inclusion only: the last row,
+ * execution, is always "not-checked". Reads nothing and decrypts nothing.
+ */
+export function inclusionView(receipt, sealedPayload, nextPayload) {
+  const r = checkDataReceiptOffline(receipt, sealedPayload, nextPayload);
+  const rows = INCLUSION_CHECKS.map(([key, label]) => ({ key, label, status: r.checks[key] ? "valid" : "not-valid" }));
+  rows.push({ key: "executed", label: EXECUTED_LABEL, status: "not-checked" });
+  return { kind: "inclusion", included: r.included, final: r.checks.batchFinal, valid: r.valid, executed: "not-checked", checks: r.checks, rows };
+}
 
 /** "receipt", "ticket" or undefined. */
 export function kindOf(json) {

@@ -237,6 +237,14 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Risk to the user:** none beyond waiting: if the LP does not pay, the withdrawal still goes to
   the LP's address and the user has a sealed, on-chain record of the agreed payout to claim.
 - **Residual:** the LP's liquidity and honesty about paying; the fee is visible to the auditor.
+- **Vault variant (offline only, #215):** `BergwachtExitVault` fronts an exit signed by a quorum
+  of watchtowers (ML-DSA-87), each of which replays the batch and signs only a withdrawal that
+  executed under the root it reproduces. A data receipt proves inclusion (the sealed post and its
+  L2 payment in one batch), not execution: a payment that failed on replay is included and never
+  fronted. A repeat front is refused (`AlreadyFronted`); a front refused for lack of reserve is not
+  recorded. Without the quorum or the reserve the user still gets the full amount from the exit
+  address after finality. Checked against `ExitVaultMirror` in tests, not on chain; the contract
+  is not deployed.
 
 ### T16. The EVM settlement contract trusting a wrong root
 
