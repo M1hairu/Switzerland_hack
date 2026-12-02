@@ -429,7 +429,7 @@ const AUDITOR_OFF = `<div class="audoff">
 </div>`;
 async function loadInbox() {
   const d = await (await fetch(`/api/inbox?view=${view}`)).json();
-  if (d.error && view === "auditor") { if (!$("inbox").querySelector(".audoff")) $("inbox").innerHTML = AUDITOR_OFF; return; } // the public site holds no key (#245)
+  if (d.error && view === "auditor" && /auditor view is off/.test(d.error)) { if (!$("inbox").querySelector(".audoff")) $("inbox").innerHTML = AUDITOR_OFF; return; } // the public site holds no key (#245)
   if (d.error) throw new Error(d.error);
   $("inbox").innerHTML = (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
     + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : "");
