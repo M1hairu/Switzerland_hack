@@ -23,6 +23,24 @@ const WRITES = [
 const ISSUE_WRITES = ["pay", "deposit", "batch", "settle", "deploy", "link", "init", "rotate", "withdraw", "exit",
   "cheat", "qday", "lp", "fastexit", "disclose"];
 
+// The tape runs only these command lines, byte for byte (#178 rework). A new shot command is a change
+// to this reviewed list too; --check refuses any tape line that is not in the script's own copy.
+const REVIEWED = String.raw`
+head -2 media/captures/25-pay-rf.txt
+node bin/bergwacht.mjs peek | grep -E '# (23|24) '
+grep -E 'auditor|# 23|sealed payments' media/captures/26-audit-rf.txt
+jq '{batchIndex, honestRoot, lieRoot, messages}' evidence/atomic-drill-bergwacht-1-batch8.json
+curl -s https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/4BEAC716B8C3DAF3C589EBBC52A4D582670DCC1B7655C89391706ADDE717E7DE | jq '{code: .tx_response.code, height: .tx_response.height, messages: [.tx.body.messages[]["@type"]], fraud_upheld: [.tx_response.events[] | select(.type == "rdk_fraud_upheld") | .attributes | from_entries]}'
+node scripts/judge.mjs
+node bin/bergwacht.mjs check-ticket evidence/ticket-bergwacht-1-23.json
+sed -n 2,7p media/captures/05-qday.txt
+curl -s https://api-testnet.qore.host/qorechain/pqc/v1/account/qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q | jq '.account | {address, algorithm_name, key_type, possession_proven}'
+jq '{outcome, victimBalance}' evidence/cosigner-probe.json
+sed -n 4,6p media/captures/28-escape-live.txt
+grep -E 'watch(er|tower) submits batch' evidence/ONCHAIN.md | cut -d'|' -f3
+node bin/bergwacht.mjs status
+`.trim().split("\n");
+
 const BASH = spawnSync("bash", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
 const bash = (args, opts = {}) => spawnSync(BASH, args, { encoding: "utf8", cwd: ROOT, ...opts });
 
@@ -121,6 +139,22 @@ test("demo-tape.sh --check refuses a tape with a write command injected", () => 
     "node bin/bergwacht.mjs status; node bin/bergwacht.mjs pay ana ben 1",
     "sed -i s/a/b/ README.md",
     "rm -rf evidence",
+    // the reviewer's bypasses of the earlier word-after-bergwacht.mjs parser (#223)
+    "node bin/bergwacht.mjs -x pay ana ben 1",
+    "node bin/bergwacht.mjs --rpc x pay ana ben 1",
+    "sed -n 'w /tmp/bw-x' media/captures/05-qday.txt",
+    "sed -n '1e touch /tmp/bw-x' media/captures/05-qday.txt",
+    "sed --in-place s/a/b/ README.md",
+    "sed -f evil.sed README.md",
+    "cat ~/.config/berg*/*",
+    "grep -r . ~/.config/berg?acht",
+    "head -c 5 $HOME/.ssh/id_rsa",
+    "curl --json '{}' https://api-testnet.qore.host/cosmos/tx/v1beta1/txs",
+    "curl file:///etc/passwd",
+    "node bin/bergwacht.mjs status | tee evidence/x.txt",
+    // one byte off an allowed line is not allowed either
+    "node bin/bergwacht.mjs status ",
+    "node  bin/bergwacht.mjs status",
   ];
   const dir = mkdtempSync(path.join(tmpdir(), "bw-tape-"));
   mkdirSync(path.join(dir, "scripts"));
@@ -162,6 +196,22 @@ test("docs/VIDEO.md and demo-tape.sh --list are the same shot list", () => {
   const video = parseVideo(readFileSync(VIDEO, "utf8")).map(({ n, seconds, caption, commands, urls }) => ({ n, seconds, caption, commands, urls }));
   const tape = parseList(bash([TAPE, "--list"]).stdout);
   assert.deepEqual(tape, video);
+});
+
+test("demo-tape.sh: the allowed command lines are exactly the reviewed list, and the tape runs all of them", () => {
+  const allowed = bash([TAPE, "--allowed"]);
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.deepEqual(allowed.stdout.replace(/\n$/, "").split("\n"), REVIEWED);
+  assert.deepEqual(parseList(bash([TAPE, "--list"]).stdout).flatMap((x) => x.commands), REVIEWED);
+  const src = readFileSync(TAPE, "utf8");
+  assert.doesNotMatch(src, /READ_ONLY|PROGRAMS|refuse\(\)/, "no command parser left: exact-match allowlist only");
+});
+
+test("docs/VIDEO.md: the batch-8 shots say on screen that it is a drill; shot 10 is the escape-hatch run", () => {
+  const shots = parseVideo(readFileSync(VIDEO, "utf8"));
+  for (const n of [4, 5, 6, 11]) assert.match(shots[n - 1].caption, /drill/i, `shot ${n}: ${shots[n - 1].caption}`);
+  assert.match(shots[9].caption, /escape-hatch run/i, shots[9].caption);
+  assert.doesNotMatch(shots[9].caption, /went dark/i, shots[9].caption);
 });
 
 test("demo-tape.sh --dry-run prints the shots and runs nothing", () => {
