@@ -445,6 +445,18 @@ THREAT_MODEL.md       assets, actors, 20 threats, residual risks
   Both identifiers are accepted only when the same lower bound still fits. A national ID or customer ID is still absent, and a
   legal person may have no LEI.
 
+## Upstream
+
+Replaying our own batches against the RDK turned up a gap in it: on finalized batches 0 and 1 of
+`bergwacht-1`, `executeQledger` reproduces the chain's state and withdrawals roots, while the
+generic `transitionRootValidator` returns `false` and `fraudProofForBatch` builds a proof against
+the honest batch. The RDK's own settlement docs limit that rule to rollups created before v3.2.8;
+its watchtower guide does not. Reported as
+[qorechain/qorechain-rdk#6](https://github.com/qorechain/qorechain-rdk/issues/6) with a public
+fixture and a regression test (draft and test: [`docs/upstream/qledger-generic-validator/`](docs/upstream/qledger-generic-validator/);
+our pin of today's behaviour: `test/rdk-qledger-conformance.test.mjs`). Bergwacht itself checks
+batches with `executeQledger` only.
+
 ## Credits
 
 - The rollup lifecycle follows QoreChain's Workshop 4 example
