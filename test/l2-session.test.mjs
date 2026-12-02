@@ -12,6 +12,7 @@ const chainId = "qorechain-diana";
 const rollupId = "bergwacht-session";
 
 const key = () => qledgerKeypairFromSeed(randomBytes(32));
+const here = { chainId, rollupId };
 
 test("session verifies at expiry-1 and fails at expiry", () => {
   const account = key();
@@ -23,10 +24,10 @@ test("session verifies at expiry-1 and fails at expiry", () => {
   assert.equal(DOMAIN, "bergwacht-l2-session-v1");
   assert.equal(session.sessionPublicKey, bytesToHex(sessionKey.publicKey));
   assert.equal(session.expiry, "100");
-  assert.equal(verify(session, 99), true);
-  assert.equal(verify(session, 0), true);
-  assert.equal(verify(session, 100), false);
-  assert.equal(verify(session, 101), false);
+  assert.equal(verify(session, 99, here), true);
+  assert.equal(verify(session, 0, here), true);
+  assert.equal(verify(session, 100, here), false);
+  assert.equal(verify(session, 101, here), false);
 });
 
 test("a signature by the session key over a new session fails", () => {
@@ -43,7 +44,7 @@ test("a signature by the session key over a new session fails", () => {
     expiry: 80,
   };
   const signature = bytesToHex(ml_dsa44.sign(signingBytes(fields), sessionKey.secretKey));
-  assert.equal(verify({ ...fields, signature }, 79), false);
+  assert.equal(verify({ ...fields, signature }, 79, here), false);
 });
 
 test("authorize(sessionKey, nextSession) throws", () => {
@@ -72,7 +73,7 @@ test("authorize(sessionKey, nextSession) throws", () => {
     }), sessionKey.secretKey)),
   };
   assert.throws(() => authorize(sessionKey, next), /session key cannot mint another session/);
-  assert.equal(verify(parent, 49), true);
+  assert.equal(verify(parent, 49, here), true);
 });
 
 test("a signature under another domain is not a session", () => {
@@ -88,7 +89,7 @@ test("a signature under another domain is not a session", () => {
     expiry: 40,
   };
   const signature = bytesToHex(ml_dsa44.sign(signingBytes(fields), account.secretKey));
-  assert.equal(verify({ ...fields, signature }, 39), false);
+  assert.equal(verify({ ...fields, signature }, 39, here), false);
 });
 
 test("account id must match the account public key, and a tampered expiry fails", () => {
@@ -105,11 +106,26 @@ test("account id must match the account public key, and a tampered expiry fails"
     expiry: 30,
   };
   const signature = bytesToHex(ml_dsa44.sign(signingBytes(mismatched), account.secretKey));
-  assert.equal(verify({ ...mismatched, signature }, 29), false);
+  assert.equal(verify({ ...mismatched, signature }, 29, here), false);
 
   const session = signSession({
     chainId, rollupId, account, sessionPublicKey: sessionKey.publicKey, expiry: 30,
   });
   session.expiry = "300";
-  assert.equal(verify(session, 29), false);
+  assert.equal(verify(session, 29, here), false);
+});
+
+test("a grant signed for another rollup or chain is refused here (review FIX)", () => {
+  const account = key();
+  const sessionKey = key();
+  const other = signSession({
+    chainId, rollupId: "bergwacht-other", account, sessionPublicKey: sessionKey.publicKey, expiry: 100,
+  });
+  assert.equal(verify(other, 10, { chainId, rollupId: "bergwacht-other" }), true);
+  assert.equal(verify(other, 10, here), false);
+  const otherChain = signSession({
+    chainId: "other-chain", rollupId, account, sessionPublicKey: sessionKey.publicKey, expiry: 100,
+  });
+  assert.equal(verify(otherChain, 10, here), false);
+  assert.equal(verify(other, 10), false, "no chain context, no session");
 });
