@@ -114,6 +114,46 @@ From its createRollup transaction on.
 | 2026-12-02 18:15 | ana pays ben 0.02 QOR, RF69EVE20261202 (sealed instruction + L2 tx) | [320FFEA0E8…](https://explore.qore.network/tx/320FFEA0E82826B179272B46E3D132CFDD621CBC2E92C37BA74BC9FB61A8879A?network=testnet) | `bergwacht-1` |
 | 2026-12-02 18:15 | batch 9: 2 posts (1 L2 tx, 1 sealed instruction), anchor signed with ML-DSA-87; re-executed by the VPS watchtower 1 s later (`evidence/vps-watch-2026-12-02.txt`) | [F71A281DA8…](https://explore.qore.network/tx/F71A281DA8258BF5B06BD58FD4DF80ACB4FDD6710D1C31788A6A04DFD71AE8AD?network=testnet) | `bergwacht-1` |
 
+## Failover drill (#263): a withdrawal paid out of a takeover batch
+
+A user withdrew while the operator was not batching, the standby watchtower batched instead, and after
+the one-hour challenge window the withdrawal was paid on QoreChain from the standby's batch. All
+times UTC, 2 Dec 2026, rollup `bergwacht-1`. Hand-written section (the log generator does not know it);
+every hash below is fetched by `node scripts/onchain-verify.mjs`.
+
+**What "the primary was stopped" means here.** The operator (the rollup creator, the only account that
+can anchor) is a command we run (`bergwacht batch`), not a service. It last batched at 18:15 (batch 9).
+On the drill day it batched once more, batch 11 at 20:20:23, for another test on the same rollup (the
+exit vault, posts #36/#37); after that no operator batch exists until the withdrawal below was paid
+(`bergwacht history`, keyless, lists every batch with its submitter). So the outage is the stretch before
+each takeover, and what the drill shows is that the payout needed no operator batch.
+
+| When (UTC) | What | Tx |
+|---|---|---|
+| 20:17:24 (block 11165698) | **Pending withdrawal.** ben withdraws 0.1 QOR on L2 to its wallet (posts #34 sealed instruction, #35 L2 tx; sealed ref W-FAILOVER-263) | [D0B3A1A0BA…](https://explore.qore.network/tx/D0B3A1A0BA4401F793AB1E1CEE7333EEB211A2C50F658B45A2C02E2C9D02A854?network=testnet) |
+| 20:18:58 (block 11165762) | **Takeover.** The standby, the watcher `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x`, running on the VPS as `watch --subscribe --takeover 60`, logged "posts #34..#35 unbatched for 60 blocks (limit 60)" and submitted batch 10: 64 blocks / 94 s after the post, no operator batch in between. Unanchored (no `state_anchored` event: the watcher is not the creator, THREAT_MODEL T18). Batch 10's withdrawals root is `95fa16aa…0411f2` and holds ben's withdrawal #2. Journal: `evidence/vps-failover-2026-12-02.txt` | [5B63E1B908…](https://explore.qore.network/tx/5B63E1B908C435313D5B2AD1FB218A7BA1D898394AF643F34A62439025B88589?network=testnet) |
+| 20:20:04 (block 11165807) | ana withdraws 0.3 QOR on L2 to the exit vault's address (posts #36 sealed instruction, #37 L2 tx; another issue's test) | [D24C5AA806…](https://explore.qore.network/tx/D24C5AA80612E059DC37A264C1D063EA69D4754BA95C16B8334CFD3BB6E89A11?network=testnet) |
+| 20:20:23 (block 11165820) | batch 11, submitted by the operator and anchored (ML-DSA-87): posts #36..#37 (inbox range 35→37), root `2a11ec27…a43168b7`; the last operator batch before the payout | [E1261AFB2D…](https://explore.qore.network/tx/E1261AFB2DD4931DDAD2A2E1104B12F3DBA2CC2776278322C9D8A77EEB18B446?network=testnet) |
+| 20:20:34 (block 11165827) | the auditor posts an exit-batch attestation quorum: posts #38 and #39 (4,785 B each, not L2 transactions) | [FE5C5408A9…](https://explore.qore.network/tx/FE5C5408A9482C5A35D759793BDB79D601075D651FD3F6126180633656A5BC92?network=testnet) |
+| 20:22:14 (block 11165894) | **Second takeover.** The standby batches posts #38..#39 as batch 12 after 64 blocks. Unanchored; its root `2a11ec27…a43168b7` equals batch 11's, because both posts are data that execution ignores, so the state did not change | [A235D0D3DA…](https://explore.qore.network/tx/A235D0D3DA588FD8C471AC68DA96EACE9B05D191B3F586DB63BA93A46BE71BF9?network=testnet) |
+| 21:19:54 (block 11168256) | **Payout.** Batch 10 was `finalized` at block 11168218 (challenge window 3600 s). ben executes withdrawal #2 with its Merkle proof against batch 10's withdrawals root: **0.1 QOR (100000 uqor)** to `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` (event `rdk_withdrawal_executed`, batch_index 10, withdrawal_index 2). A second execution was refused ("withdrawal already …") | [B943BCF260…](https://explore.qore.network/tx/B943BCF260A879E26839F5FAE31516B82FE64F949E4507D1B40593802538A06E?network=testnet) |
+
+**Creator anchor:** batch 10 has none (submitted by the watcher; its tx carries no `state_anchored` event,
+and `bergwacht history` prints `unanchored`). Its settlement is the challenge window plus the chain's
+own check of the withdrawal proof, not an ML-DSA-87 anchor. Batches 11 and 12 share the root
+`2a11ec27…a43168b7` because batch 12 holds only the auditor's posts #38/#39, which are not
+transactions; batch 12 has no anchor of its own, and the root it keeps is the one batch 11's anchor commits.
+
+**Reproduce without keys** (an empty key directory; nothing is signed):
+
+```sh
+export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
+node bin/bergwacht.mjs history | grep -E '^batch (9|10|11|12) '     # submitter, anchored/unanchored, inbox range, tx; no operator batch after 11
+node bin/bergwacht.mjs status                                         # re-executes every batch itself; "our withdrawals" is empty for a keyless reader, batch 10 shows ✓ re-executed
+curl -s https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/10   # finalized, submitted_at 11165762, finalized_at 11168218, withdrawals_root 95fa16aa…
+curl -s https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/B943BCF260A879E26839F5FAE31516B82FE64F949E4507D1B40593802538A06E | grep -o 'rdk_withdrawal_executed.\{0,260\}'
+```
+
 ## Verify yourself
 
 No keys needed: an empty key directory is enough, nothing is signed or sent.

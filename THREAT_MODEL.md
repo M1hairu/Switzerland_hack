@@ -354,7 +354,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   (`24269A4E…`, `media/captures/17-escape.txt`). Its replay verified both. Later the persistent
   watchtower (`watch --subscribe --takeover 60`) batched posts #23–#24 the same way as batch 6
   (`894C0114…`, `media/captures/28-escape-live.txt`), and posts #25–#29 as batch 7 (`AD8520E6…`,
-  submitted at height 11111589, `finalized_at` 11114050). All four watcher batches are unanchored;
+  submitted at height 11111589, `finalized_at` 11114050). All six watcher batches (3, 4, 6, 7, 10, 12) are unanchored;
   the public dashboard marks each batch anchored / unanchored from the chain's `state_anchored` events.
 - **Why it grants no extra power:** a watchtower batch is an ordinary batch: anyone can challenge
   it for a full window and the watchtower's bond is slashed if it is wrong.
@@ -363,8 +363,18 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   the creator's ML-DSA-87 anchor signature, and the RDK signs one only when the sender is the
   creator: for batch 3 `buildSettlementReceipt` answers "no anchor commits batch 3's state root
   yet (latest anchored height 2)". A watchtower batch therefore settles on QoreChain (fraud
-  window, then final) but has no ML-DSA-87 anchor, so no settlement receipt and no EVM
-  attestation until the creator's next anchored batch covers the same state.
+  window, then final) but has no ML-DSA-87 anchor of its own. A batch whose root is new has no
+  settlement receipt and no EVM attestation until the creator anchors that root; a batch that keeps
+  an already-anchored root (batch 12 repeats batch 11's) verifies through the earlier anchor.
+- **Residual, a withdrawal inside a takeover batch (drill, #263):** ben's 0.1 QOR was withdrawn in
+  batch 10, submitted by the VPS standby 64 blocks / 94 s after the post. Until the one-hour window
+  ended (batch 10 `finalized` at block 11168218) the user could not be paid by anyone: the chain
+  refuses a withdrawal from a batch that is not final, and nothing shortens the window for a takeover
+  batch. After that the user executed the withdrawal with its own Merkle proof (tx `B943BCF2…`), no
+  operator batch needed. What the user can do meanwhile is a fast exit through a liquidity provider,
+  which pays at once and collects later. What the user cannot do is ask the standby to hurry: the
+  standby's batch is as challengeable as any other, so a wrong one would be rolled back and the
+  withdrawal would wait for the next batch (`evidence/ONCHAIN.md`, "Failover drill").
 
 ### T19. Travel Rule data: who reads it, and what it proves
 
