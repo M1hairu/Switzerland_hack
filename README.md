@@ -332,11 +332,11 @@ ana's 0.3 QOR withdrawal [F805B23C6B…](https://explore.qore.network/tx/F805B23
 → the LP pays 0.2985 QOR before the batch is final [BD58462ED8…](https://explore.qore.network/tx/BD58462ED8BDCB86423ED5B0C4C1E75C1C68D1D67504F6F1E541AA07E617B88D?network=testnet)
 → after finality the LP executes the withdrawal and is repaid 0.3 QOR (advance plus the 0.0015 QOR fee)
 [8EFBFE2CCC…](https://explore.qore.network/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532?network=testnet)
-(`evidence/ONCHAIN.md`, section "Fast exits"). The vault below automates the same cycle.
+([`evidence/ONCHAIN-fast-exits.md`](evidence/ONCHAIN-fast-exits.md)). The vault below automates the same cycle.
 
 `BergwachtExitVault` is deployed on Diana (`0x8049a4d8d44221b4f38dc20109fe723f479a6a15`, quorum of two
 ML-DSA-87 keys, 0.5 % fee) and two fast exits ran on it (the second driven by the unattended loop `run`), with hashes and UTC times in
-`evidence/exit-vault-live-diana.json` and `evidence/ONCHAIN.md`: `node scripts/fastexit-live.mjs
+`evidence/exit-vault-live-diana.json`, `evidence/exit-vault-live-diana-2.json` and `evidence/ONCHAIN-fast-exits.md`: `node scripts/fastexit-live.mjs
 deploy | fund | request | attest | front | pay | sweep | report` (not in `bergwacht`'s own CLI; the
 relayer step is `src/exit-live.mjs`, tested offline against a fake chain in `test/exit-live.test.mjs`).
 Honest scope: two exits, a quorum made of our own two keys (auditor and EVM settler), the relayer is a script (not a VPS service).

@@ -3,8 +3,8 @@
 ### Cycle 1: through the LP account (`bergwacht fastexit` + `bergwacht lp`), `bergwacht-1`, 2026-12-01
 
 The user's L2 withdrawal goes to the LP's address; the LP pays the user at once; after the batch is
-final the LP executes the withdrawal and so recovers what it advanced. Each step is a transaction
-listed in the table above.
+final the LP executes the withdrawal and so recovers what it advanced. Each step is
+its own on-chain transaction.
 
 | Step | When (UTC) | Tx |
 |---|---|---|
