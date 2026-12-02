@@ -140,9 +140,10 @@ test("parseSubmissions: sequencer, anchor (same layer, height and index only), i
     submitTx({ height: 110, index: 1, sequencer: WATCHER, anchored: false, start: 2, end: 5 }),
     { ...submitTx({ height: 120, index: 2 }), events: submitTx({ height: 120, index: 2 }).events.map((e) => (e.type === "state_anchored" ? { ...e, attributes: attrs({ layer_id: "other", layer_height: 2, main_chain_height: 120 }) } : e)) },
     submitTx({ height: 130, index: 3, rollup: "elsewhere" }),
+    { ...submitTx({ height: 140, index: 4 }), events: submitTx({ height: 140, index: 4 }).events.map((e) => (e.type === "state_anchored" ? { ...e, attributes: attrs({ layer_id: "r-1", layer_height: 4, main_chain_height: 139 }) } : e)) },
   ], "r-1");
   assert.deepEqual(s.map((x) => [x.index, x.submittedAt, x.sequencer, x.anchored, x.inboxStart, x.inboxEnd]), [
-    [0, 100, OPERATOR, true, 0, 2], [1, 110, WATCHER, false, 2, 5], [2, 120, OPERATOR, false, 0, 2],
+    [0, 100, OPERATOR, true, 0, 2], [1, 110, WATCHER, false, 2, 5], [2, 120, OPERATOR, false, 0, 2], [4, 140, OPERATOR, false, 0, 2],
   ]);
   assert.equal(s[1].stateRoot, "01".repeat(32));
 });

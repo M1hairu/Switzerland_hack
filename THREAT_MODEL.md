@@ -279,7 +279,9 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   submitter. Then `watch --takeover 30`, with the operator idle, submitted batch 4 on its own
   (`24269A4E…`, `media/captures/17-escape.txt`). Its replay verified both. Later the persistent
   watchtower (`watch --subscribe --takeover 60`) batched posts #23–#24 the same way as batch 6
-  (`894C0114…`, `media/captures/28-escape-live.txt`).
+  (`894C0114…`, `media/captures/28-escape-live.txt`), and posts #25–#29 as batch 7 (`AD8520E6…`,
+  submitted at height 11111589, `finalized_at` 11114050). All four watcher batches are unanchored;
+  the public dashboard marks each batch anchored / unanchored from the chain's `state_anchored` events.
 - **Why it grants no extra power:** a watchtower batch is an ordinary batch: anyone can challenge
   it for a full window and the watchtower's bond is slashed if it is wrong.
 - **Residual:** whoever takes over needs 1,000 QOR of bond and pays fees; it never takes over
