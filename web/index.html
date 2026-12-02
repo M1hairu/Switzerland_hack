@@ -22,6 +22,9 @@
 
   /* ── header: a strip of the ridge with the five beacons, HUD over it ─────────────────────── */
   /* The HUD svg uses xMaxYMax slice = the same crop as background cover + right bottom, so the rings sit on the fires. */
+  .go { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 22px; font: 500 13px/1.4 var(--mono, monospace); letter-spacing: .04em; position: relative; z-index: 2; }
+  .go a { color: #E8B04B; text-decoration: none; border-bottom: 1px solid rgba(232,176,75,.35); }
+  .go a:hover { border-bottom-color: #E8B04B; }
   .strip { position: relative; height: clamp(220px, 15.625vw, 340px); overflow: hidden;
     background: url(ridge-strip.jpg) right bottom / cover no-repeat var(--night); }
   .strip::before { content: ""; position: absolute; inset: 0; background:
@@ -185,6 +188,7 @@
       <h1>Bergwacht</h1>
     </div>
     <div class="sub">Post-quantum payment rollup on QoreChain · public settlement, sealed instructions, always-on watchtower</div>
+    <div class="go"><a href="/video/bergwacht-demo.mp4">▶ Watch the 3-minute demo</a><a href="/verify.html">Verify a receipt, ticket or proof bundle</a><a href="https://github.com/M1hairu/Switzerland_hack">Code and evidence</a></div>
   </div>
 </header>
 <div class="ruler" aria-hidden="true"></div>

@@ -64,17 +64,19 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--n
 
 <section class="card" id="fraud">
   <div class="photo"></div><div class="veil"></div>
-  <div class="kicker up">04 · <b>Fraud on the live testnet</b> · evidence/ONCHAIN.md</div>
-  <h2 class="s1 up" style="--d:.3s">We published three batches with a deliberately wrong root.</h2>
-  <div class="s2 up" style="--d:2.2s">Three different independent watchtowers proved them wrong within one or two blocks; the chain rejected each and slashed <span class="n g">1,000 QOR</span> of our bond each time.</div>
-  <div class="s3 up" style="--d:5.6s">Our own watchtower re-executed every one and reached the same verdict.</div>
+  <div class="kicker up">04 · <b>Fraud drills on the live testnet</b> · evidence/ONCHAIN.md</div>
+  <h2 class="s1 up" style="--d:.3s">We published four batches with a deliberately wrong root.</h2>
+  <div class="s2 up" style="--d:2.2s">Each was proved wrong on chain, rejected, and <span class="n g">1,000 QOR</span> of our bond slashed. Batches 1, 2, 5: outside watchtowers got there first.</div>
+  <div class="s3 up" style="--d:5.4s">Batch 8: the wrong root and <b>our</b> watchtower’s fraud proof in one transaction. Upheld.</div>
   <svg viewBox="0 0 1920 1080" fill="none" class="up" style="--d:1s">
-    <polyline points="1390,640 1550,600 1710,560" stroke="rgba(232,176,75,.55)" stroke-width="1" stroke-dasharray="2 7"/>
-    <g stroke="#E8B04B" stroke-width="1.2"><circle cx="1390" cy="640" r="9"/><circle cx="1550" cy="600" r="9"/><circle cx="1710" cy="560" r="9"/></g>
+    <polyline points="1310,660 1450,620 1590,580 1730,540" stroke="rgba(232,176,75,.55)" stroke-width="1" stroke-dasharray="2 7"/>
+    <g stroke="#E8B04B" stroke-width="1.2"><circle cx="1310" cy="660" r="9"/><circle cx="1450" cy="620" r="9"/><circle cx="1590" cy="580" r="9"/></g>
+    <circle cx="1730" cy="540" r="11" fill="#E8B04B"/>
   </svg>
-  <div class="lbl up" style="left:1350px;top:664px;--d:1.2s"><b>batch 1</b>watcher I<br>+2 blocks</div>
-  <div class="lbl up" style="left:1510px;top:624px;--d:1.4s"><b>batch 2</b>watcher II<br>+1 block</div>
-  <div class="lbl up" style="left:1670px;top:584px;--d:1.6s"><b>batch 5</b>watcher III<br>+1 block</div>
+  <div class="lbl up" style="left:1270px;top:684px;--d:1.2s"><b>batch 1</b>watcher I<br>+2 blocks</div>
+  <div class="lbl up" style="left:1410px;top:644px;--d:1.4s"><b>batch 2</b>watcher II<br>+1 block</div>
+  <div class="lbl up" style="left:1550px;top:604px;--d:1.6s"><b>batch 5</b>watcher III<br>+1 block</div>
+  <div class="lbl up" style="left:1690px;top:566px;--d:1.8s"><b>batch 8</b>our watchtower<br>same tx</div>
   <div class="ruler"></div>
 </section>
 
@@ -84,8 +86,8 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--n
   <h2 class="up" style="--d:.2s">Bergwacht</h2>
   <div class="sub up" style="--d:.6s">A post-quantum payment rollup with a watch on every peak.</div>
   <dl>
-    <div class="up" style="--d:1.2s"><dt>bergwacht.5-129-231-165.sslip.io</dt><dd>the live dashboard</dd></div>
-    <div class="up" style="--d:1.7s"><dt>bergwacht.5-129-231-165.sslip.io/verify.html</dt><dd>check a receipt or a ticket yourself, in the browser</dd></div>
+    <div class="up" style="--d:1.2s"><dt>bergwacht.nedovost.org</dt><dd>the live dashboard</dd></div>
+    <div class="up" style="--d:1.7s"><dt>bergwacht.nedovost.org/verify.html</dt><dd>check a receipt, a ticket or a proof bundle yourself, in the browser</dd></div>
     <div class="up" style="--d:2.2s"><dt>github.com/M1hairu/Switzerland_hack</dt><dd>code, tests, evidence</dd></div>
   </dl>
   <div class="track up" style="--d:2.8s">Build Before Q-Day · <b>Protocol Builders</b></div>

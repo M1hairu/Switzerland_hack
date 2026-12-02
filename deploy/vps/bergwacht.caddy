@@ -1,6 +1,6 @@
 # ~/etc/bergwacht.caddy — Bergwacht public dashboard + network board (M1hairu/Switzerland_hack, #149).
 # Caddyfile: import /home/takopi/etc/bergwacht.caddy
-bergwacht.5-129-231-165.sslip.io {
+bergwacht.5-129-231-165.sslip.io, bergwacht.nedovost.org {
 	log {
 		output file /home/takopi/logs/caddy/bergwacht.access.log {
 			roll_size 20MiB
@@ -17,6 +17,12 @@ bergwacht.5-129-231-165.sslip.io {
 		X-Content-Type-Options nosniff
 		Referrer-Policy no-referrer
 		-Server
+	}
+	# the demo video (#224): files copied here by hand, not from the repo
+	handle_path /video/* {
+		root * /home/takopi/.local/share/bergwacht-site/video
+		header Cache-Control "public, max-age=3600"
+		file_server
 	}
 	reverse_proxy 127.0.0.1:8787
 }

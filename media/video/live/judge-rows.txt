@@ -1,0 +1,8 @@
+PASS              1. Final batches with anchor records
+PASS              2. Withdrawal
+PASS              3. Verified settlement receipt receipt-bergwacht-
+PASS              4. Watchtower
+batch 8: chain 4bf62882…1923849a != honest 4bf62882…1923849b, honest root = resubmission tx 56A2FA34FF…, challenge tx 4BEAC716B8C3DAF3C589EBBC52A4D582670DCC1B7655C89391706ADDE717E7DE (OUR watchtower)
+PASS              5. ML-KEM data protection
+PASS              6. Threat model
+chain: 6 PASS, 0 skipped (offline), 0 FAIL | file: 0 present, 0 FAIL
