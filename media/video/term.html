@@ -1,0 +1,98 @@
+<!doctype html>
+<!-- Animated terminal for the demo video (#154), 1920×1080, brand identity (web/brand.css).
+     It types a command at human speed and streams REAL output line by line. It invents nothing:
+     media/video/record.mjs reads the capture file (media/captures/*.txt or media/video/live/*.txt)
+     and calls window.play({ steps: [{ note, cmd, out }] }); `out` is the file's text, ANSI colours
+     included. The only edit: explorer links are shortened to "tx 1234abcd…89ef0123" to fit 1080p. -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../web/brand.css">
+<style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--night)}
+body{background:radial-gradient(1400px 700px at 70% 0%,rgba(30,44,78,.35),transparent 70%),var(--night)}
+.win{position:absolute;left:120px;right:120px;top:72px;height:780px;border:1px solid var(--hair);background:rgba(4,6,12,.72);
+  box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.bar{height:54px;display:flex;align-items:center;gap:16px;padding:0 30px;border-bottom:1px solid var(--hair);
+  font:400 18px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--silver)}
+.bar svg{width:24px;height:24px}
+.bar .r{margin-left:auto;color:var(--silver-dim)}
+.bar b{color:var(--parchment);font-weight:600}
+.body{position:absolute;left:0;right:0;top:55px;bottom:0;overflow:hidden;padding:26px 38px}
+.scroll{transition:transform .7s cubic-bezier(.3,.1,.2,1)}
+.ln{font:400 27px/1.42 var(--mono);color:var(--parchment);white-space:pre-wrap;word-break:break-word;min-height:1.42em}
+.ln.note{color:var(--silver-dim);font-style:normal}
+.ln.cmd{margin-top:14px}
+.ln.cmd:first-child,.note+.cmd{margin-top:0}
+.note{margin-top:22px}.note:first-child{margin-top:0}
+.ps{color:var(--gold);font-weight:600}
+.typed{color:var(--parchment);font-weight:600}
+.cur{display:inline-block;width:.6em;height:1.15em;vertical-align:-.2em;background:rgba(236,230,216,.75);margin-left:1px}
+.cur.blink{animation:blink 1.05s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.out{opacity:0;transform:translateY(4px);transition:opacity .28s ease,transform .28s ease}
+.out.in{opacity:1;transform:none}
+/* ANSI, mapped onto the brand: success = the one gold, failure/alert = coral, dim = silver */
+.a1{font-weight:600;color:#f6f1e6}.a2{color:var(--silver-dim)}.a32{color:var(--gold)}.a31{color:var(--coral)}.a33{color:var(--coral)}.a36{color:#aebbd0}
+</style></head><body>
+<div class="win">
+  <div class="bar">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="#ece6d8" stroke-width="1.6" stroke-linecap="square"/><circle cx="12.5" cy="7" r="1.9" fill="#E8B04B"/></svg>
+    <b>bergwacht</b><span id="title">cli</span><span class="r" id="right">qorechain-diana · testnet</span>
+  </div>
+  <div class="body"><div class="scroll" id="scroll"></div></div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+const tidy = (s) => s.replace(/https:\/\/explore\.qore\.network\/[\w-]+\/tx\/([0-9A-Fa-f]{8})[0-9A-Fa-f]+([0-9A-Fa-f]{8})/g, "tx $1…$2");
+/** One line of ANSI text → HTML spans (bold, dim, red, green, yellow, cyan). */
+function ansi(line) {
+  let out = "", open = 0;
+  for (const part of tidy(line).split(/(\x1b\[[0-9;]*m)/)) {
+    const m = /^\x1b\[([0-9;]*)m$/.exec(part);
+    if (!m) { out += esc(part); continue; }
+    if (m[1] === "0" || m[1] === "") { out += "</span>".repeat(open); open = 0; continue; }
+    for (const c of m[1].split(";")) if (["1", "2", "31", "32", "33", "36"].includes(c)) { out += `<span class="a${c}">`; open++; }
+  }
+  return out + "</span>".repeat(open);
+}
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const add = (cls, html = "") => { const d = document.createElement("div"); d.className = "ln " + cls; d.innerHTML = html; $("scroll").appendChild(d); follow(); return d; };
+function follow() {
+  const box = document.querySelector(".body"), s = $("scroll");
+  const over = s.scrollHeight - (box.clientHeight - 52);
+  s.style.transform = over > 0 ? `translateY(${-over}px)` : "none";
+}
+window.play = async function ({ title, right, steps, cps = 17 }) {
+  if (title) $("title").textContent = title;
+  if (right) $("right").textContent = right;
+  for (const st of steps) {
+    if (st.note) { const n = add("note", "# " + esc(st.note)); await sleep(st.noteWait ?? 350); }
+    const line = add("cmd", `<span class="ps">$ </span><span class="typed"></span><span class="cur blink"></span>`);
+    const typed = line.querySelector(".typed"), cur = line.querySelector(".cur");
+    await sleep(st.before ?? 500);
+    cur.classList.remove("blink");
+    for (const ch of st.cmd) {
+      typed.textContent += ch;
+      follow();
+      const base = 1000 / (st.cps ?? cps);
+      await sleep(base * (0.55 + rnd() * 0.9) + (ch === " " ? base * 0.5 : 0));
+    }
+    cur.classList.add("blink");
+    await sleep(st.enter ?? 380);
+    cur.remove();
+    await sleep(st.think ?? 420);
+    const lines = st.out.replace(/\n+$/, "").split("\n");
+    for (const l of lines) {
+      const d = add("out", ansi(l));
+      requestAnimationFrame(() => d.classList.add("in"));
+      await sleep(st.lineMs ?? 110);
+    }
+    await sleep(st.after ?? 700);
+  }
+  add("cmd", `<span class="ps">$ </span><span class="cur blink"></span>`);
+  return true;
+};
+</script>
+</body></html>

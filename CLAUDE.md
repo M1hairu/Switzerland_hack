@@ -17,6 +17,8 @@ The same process our team runs at every hackathon, ported here in #13.
 - **Take before you touch.** `bash scripts/issues.sh take <N> [topic]` assigns you, comments
   `▶ taken`, and opens `.claude/worktrees/<N>-<topic>` on branch `worktree-<N>-<topic>`. All work
   happens there; the main checkout stays on `main` and is never edited.
+  The worktree's `node_modules` is a symlink to the main checkout's: never `npm ci` / `npm install`
+  inside a worktree (the hook refuses it, #184); install once in the main checkout.
 - **Enforced, not asked.** `.claude/hooks/check-issue.sh` (PreToolUse) refuses Edit/Write and
   `git commit` / `git push` outside the worktree of an open issue assigned to you;
   `.githooks/pre-commit` and `pre-push` do the same for humans (`npm run setup` once).
