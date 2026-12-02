@@ -161,3 +161,16 @@ test("batchCounts: final, pending and rejected by status", () => {
   const rows = ["finalized", "BATCH_STATUS_FINALIZED", "submitted", "challenged", "rejected", "BATCH_STATUS_REJECTED"].map((status) => ({ status }));
   assert.deepEqual(batchCounts(rows), { final: 2, pending: 2, rejected: 2 });
 });
+
+test("parseSubmissions (#217): a MsgSubmitBatch wrapped in authz MsgExec is still read (sequencer, root)", () => {
+  const plain = submitTx({ height: 150, index: 8, start: 29, end: 31 });
+  const inner = plain.tx.body.messages[0];
+  const wrapped = { ...plain, tx: { body: { messages: [
+    { "@type": "/cosmos.authz.v1beta1.MsgExec", grantee: WATCHER, msgs: [inner] },
+    { "@type": "/qorechain.rdk.v1.MsgChallengeBatch", challenger: WATCHER, rollup_id: "r-1", batch_index: "8" },
+  ] } } };
+  const [s] = parseSubmissions([wrapped], "r-1");
+  assert.equal(s.sequencer, OPERATOR);
+  assert.equal(s.stateRoot, "08".repeat(32));
+  assert.deepEqual([s.inboxStart, s.inboxEnd, s.posts], [29, 31, 2]);
+});
