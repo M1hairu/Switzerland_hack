@@ -44,3 +44,31 @@ test("the card's Description and How it's made are in SUBMISSION as pasted", () 
   assert.ok(made.includes("20 threats (T1-T20)"));
   assert.doesNotMatch(made, /11 threats/);
 });
+
+// #326 review: the card's numbers come from the evidence files, not from memory.
+test("the card's network-board number matches the snapshot and does not call our own batches 'other'", () => {
+  const board = JSON.parse(readFileSync(join(root, "evidence/network-board.json"), "utf8"));
+  const rows = board.rows.filter((r) => typeof r.batches === "number");
+  const all = rows.reduce((s, r) => s + r.verified, 0);
+  const others = rows.filter((r) => r.rollup !== "bergwacht-1").reduce((s, r) => s + r.verified, 0);
+  const description = fenceAfter("Description (as on the card)");
+  const m = description.match(/re-executed (\d+) batches( of other)?/);
+  assert.ok(m, "the Description quotes the board");
+  assert.equal(Number(m[1]), m[2] ? others : all, m[0]);
+});
+
+test("the card says batch 3 was submitted by hand, as README and T18 do", () => {
+  assert.match(fenceAfter("Description (as on the card)"), /batch 3 by hand/);
+});
+
+test("the card's threat count is THREAT_MODEL's own", () => {
+  const n = (readFileSync(join(root, "THREAT_MODEL.md"), "utf8").match(/^### T\d+\. /gm) ?? []).length;
+  assert.ok(fenceAfter("How it's made (as on the card)").includes(`${n} threats (T1-T${n})`), `${n} threats`);
+});
+
+test("every pasted address is one of ours: it has a row in the address table", () => {
+  const table = sub.slice(sub.indexOf("| Address | Role |"));
+  for (const a of fenceAfter("Testnet addresses").split("\n").map((l) => l.trim()).filter(Boolean)) {
+    assert.ok(table.includes(`| \`${a}\` |`), a);
+  }
+});
