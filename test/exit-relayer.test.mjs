@@ -82,6 +82,15 @@ test("vault mirror: one signature of two is NotEnoughSigners; signers out of ord
   const { mirror, args } = await mirrorFixture();
   await assert.rejects(mirror.front(args.exit, args.signers.slice(0, 1), args.sigs.slice(0, 1), NOW), code("NotEnoughSigners"));
   await assert.rejects(mirror.front(args.exit, [...args.signers].reverse(), [...args.sigs].reverse(), NOW), code("SignersNotAscending"));
+  // one member counted twice must not meet a 2-of-2 threshold (contract: `<=`, not `<`)
+  await assert.rejects(mirror.front(args.exit, [args.signers[0], args.signers[0]], [args.sigs[0], args.sigs[0]], NOW), code("SignersNotAscending"));
+});
+
+test("vault mirror: every signature is checked, not only the first", async () => {
+  const { mirror, args } = await mirrorFixture();
+  const bad = Uint8Array.from(args.sigs[1]);
+  bad[0] ^= 1;
+  await assert.rejects(mirror.front(args.exit, args.signers, [args.sigs[0], bad], NOW), code("BadSignature"));
 });
 
 test("vault mirror: a signature for another payout, amount or a stale deadline is refused", async () => {
