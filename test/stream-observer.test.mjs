@@ -109,7 +109,8 @@ test("duplicate or conflicting entries mark the stream dirty: fallback until res
 
 test("a batch that does not start at the verified checkpoint falls back", async () => {
   const w = world(); const o = mk(w);
-  o.reseed({ batchIndex: -1, height: 0, inboxEnd: 1, ledger: new QledgerLedger(), links: new Map() });
+  o.reseed({ batchIndex: 0, height: 200, inboxEnd: 2, ledger: new QledgerLedger(), links: new Map() }); // checkpoint is behind batch 1's start (3)
   o.ingest(w.posts);
-  assert.equal((await o.onBatchEvent(ev(0, 200))).kind, "fallback");
+  const r = await o.onBatchEvent(ev(1, 210));
+  assert.equal(r.kind, "fallback"); assert.match(r.reason, /checkpoint/);
 });
