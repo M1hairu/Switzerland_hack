@@ -17,7 +17,7 @@ import {
   signQledgerTx, encodeQledgerTx, postRollupDataMsg, qledgerWithdrawalProof, bech32ToHex, hexToBech32, bytesToHex,
   pqcKeypairFromEnv,
 } from "@qorechain/rdk";
-import { DIR, CHAIN, EXPLORER, rdk, rest, loadAccount, l2Keys, connect, check, waitBlocks, log, short, qor } from "../src/lib.mjs";
+import { DIR, CHAIN, explorerTx, rdk, rest, loadAccount, l2Keys, connect, check, waitBlocks, log, short, qor } from "../src/lib.mjs";
 import { settler, saveSettler, openWindow, walletFor, publicClient, ARTIFACT_EXIT } from "../src/evm.mjs";
 import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal } from "../src/watchtower.mjs";
@@ -62,7 +62,7 @@ async function evmCall(fn, args, { gas = 4_000_000n, maxTxs = 2 } = {}) {
   const { st, address, abi } = await vaultCtx();
   await publicClient.simulateContract({ address, abi, functionName: fn, args, account: st.evm });
   const h = await openWindow(st, { blocks: 300, maxTxs, maxValueUqor: 3_000_000, allowedTargets: [address] });
-  console.log(`  ok  scoped EVM window (only ${short(address)})  ${EXPLORER}${h}`);
+  console.log(`  ok  scoped EVM window (only ${short(address)})  ${explorerTx(h)}`);
   log({ kind: "tx", what: `open scoped EVM window (only ${address}, ${maxTxs} txs)`, hash: h });
   await waitBlocks(3);
   const hash = await walletFor(st).writeContract({ address, abi, functionName: fn, args, gas });
@@ -90,7 +90,7 @@ const cmds = {
     const q = await quorumKeys();
     const members = q.map((m) => m.member);
     const h = await openWindow(st, { blocks: 300, maxTxs: 1, maxValueUqor: 3_000_000 });
-    console.log(`  ok  EVM window for the deploy  ${EXPLORER}${h}`);
+    console.log(`  ok  EVM window for the deploy  ${explorerTx(h)}`);
     log({ kind: "tx", what: "open EVM window for the vault deploy (hybrid-signed, 1 tx)", hash: h });
     await waitBlocks(3);
     const hash = await walletFor(st).deployContract({ abi: art.abi, bytecode: art.bytecode, args: [CHAIN, ROLLUP, members, 2n, getAddress(st.evm), FEE_BPS], gas: 8_000_000n });
@@ -233,7 +233,7 @@ const cmds = {
     const { address, abi } = await vaultCtx();
     const rd = (functionName, args = []) => publicClient.readContract({ address, abi, functionName, args });
     const b = await rest.getBatch(ROLLUP, s.batchIndex);
-    const ev = (t) => (t ? `${EXPLORER}${t.replace(/^0x/, "")}` : undefined);
+    const ev = (t) => (t ? explorerTx(t.replace(/^0x/, "")) : undefined);
     const out = {
       what: "automated fast exit on qorechain-diana: BergwachtExitVault fronts a withdrawal before batch finality, the normal withdrawal lands after finality, one sweep repays the LP advance (#261)",
       rollup: ROLLUP, vault: address, quorum: s.members, threshold: s.threshold, lp: s.lp, feeBps: s.feeBps,

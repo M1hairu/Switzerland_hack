@@ -13,7 +13,7 @@ const TAPE = path.join(ROOT, "scripts/demo-tape.sh");
 const VIDEO = path.join(ROOT, "docs/VIDEO.md");
 
 // Every CLI subcommand is either read-only (allowed on the tape) or sends / writes something.
-const READ_ONLY = ["peek", "status", "check-ticket", "verify", "check-settlement", "rf", "rollups"];
+const READ_ONLY = ["peek", "status", "history", "check-ticket", "verify", "check-settlement", "rf", "rollups"];
 const WRITES = [
   "init", "balances", "fund", "keys", "create", "deposit", "pay", "fastexit", "lp", "exit", "batch", "withdraw",
   "receipt", "audit", "watch", "board", "cheat", "disclose", "rotate", "evm-setup", "deploy", "settle", "prove",

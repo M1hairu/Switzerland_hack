@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
-import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
+import { createRdkClient, RestClient } from "@qorechain/rdk";
+import { fixtureFetch, load } from "./fixtures/web-verify/fetch-fixture.mjs";
+import { checkFinalAnchors, CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
 
 const H = "1506DF0148".padEnd(64, "A");
 const WD = "/qorechain.rdk.v1.MsgExecuteWithdrawal";
@@ -14,8 +16,8 @@ const txBody = ({ code = 0, messages = [{ "@type": WD, rollup_id: "bergwacht-1",
   ({ tx: { body: { messages } }, tx_response: { height: "12345", txhash: H, code } });
 const opts = (body) => ({ fetch: async () => ({ ok: true, status: 200, json: async () => body }), base: "http://x", rollupId: "bergwacht-1", index: 0 });
 
-const md = `| 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup | [1506DF0148…](https://explore.qore.network/qorechain-diana/tx/${H}) |\n` +
-  `| x | watcher withdraws #1: 0.3 QOR | [8EFB…](https://explore.qore.network/qorechain-diana/tx/${"B".repeat(64)}) |`;
+const md = `| 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup | [1506DF0148…](https://explore.qore.network/tx/${H}?network=testnet) |\n` +
+  `| x | watcher withdraws #1: 0.3 QOR | [8EFB…](https://explore.qore.network/tx/${"B".repeat(64)}?network=testnet) |`;
 
 test("every check has a kind of chain or file; 4 and 6 read the chain (#207)", () => {
   for (let i = 1; i <= 6; i++) assert.match(CHECK_KINDS[i], /^(chain|file)$/);
@@ -106,6 +108,54 @@ test("a chain check that failed only because the transport failed counts as skip
   const file = { kind: "file", pass: false, detail: "x" };
   assert.deepEqual(transportSkip(file, true), file);
   assert.equal(exitCode([s]), 3);
+});
+
+// Row 1 uses the recorded Diana batch, creator key and anchor signature.
+const anchorPath = "/qorechain/multilayer/v1/anchors/bergwacht-1";
+const anchorFixture = load(new URL("./fixtures/web-verify/chain.json.gz", import.meta.url));
+const anchorNetwork = createRdkClient({ network: "testnet" }).network;
+
+function anchorClient(change) {
+  const response = structuredClone(anchorFixture[anchorPath]);
+  response.body.anchors = response.body.anchors.filter((a) => Number(a.layer_height) === 0);
+  change?.(response);
+  const rest = new RestClient(anchorNetwork.endpoints.rest, { fetch: fixtureFetch({ ...anchorFixture, [anchorPath]: response }) });
+  rest.listBatches = async (id) => {
+    const batch = await rest.getBatch(id, 0);
+    return [batch, { ...batch, batchIndex: 3 }];
+  };
+  return { network: anchorNetwork, rest };
+}
+
+test("row 1 verifies the exact creator anchor and counts a same-root final batch without an anchor", async () => {
+  assert.match(await checkFinalAnchors("bergwacht-1", anchorClient()), /1 verified anchor.*1 final batch.*without/);
+});
+
+test("row 1 fails if no final batch has an anchor", async () => {
+  const client = anchorClient((response) => { response.body.anchors = []; });
+  await assert.rejects(checkFinalAnchors("bergwacht-1", client), /no verified creator anchors/);
+});
+
+test("row 1 refuses an anchor for the right index with a different root", async () => {
+  const client = anchorClient((response) => { response.body.anchors[0].state_root = "ff".repeat(32); });
+  await assert.rejects(checkFinalAnchors("bergwacht-1", client), /batch 0.*root/);
+});
+
+test("row 1 refuses an invalid creator signature", async () => {
+  const client = anchorClient((response) => {
+    const anchor = response.body.anchors[0];
+    const signature = Buffer.from(anchor.pqc_aggregate_signature, "base64");
+    signature[0] ^= 1;
+    anchor.pqc_aggregate_signature = signature.toString("base64");
+  });
+  await assert.rejects(checkFinalAnchors("bergwacht-1", client), /batch 0.*signature/);
+});
+
+test("row 1 is skipped if the anchor endpoint fails", async () => {
+  const client = anchorClient((response) => { response.status = 503; });
+  const result = await checkFinalAnchors("bergwacht-1", client);
+  assert.equal(result.skipped, true);
+  assert.match(result.detail, /NOT CHECKED/);
 });
 
 // ---- #207: rows 4 and 6 read the chain ----
@@ -226,7 +276,7 @@ const ADDR = { operator: "qor1op", ana: "qor1ana", ben: "qor1ben", watcher: "qor
 const hx = (c, n) => c.repeat(64).slice(0, 64).replace(/.$/, String(n));
 const onchainMd = `| Role | Address |\n|---|---|\n${Object.entries(ADDR).map(([r, a]) => `| ${r} | \`${a}\` |`).join("\n")}\n| settler (EVM, unified) | \`qor1set\` / \`0x41\` |\n\n## Transactions\n\n| When | What | Tx |\n|---|---|---|\n` +
   [["operator → auditor 3 QOR", "A", 1], ["auditor: register key", "B", 2], ["ana pays ben 0.75 QOR", "C", 3], ["ben withdraws #0: 0.25", "D", 4], ["watcher: register key", "E", 5], ["ana links wallet", "F", 6], ["LP pays fast exit", "9", 7], ["Q-Day drill: x", "-", 0]]
-    .map(([w, c, n]) => `| 2026-12-01 | ${w} | ${n ? `[${c}…](https://explore.qore.network/qorechain-diana/tx/${hx(c, n)})` : "–"} |`).join("\n");
+    .map(([w, c, n]) => `| 2026-12-01 | ${w} | ${n ? `[${c}…](https://explore.qore.network/tx/${hx(c, n)}?network=testnet)` : "–"} |`).join("\n");
 
 test("parseOnchain maps role names to addresses and keeps rows that start with a role and carry a tx", () => {
   const p = parseOnchain(onchainMd);
@@ -285,4 +335,51 @@ test("row 6: only sender/poster/from_address/creator count as signer; owner, wit
   for (const k of ["sender", "poster", "from_address", "creator"]) {
     assert.ok((await checkTxRows({ rows: picked, accounts, fetch: only((a) => ({ [k]: a })), base: "http://x" })).checked >= 5, k);
   }
+});
+
+// ---- #272: row 7, every batch submission carries a PQCHybridSignature ----
+import { checkHybridSigned } from "../src/judge-checks.mjs";
+
+const HS_PQC = "/qorechain.pqc.v1.PQCHybridSignature";
+const HS_OP = "qor1operator", HS_WT = "qor1watcher";
+const hsSig = Buffer.alloc(4627, 7).toString("base64");
+const hsTx = (n, { sequencer = HS_OP, ext = [{ "@type": HS_PQC, algorithm_id: 1, pqc_signature: hsSig }], wrap = false, rollup = "bergwacht-1" } = {}) => {
+  const submit = { "@type": "/qorechain.rdk.v1.MsgSubmitBatch", rollup_id: rollup, batch_index: String(n), sequencer };
+  return {
+    txhash: `H${n}`.padEnd(64, "0"), height: String(100 + n),
+    events: [{ type: "batch_submitted", attributes: [{ key: "rollup_id", value: rollup }, { key: "batch_index", value: String(n) }] }],
+    tx: { body: { messages: wrap ? [{ "@type": "/cosmos.authz.v1beta1.MsgExec", grantee: HS_WT, msgs: [submit] }] : [submit], extension_options: ext } },
+  };
+};
+const hsRest = (txs) => ({ searchTxs: async (q) => { assert.match(q, /batch_submitted\.rollup_id='bergwacht-1'/); return txs; } });
+const hsRun = (txs, extra = {}) => checkHybridSigned({ rest: hsRest(txs), rollupId: "bergwacht-1", roles: { [HS_OP]: "operator", [HS_WT]: "watcher" }, ...extra });
+
+test("row 7: all submissions hybrid-signed, counted by submitting role", async () => {
+  const r = await hsRun([hsTx(0), hsTx(1), hsTx(2, { sequencer: HS_WT }), hsTx(3, { wrap: true })]);
+  assert.equal(r, "4 of 4 batch submissions hybrid-signed (operator 3, watcher 1)");
+});
+
+test("row 7: a submission without the extension (or with an empty or wrong one) fails and names the tx", async () => {
+  for (const ext of [[], null, [{ "@type": "/other.Ext", pqc_signature: hsSig }], [{ "@type": HS_PQC, algorithm_id: 1, pqc_signature: "" }], [{ "@type": HS_PQC, algorithm_id: 1, pqc_signature: Buffer.alloc(2420, 7).toString("base64") }]]) {
+    await assert.rejects(hsRun([hsTx(0), hsTx(1, { ext })]), /1 of 2.*H1/s);
+  }
+});
+
+test("row 7: only this rollup's submissions count; none at all fails", async () => {
+  assert.equal(await hsRun([hsTx(0), hsTx(5, { rollup: "other-1", ext: [] })]), "1 of 1 batch submissions hybrid-signed (operator 1)");
+  await assert.rejects(hsRun([]), /no batch submission/);
+});
+
+test("row 7: an unreadable tx or a transport error is NOT CHECKED, never PASS", async () => {
+  const noTx = { ...hsTx(1), tx: undefined };
+  const r = await hsRun([hsTx(0), noTx]);
+  assert.equal(r.skipped, true);
+  assert.match(r.detail, /NOT CHECKED/);
+  const down = { searchTxs: async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }); } };
+  assert.equal((await checkHybridSigned({ rest: down, rollupId: "bergwacht-1", roles: {} })).skipped, true);
+  await assert.rejects(checkHybridSigned({ rest: { searchTxs: async () => { throw new Error("bad query"); } }, rollupId: "bergwacht-1", roles: {} }), /bad query/);
+});
+
+test("row 7: a tx that is not hybrid-signed outranks an unreadable one", async () => {
+  await assert.rejects(hsRun([hsTx(0, { ext: [] }), { ...hsTx(1), tx: undefined }]), /H0/);
 });

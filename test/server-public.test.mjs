@@ -109,6 +109,20 @@ test("static: index, verify.html, verify/*.mjs and extensionless /verify are ser
   assert.equal(mod.headers["x-content-type-options"], "nosniff");
 });
 
+test("#253 the public dashboard links to a served judge guide", async (t) => {
+  const server = await listen(createApp({ publicMode: true }));
+  t.after(() => server.close());
+  const port = server.address().port;
+  const dashboard = await req("/", { port });
+  assert.equal(dashboard.status, 200);
+  const link = dashboard.body.match(/href="(\/judge\.html)"/);
+  assert.ok(link, "the dashboard has a judge guide link");
+
+  const guide = await req(link[1], { port });
+  assert.equal(guide.status, 200);
+  assert.match(guide.headers["content-type"], /text\/html/);
+});
+
 test("static: traversal, dotfiles, symlinks out, unknown extensions and non-GET are refused", async () => {
   for (const p of [
     "/../secret.json", "/%2e%2e/secret.json", "/verify/..%2f..%2fsecret.json", "/verify/%2e%2e%2f%2e%2e%2fsecret.json",

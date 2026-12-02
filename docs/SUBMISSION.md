@@ -54,17 +54,17 @@ qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e
 
 | Address | Role | Proof (explorer) |
 |---|---|---|
-| `qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx` | operator: created `bergwacht-1`, submits anchored batches | [00EDCAED65…](https://explore.qore.network/qorechain-diana/tx/00EDCAED6514C77F6C7A1967F1B93EA558E84A46557D75E184A0BBC7E5602AD8) (MsgSend) |
-| `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x` | watcher: watchtower, escape-hatch batches, LP | [1031FDA907…](https://explore.qore.network/qorechain-diana/tx/1031FDA90703C581D0110E7383C5107F01C49E3DDA3AB7CCD2DD1F4250BAC498) (MsgSubmitBatch, batch 3) |
-| `qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4` | auditor: ML-KEM-1024 key, rotation drill | [1E37FFB9DF…](https://explore.qore.network/qorechain-diana/tx/1E37FFB9DFA1BE8C9052C23E3E2C4860C94AAE97F8708124C7C250951B7E96DB) (MsgRegisterKEMKey) |
-| `qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q` | ana: payer | [375D7F19E3…](https://explore.qore.network/qorechain-diana/tx/375D7F19E3CB67ACE15878A70EEF27931E3897E3FAD07CBFF0BEB04E1FF9F719) (MsgRegisterKEMKey) |
-| `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` | ben: payee | [00844077E8…](https://explore.qore.network/qorechain-diana/tx/00844077E8F3565A70F1829356B3A1F599F952D27F05BA10D06C8FF68FF02A16) (MsgRegisterKEMKey) |
-| `qor1gxqtj9am0xkzyjuvcweaecrdyhnjp6muwm7c6h` | EVM settler (unified with `0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C`) | [FDE04B6B8C…](https://explore.qore.network/qorechain-diana/tx/FDE04B6B8C2E1F6F8F3DE9689F81BE1B4E33E23C72B11275811C583C64F7EAA6) (MsgRegisterPQCKeyV2) |
-| `qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh` | teammate (to confirm): posts on `bergwacht-1` (shared mode) | [4E48826386…](https://explore.qore.network/qorechain-diana/tx/4E488263868EACEC504C907FE7600E463B78C591A5E6C56727D172A771EE5F6C) (MsgPostRollupData) |
-| `qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp` | teammate (to confirm): posts on `bergwacht-1` | [11E9AB4974…](https://explore.qore.network/qorechain-diana/tx/11E9AB49748E2A4F17942984C93E9FF09DBF24F4AC7F8D858375B42E84AC1D03) (MsgPostRollupData) |
-| `qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh` | teammate (to confirm): deposit into `bergwacht-1` | [ABA4A629C0…](https://explore.qore.network/qorechain-diana/tx/ABA4A629C05370B7B94078FE50CE677B5591F1E32687D66F7EC377289DEED55E) (MsgDepositToRollup) |
-| `qor1tnl4tx0tgvnr8grk8g09vs5el79jycwm3u7pcp` | teammate (to confirm): funded by `qor1ky88…` | [DD85C3EF2B…](https://explore.qore.network/qorechain-diana/tx/DD85C3EF2B15588876CDFD087FB172E91D25514977546B8C95FBE7CC07734FF5) (MsgRegisterPQCKeyV2) |
-| `qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e` | teammate (to confirm): funded by `qor1ky88…` | [A222A35203…](https://explore.qore.network/qorechain-diana/tx/A222A35203AE6ACF1B1EA9DB06B3132C250958FB40281920DD687BD671AA759C) (MsgRegisterPQCKeyV2) |
+| `qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx` | operator: created `bergwacht-1`, submits anchored batches | [00EDCAED65…](https://explore.qore.network/tx/00EDCAED6514C77F6C7A1967F1B93EA558E84A46557D75E184A0BBC7E5602AD8?network=testnet) (MsgSend) |
+| `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x` | watcher: watchtower, escape-hatch batches, LP | [1031FDA907…](https://explore.qore.network/tx/1031FDA90703C581D0110E7383C5107F01C49E3DDA3AB7CCD2DD1F4250BAC498?network=testnet) (MsgSubmitBatch, batch 3) |
+| `qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4` | auditor: ML-KEM-1024 key, rotation drill | [1E37FFB9DF…](https://explore.qore.network/tx/1E37FFB9DFA1BE8C9052C23E3E2C4860C94AAE97F8708124C7C250951B7E96DB?network=testnet) (MsgRegisterKEMKey) |
+| `qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q` | ana: payer | [375D7F19E3…](https://explore.qore.network/tx/375D7F19E3CB67ACE15878A70EEF27931E3897E3FAD07CBFF0BEB04E1FF9F719?network=testnet) (MsgRegisterKEMKey) |
+| `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` | ben: payee | [00844077E8…](https://explore.qore.network/tx/00844077E8F3565A70F1829356B3A1F599F952D27F05BA10D06C8FF68FF02A16?network=testnet) (MsgRegisterKEMKey) |
+| `qor1gxqtj9am0xkzyjuvcweaecrdyhnjp6muwm7c6h` | EVM settler (unified with `0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C`) | [FDE04B6B8C…](https://explore.qore.network/tx/FDE04B6B8C2E1F6F8F3DE9689F81BE1B4E33E23C72B11275811C583C64F7EAA6?network=testnet) (MsgRegisterPQCKeyV2) |
+| `qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh` | teammate (to confirm): posts on `bergwacht-1` (shared mode) | [4E48826386…](https://explore.qore.network/tx/4E488263868EACEC504C907FE7600E463B78C591A5E6C56727D172A771EE5F6C?network=testnet) (MsgPostRollupData) |
+| `qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp` | teammate (to confirm): posts on `bergwacht-1` | [11E9AB4974…](https://explore.qore.network/tx/11E9AB49748E2A4F17942984C93E9FF09DBF24F4AC7F8D858375B42E84AC1D03?network=testnet) (MsgPostRollupData) |
+| `qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh` | teammate (to confirm): deposit into `bergwacht-1` | [ABA4A629C0…](https://explore.qore.network/tx/ABA4A629C05370B7B94078FE50CE677B5591F1E32687D66F7EC377289DEED55E?network=testnet) (MsgDepositToRollup) |
+| `qor1tnl4tx0tgvnr8grk8g09vs5el79jycwm3u7pcp` | teammate (to confirm): funded by `qor1ky88…` | [DD85C3EF2B…](https://explore.qore.network/tx/DD85C3EF2B15588876CDFD087FB172E91D25514977546B8C95FBE7CC07734FF5?network=testnet) (MsgRegisterPQCKeyV2) |
+| `qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e` | teammate (to confirm): funded by `qor1ky88…` | [A222A35203…](https://explore.qore.network/tx/A222A35203AE6ACF1B1EA9DB06B3132C250958FB40281920DD687BD671AA759C?network=testnet) (MsgRegisterPQCKeyV2) |
 
 The teammate addresses come from the `bergwacht-1` inbox (posts #25–#29, heights
 11111522–11111537) and from the two transfers out of `qor1ky88…` (heights 11111481 and 11111484).
@@ -107,8 +107,10 @@ Live on testnet as `bergwacht-1`:
 
 - **Watchtower: detection.** It re-executes every batch from the chain; anyone can run it without
   keys. Our operator published three wrong roots on purpose (batches 1, 2 and 5). Watchtowers not
-  run by us got all three rejected 1–2 blocks after submission and the operator's bond slashed, and
-  our replay agreed 3 of 3 times (`evidence/ONCHAIN.md`).
+  run by us got all three rejected 1–2 blocks after
+  submission and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`).
+  That is proof, from accounts that are not ours, that every batch is publicly checkable; Qorva's board re-executed 13/13
+  batches of `bergwacht-1` on 2 Dec 2026, 20:29 UTC (`evidence/qorva-board-bergwacht-1.json`).
 - **Watchtower: proof.** Our own fraud proof was upheld once, for batch 8, in a drill we set up:
   the wrong root and our fraud proof went in one transaction (`4BEAC716…`; authz, signed by the
   watchtower alone), so nobody could land in between. The chain named our watchtower as challenger
@@ -135,10 +137,14 @@ Live on testnet as `bergwacht-1`:
   transfer and an inbox post. The inbox post was tried on the shared rollup `setoff-1`.
 - **EVM settlement contract.** It checks the batch anchor's ML-DSA-87 signature with the
   `pqcVerify` precompile.
-- **Network board.** It re-executes every based `qledger-v1` rollup on the testnet. Snapshot at
+- **Network board.** It re-executes every based `qledger-v1` rollup whose history the node still
+  serves (up to 6,000 posts): 15 of 21 based rollups in the snapshot. Snapshot at
   height 11114149 (2026-12-01 23:22 UTC, `evidence/network-board.json`): 23 rollups listed, 14 with
   batches, 378 batches re-executed with the chain's own roots, 0 fraud found; 8 rollups skipped
-  (2 not based, 5 with history pruned by the node, 1 over 6,000 posts). *(live:
+  (2 not based, 5 with history pruned by the node, 1 over 6,000 posts). "Fraud" counts standing
+  batches our replay disputes; batches the chain already rejected are not counted. The chain's batch listing hides rejected
+  batches; the per-row `rejected` field is the number our watchtower finds by probing the gaps and
+  past the last listed index (they are left out of `batches`, `verified` and `fraud`). *(live:
   `bergwacht board --compare evidence/network-board.json`)*
 
 A judge can check all of it in five minutes, read-only, with no keys: see "Judge in 5 minutes" in
@@ -156,7 +162,8 @@ the README.
   chain's accumulator.
 - **Cryptography.**
   - ML-KEM-1024 sealed envelopes, with the header bound as AES-GCM associated data.
-  - ML-DSA-44 for L2 accounts and the payer signature.
+  - ML-DSA-44 for L2 accounts. A payer signature on an instruction is optional: `bergwacht pay`
+    does not sign instructions; the signed form (one recipient) is covered by offline tests only.
   - ML-DSA-87 for batch anchors and every L1 transaction (hybrid with secp256k1).
   - All of it is listed in a CycloneDX 1.6 CBOM (`cbom.json`) that a test enforces.
 - **Built AI-native, with the process as code.**
@@ -172,7 +179,7 @@ the README.
 - **Tests.** *(live: `npm test`)* offline tests for sealing, binding, replay, the watchtower, the
   escape hatch, solvency and the CBOM. Mutation passes run on the process guard
   (`scripts/mutations.sh`, 12/12) and on the security code (`scripts/mutations-security.sh`, 20/20). The red-team runner
-  counts attacks, controls, static checks and model checks separately.
+  (`redteam/RESULTS.md` is a snapshot generated 1 Dec 2026, 23:18 UTC; rerun `node redteam/run.mjs`) counts attacks, controls, static checks and model checks separately.
 - **Honest limits.** These are stated in the repository (README, THREAT_MODEL residuals, code
   comments):
   - Batches submitted by the escape hatch carry no PQC anchor.

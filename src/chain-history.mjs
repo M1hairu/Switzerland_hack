@@ -57,7 +57,9 @@ export function parseRejections(txs, submissions, rollupId) {
       out.push({
         index, height, submittedAt: sub?.submittedAt ?? null, blocksAfter: sub ? height - sub.submittedAt : null,
         challenger: attr(ev, "challenger") ?? null, submitter: attr(ev, "submitter") ?? sub?.sequencer ?? null,
-        slashed: attr(ev, "slashed") ?? null, hash: tx.txhash ?? null, time: tx.timestamp ?? null,
+        slashed: attr(ev, "slashed") ?? null, reward: attr(ev, "challenger_reward") ?? null, burned: attr(ev, "burned") ?? null,
+        secondsAfter: sub?.time && tx.timestamp ? Math.round((Date.parse(tx.timestamp) - Date.parse(sub.time)) / 1000) : null,
+        hash: tx.txhash ?? null, time: tx.timestamp ?? null,
         stateRoot: sub?.stateRoot ?? null, posts: sub?.posts ?? null, inboxStart: sub?.inboxStart ?? null, inboxEnd: sub?.inboxEnd ?? null,
       });
     }
@@ -106,3 +108,19 @@ export function cachedHistory(rest, rollupId) {
 /** What invalidates the cached history: the inbox's consumed sequence and every listed batch's index, submission height and status. */
 export const historySignature = (consumedSequence, batches) =>
   `${consumedSequence}|${batches.map((b) => `${b.batchIndex}@${b.submittedAt}:${b.status}`).join(",")}`;
+
+/**
+ * One printable line per submission and per rejection, in chain order, for a keyless reader.
+ * `names` labels the two accounts we know (`watcher`, `operator` addresses); any other address is
+ * printed as it is on chain, never relabelled.
+ */
+export function historyLines({ submissions, rejections }, names = {}) {
+  const who = (a) => (a && a === names.operator ? "operator" : a && a === names.watcher ? "watcher" : a ?? "unknown");
+  const rows = [
+    ...submissions.map((s) => ({ at: s.submittedAt, order: 0, text:
+      `batch ${s.index}  block ${s.submittedAt}  ${s.time ?? "?"}  submitter ${who(s.sequencer)}  ${s.anchored ? "anchored" : "unanchored"}  inbox ${s.inboxStart ?? "?"}→${s.inboxEnd ?? "?"}  tx ${s.hash}` })),
+    ...rejections.map((r) => ({ at: r.height, order: 1, text:
+      `batch ${r.index} REJECTED  block ${r.height}  ${r.time ?? "?"}  ${r.blocksAfter ?? "?"} blocks / ${r.secondsAfter ?? "?"} s after submission  challenger ${who(r.challenger)}  reward ${r.reward ?? "?"}  burned ${r.burned ?? "?"}  slashed ${r.slashed ?? "?"}  tx ${r.hash}` })),
+  ];
+  return rows.sort((a, b) => a.at - b.at || a.order - b.order).map((r) => r.text);
+}

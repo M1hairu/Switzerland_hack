@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One command for judges: the six Protocol Builders requirements, each labelled chain or file.
+// One command for judges: the six Protocol Builders requirements plus row 7 (hybrid-signed batches), each labelled chain or file.
 // No key required for the chain reads; local evidence files and THREAT_MODEL.md are cross-checked.
 // Each check is tagged "chain" (read from the chain) or "file" (local files only). File checks print
 // "file present", never PASS (rows 4 and 6 read the chain since #207). Exit 0 clean, 1 if a check FAILs,
@@ -18,7 +18,7 @@ import { entriesBetween } from "../src/inbox.mjs";
 import { flipOneDigit } from "../src/verify-core.mjs";
 import { verifyReceiptDurable } from "../src/receipt.mjs";
 import { watchTransport, nodeAnswers } from "../src/check-status.mjs";
-import { CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
+import { checkFinalAnchors, CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx, checkRejections, parseOnchain, pickRows, checkTxRows, checkHybridSigned } from "../src/judge-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -77,20 +77,9 @@ const id = discoverRollup();
 
 console.log(c.b(`Bergwacht judge`) + c.d(`  ${id || "(no rollup in state)"} on ${CHAIN}\n`));
 
-await check("1. Final batches with anchor records (signature checks: verify / check-settlement)", "README", async () => {
+await check("1. Final batch anchor signatures", "chain: creator anchors", async () => {
   must(id, "no rollup id: run bergwacht create/use or set BERGWACHT_ROLLUP");
-  const batches = await rest.listBatches(id);
-  const finals = batches.filter((b) => isFinal(b.status));
-  must(finals.length > 0, "no final batches yet");
-  const anchors = await rdk.rest?.get?.(`/qorechain/multilayer/v1/anchors/${id}`).catch(() => null);
-  // Prefer REST multilayer; fall back to "batch exists with state root" + our receipt verify later.
-  let n = finals.length;
-  try {
-    const j = await fetch(`${rdk.network.endpoints.rest}/qorechain/multilayer/v1/anchors/${id}`).then((r) => r.json());
-    const list = j.anchors ?? j.anchor ?? [];
-    if (Array.isArray(list) && list.length) n = list.length;
-  } catch { /* ok */ }
-  return `${finals.length} final batch(es), ${n} anchor record(s) visible`;
+  return checkFinalAnchors(id, rdk);
 });
 
 await check("2. Withdrawal", "chain: withdrawal #0 tx", async () => {
@@ -198,6 +187,14 @@ await check("6. Threat model", "THREAT_MODEL.md", async () => {
   const r = await checkTxRows({ rows: picked, accounts, base: rdk.network.endpoints.rest });
   if (r.skipped) return { skipped: true, detail: "ONCHAIN.md txs not read" };
   return `THREAT_MODEL.md names the required terms; ${r.checked} ONCHAIN.md txs: code 0 and signed by the named account (${picked.map((p) => `${p.role} ${p.hash.slice(0, 6)}`).join(", ")})`;
+});
+
+await check("7. Hybrid-signed batches", "chain: every MsgSubmitBatch tx", async () => {
+  must(id, "no rollup id to read batch submissions for");
+  const onchainMd = path.join(EVIDENCE, "ONCHAIN.md");
+  const accounts = existsSync(onchainMd) ? parseOnchain(readFileSync(onchainMd, "utf8")).accounts : {};
+  const roles = Object.fromEntries(["operator", "watcher"].filter((r) => accounts[r]).map((r) => [accounts[r], r]));
+  return checkHybridSigned({ rest, rollupId: id, roles });
 });
 
 const failed = results.filter((r) => !r.pass);

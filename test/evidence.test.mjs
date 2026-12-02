@@ -76,7 +76,7 @@ test("an EVM row prints the full hash and says there is no EVM explorer (no inve
   for (const h of [DEPLOY, ATTEST]) {
     assert.ok(md.includes(h), "full 66-char hash present");
     assert.ok(!md.includes(`${h.slice(0, 18)}…`), "no truncation");
-    assert.ok(!md.includes(`](https://explore.qore.network/qorechain-diana/tx/${h}`), "no native-explorer link for an EVM hash");
+    assert.ok(!md.includes(`](https://explore.qore.network/tx/${h}`), "no native-explorer link for an EVM hash");
   }
   assert.match(md, /no EVM explorer/i);
 });
@@ -171,4 +171,13 @@ test("#261 onchainMarkdown: a hand-written fast-exit section survives regenerati
   assert.ok(md.includes("## Fast exits\n\nROW-F805"));
   assert.ok(md.indexOf("ROW-F805") < md.indexOf("## Verify yourself"));
   assert.ok(md.indexOf("TABLES") < md.indexOf("ROW-F805"));
+});
+
+test("fraud-upheld rows label every challenger as a watchtower not run by us, never by team (#263, #301)", () => {
+  const row = (challenger) => evidenceRows([{ t: "2026-12-01T20:17:16Z", kind: "fraud-upheld", index: 1, submittedAt: 10, height: 12, hash: "AB".repeat(32), challenger }])[0];
+  assert.match(row("qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5"), /challenger qor1ua2d…7qczvdj5 \(a watchtower not run by us\)/);
+  assert.match(row("qor1unknownunknownunknownunknownunknownunk"), /\(a watchtower not run by us\)/);
+  for (const a of ["qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5", "qor1ratyegj6gxuvdaqjzh7f7x2ufs5f5rgmpu79vw", "qor1v5npuskzymj2xsjk7hc5ft3w5c7mtwhyzv8fwp"]) {
+    assert.doesNotMatch(row(a), /wicketgate|team/i);
+  }
 });

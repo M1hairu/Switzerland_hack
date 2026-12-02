@@ -8,7 +8,7 @@ import { writeFileSync } from "node:fs";
 import { StargateClient } from "@cosmjs/stargate";
 import { resolveSignBytesVersion, fetchPqcStatus } from "@qorechain/sdk";
 import { createRdkRegistry, signerFromEnv, pqcKeypairFromEnv } from "@qorechain/rdk";
-import { CHAIN, EXPLORER, rdk, loadAccount } from "../src/lib.mjs";
+import { CHAIN, rdk, loadAccount } from "../src/lib.mjs";
 import { buildMultiSignerHybridTx } from "../src/atomic-drill.mjs";
 
 const REST = rdk.network.endpoints.rest;

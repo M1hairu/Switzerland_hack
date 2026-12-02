@@ -32,11 +32,11 @@
   },
   "txs": {
     "vaultDeploy": "0x7401cf9a8368095fbcc800c44517724e239840998d96aa6a7ef16a77888f4f2b",
-    "reserveFund": "https://explore.qore.network/qorechain-diana/tx/9474C62F37CF5BA468A2B143A02A65212616C4B7A72BBA6EBB470D977C6A3ADC",
-    "l2WithdrawalRequest": "https://explore.qore.network/qorechain-diana/tx/B35140DC17D1BB720A1182FBBF5F0D190EA26A25A1A135490BC7582467A6C2FD",
-    "attestations": "https://explore.qore.network/qorechain-diana/tx/5595A0898EA9477F8675176E78805738A24FB00C089A409EFD312A7FC5C404D3",
+    "reserveFund": "https://explore.qore.network/tx/9474C62F37CF5BA468A2B143A02A65212616C4B7A72BBA6EBB470D977C6A3ADC?network=testnet",
+    "l2WithdrawalRequest": "https://explore.qore.network/tx/B35140DC17D1BB720A1182FBBF5F0D190EA26A25A1A135490BC7582467A6C2FD?network=testnet",
+    "attestations": "https://explore.qore.network/tx/5595A0898EA9477F8675176E78805738A24FB00C089A409EFD312A7FC5C404D3?network=testnet",
     "front": "0xa56a0a34cde1eb76cbf0793046b0dc4cbc5f946f32ef4eb540f9c7cba97fba1f",
-    "withdrawalExecuted": "https://explore.qore.network/qorechain-diana/tx/B8F35FCDAF989DE7A2A03E1D46C2D33559C266ED04F1CFAE681C7ADECCF4A828",
+    "withdrawalExecuted": "https://explore.qore.network/tx/B8F35FCDAF989DE7A2A03E1D46C2D33559C266ED04F1CFAE681C7ADECCF4A828?network=testnet",
     "sweep": "0xdd51f1c0c226cc8269912f3227a08b9bfbbbbc343b835a18fdf7bc0b8eecaa69"
   },
   "gas": {

@@ -25,7 +25,7 @@ process.env.BERGWACHT_ROLLUP = "bergwacht-1";
 globalThis.fetch = fixtureFetch(load(path.join(ROOT, "test/fixtures/dash-truth/chain.json.gz")));
 
 const { createApp } = await import("../src/server.mjs");
-const { parseSubmissions, parseRejections, batchCounts } = await import("../src/chain-history.mjs");
+const { parseSubmissions, parseRejections, batchCounts, historyLines } = await import("../src/chain-history.mjs");
 
 const OPERATOR = "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx";
 const WATCHER = "qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x";
@@ -129,9 +129,9 @@ const submitTx = ({ height, index, sequencer = OPERATOR, anchored = true, start 
     { type: "batch_submitted", attributes: attrs({ rollup_id: rollup, batch_index: index }) },
   ],
 });
-const fraudTx = ({ height, index, challenger = "qor1chal", rollup = "r-1" }) => ({
+const fraudTx = ({ height, index, challenger = "qor1chal", rollup = "r-1", reward = true }) => ({
   height: String(height), txhash: `F${height}`, timestamp: "2026-12-01T20:01:00Z",
-  events: [{ type: "rdk_fraud_upheld", attributes: attrs({ rollup_id: rollup, batch_index: index, submitter: OPERATOR, challenger, slashed: "1000000000uqor" }) }],
+  events: [{ type: "rdk_fraud_upheld", attributes: attrs({ rollup_id: rollup, batch_index: index, submitter: OPERATOR, challenger, slashed: "1000000000uqor", ...(reward ? { challenger_reward: "500000000uqor", burned: "400000000uqor" } : {}) }) }],
 });
 
 test("parseSubmissions: sequencer, anchor (same layer, height and index only), inbox range, root as hex", () => {
@@ -174,4 +174,38 @@ test("parseSubmissions (#217): a MsgSubmitBatch wrapped in authz MsgExec is stil
   assert.equal(s.sequencer, OPERATOR);
   assert.equal(s.stateRoot, "08".repeat(32));
   assert.deepEqual([s.inboxStart, s.inboxEnd, s.posts], [29, 31, 2]);
+});
+
+test("parseRejections (#264): the challenger's reward and the burn as Diana attributes them, and the delay in seconds", () => {
+  const sub = submitTx({ height: 100, index: 1 });
+  sub.timestamp = "2026-12-01T20:00:56Z";
+  const subs = parseSubmissions([sub], "r-1");
+  const [r, none] = parseRejections([fraudTx({ height: 102, index: 1 }), fraudTx({ height: 103, index: 1, reward: false })], subs, "r-1");
+  assert.equal(r.reward, "500000000uqor");
+  assert.equal(r.burned, "400000000uqor");
+  assert.equal(r.secondsAfter, 4);
+  assert.equal(none.reward, null, "an event without the attribute: no reward made up");
+  assert.equal(none.burned, null);
+  const [orphan] = parseRejections([fraudTx({ height: 300, index: 9 })], subs, "r-1");
+  assert.equal(orphan.secondsAfter, null);
+});
+
+test("historyLines (#263/#264): who submitted, anchored or not, the inbox range, and each rejection with challenger, reward, burn and delay", () => {
+  const subs = parseSubmissions([
+    submitTx({ height: 100, index: 0 }),
+    submitTx({ height: 110, index: 1, sequencer: WATCHER, anchored: false, start: 2, end: 5 }),
+    submitTx({ height: 120, index: 2 }),
+  ], "r-1");
+  const rej = parseRejections([fraudTx({ height: 122, index: 2, challenger: WATCHER })], subs, "r-1");
+  const lines = historyLines({ submissions: subs, rejections: rej }, { watcher: WATCHER, operator: OPERATOR });
+  assert.equal(lines.length, 4);
+  assert.match(lines[0], /^batch 0 .*block 100 .*submitter operator .*anchored .*inbox 0→2 .*tx H100/);
+  assert.match(lines[1], /^batch 1 .*block 110 .*submitter watcher .*unanchored .*inbox 2→5 .*tx H110/);
+  assert.match(lines[2], /^batch 2 .*block 120 .*submitter operator .*\banchored\b/);
+  assert.doesNotMatch(lines[2], /unanchored/);
+  assert.match(lines[3], /^batch 2 REJECTED .*block 122 .*2 blocks .*challenger watcher .*reward 500000000uqor .*burned 400000000uqor .*slashed 1000000000uqor .*tx F122/);
+  // someone we do not know is named by address, never relabelled
+  const other = historyLines({ submissions: [], rejections: parseRejections([fraudTx({ height: 5, index: 3, challenger: "qor1stranger" })], [], "r-1") }, { watcher: WATCHER, operator: OPERATOR });
+  assert.match(other[0], /challenger qor1stranger/);
+  assert.doesNotMatch(other[0], /challenger (watcher|operator)/);
 });

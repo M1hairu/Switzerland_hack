@@ -136,18 +136,66 @@ test("checkSettlement: a failing key() read surfaces its error, not settled(null
   await assert.rejects(run(client), /rpc down/);
 });
 
-// ---- T16 residual (#156): attest is open and the last call wins; pinned until the AlreadyAttested redeploy ----
+// ---- T16 residual (#156) ----
 import { readFileSync } from "node:fs";
+import { anchorFinality } from "../src/settle.mjs";
 const CONTRACT_SRC = readFileSync(new URL("../contracts/BergwachtSettlement.sol", import.meta.url), "utf8");
 const CONTRACT_ABI = JSON.parse(readFileSync(new URL("../contracts/out/BergwachtSettlement.json", import.meta.url), "utf8")).abi;
 const attestBody = () => CONTRACT_SRC.slice(CONTRACT_SRC.indexOf("function attest("), CONTRACT_SRC.indexOf("// ---", CONTRACT_SRC.indexOf("function attest(")));
 
-// A source guard, not proof of on-chain behaviour: it reads the .sol text and the compiled ABI. The live proof is
-// `bergwacht check-settlement bergwacht-1 0` (see THREAT_MODEL T16).
+// T16 residual (#156): the DEPLOYED contract is last-write-wins; the per-root fix is staged on branch
+// worktree-265-settle-contract until a human redeploys. A source guard, not proof of on-chain behaviour;
+// the live proof is `bergwacht check-settlement bergwacht-1 0`.
 test("T16 source guard: attest has no caller restriction and no AlreadyAttested guard, so a later call overwrites the stored root", () => {
   const body = attestBody();
   assert.match(body, /external \{/, "attest is external with no modifier");
   assert.doesNotMatch(body, /msg\.sender|onlyOwner|AlreadyAttested|settled\[[^\]]*\]\.stateRoot\s*!=|\.attestedAt\s*!=/);
   assert.match(body, /settled\[key\(creator, layerId, batchIndex\)\] = Settled\(/, "unconditional overwrite of the slot");
   assert.equal(CONTRACT_ABI.some((e) => e.type === "error" && e.name === "AlreadyAttested"), false);
+});
+
+test("check-settlement reads key(creator, layerId, batchIndex) with three arguments: the signature of the deployed contract", async () => {
+  const reads = [];
+  const client = mock();
+  const rc = client.readContract;
+  client.readContract = async (req) => { reads.push(req); return rc(req); };
+  await run(client);
+  assert.deepEqual(reads.find((r) => r.functionName === "key").args, [CREATOR, RECEIPT.layerId, BigInt(RECEIPT.layerHeight)]);
+});
+
+// ---- anchorFinality (#265): final only against the canonical finalized Diana batch ----
+const batchRest = (impl) => ({ getBatch: impl });
+const REC = { rollupId: "r1", batchIndex: 4, stateRoot: "ab".repeat(32) };
+const chainBatch = (over = {}) => ({ rollupId: "r1", batchIndex: 4, stateRoot: "0x" + "ab".repeat(32), status: "BATCH_STATUS_FINALIZED", ...over });
+
+test("anchorFinality: root equals the canonical finalized batch -> final", async () => {
+  const r = await anchorFinality(REC, batchRest(async () => chainBatch()));
+  assert.equal(r.state, "final");
+});
+
+test("anchorFinality: a validly signed anchor for another root at that index is root-mismatch, never final", async () => {
+  const r = await anchorFinality({ ...REC, stateRoot: "cd".repeat(32) }, batchRest(async () => chainBatch()));
+  assert.equal(r.state, "root-mismatch");
+  assert.equal(r.chainRoot, "ab".repeat(32));
+});
+
+test("anchorFinality: a matching root whose batch is still in its window or rejected is not-final", async () => {
+  assert.equal((await anchorFinality(REC, batchRest(async () => chainBatch({ status: "BATCH_STATUS_SUBMITTED" })))).state, "not-final");
+  assert.equal((await anchorFinality(REC, batchRest(async () => chainBatch({ status: "BATCH_STATUS_REJECTED" })))).state, "not-final");
+});
+
+test("anchorFinality: a failed read is unavailable, distinct from root-mismatch and from final", async () => {
+  const down = await anchorFinality(REC, batchRest(async () => { throw new Error("rpc down"); }));
+  assert.equal(down.state, "unavailable");
+  assert.match(down.error, /rpc down/);
+  const gone = await anchorFinality(REC, batchRest(async () => { throw Object.assign(new Error("404"), { status: 404 }); }));
+  assert.equal(gone.state, "unavailable");
+  assert.equal(gone.notFound, true);
+  const none = await anchorFinality(REC, batchRest(async () => null));
+  assert.equal(none.state, "unavailable");
+});
+
+test("anchorFinality: a record for another batch index or without a root is not final", async () => {
+  assert.equal((await anchorFinality(REC, batchRest(async () => chainBatch({ batchIndex: 5 })))).state, "unavailable");
+  assert.equal((await anchorFinality(REC, batchRest(async () => chainBatch({ stateRoot: undefined })))).state, "unavailable");
 });

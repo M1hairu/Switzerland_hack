@@ -14,6 +14,7 @@
 // reads log says which route each read took.
 
 import { RestClient, verifySettlementReceipt, getNetwork } from "@qorechain/rdk";
+import { anchorFinality } from "./settle.mjs";
 import { checkTicket } from "./disclose.mjs";
 import { checkDataReceiptOffline } from "./data-receipt.mjs";
 import { postsFromTx, depositsFromTx, checkedRange } from "./inbox-read.mjs";
@@ -53,6 +54,7 @@ export const RECEIPT_CHECKS = [
   ["creatorAuthority", "the rollup's creator has an ML-DSA-87 key registered on chain"],
   ["chainBinding", "the receipt is for this chain (qorechain-diana)"],
   ["pqcSignature", "the ML-DSA-87 anchor signature verifies under the creator's key"],
+  ["anchorFinal", "the anchor's root equals the chain's finalized batch (a signed anchor alone is not final, #265)"],
 ];
 
 /** Ticket checks in checkTicket's order; it stops after a failed decryption. */
@@ -180,9 +182,21 @@ function rowsFor(table, checks, stopAfterFail) {
 export async function verifyReceipt(receipt, opts = {}) {
   const { client, reads } = chainClient(opts);
   const v = await verifySettlementReceipt(receipt, { client });
+  // #265: final only when the signed root equals the canonical finalized Diana batch's. A different
+  // root at that index and an unreadable chain are different results, never "final".
+  const finality = v.valid ? await anchorFinality(receipt, client.rest) : { state: "unavailable", error: "the receipt itself failed, nothing to compare" };
+  const rows = rowsFor(RECEIPT_CHECKS, v.checks, () => !v.valid).map((r) => r.key !== "anchorFinal" || !v.valid ? r : {
+    ...r, status: finality.state === "final" ? "valid" : finality.state === "unavailable" ? "not-checked" : "not-valid",
+  });
+  const finalReason = finality.state === "root-mismatch" ? `the chain's batch ${receipt.batchIndex} carries root ${finality.chainRoot}, not this anchor's: a signed anchor is not the canonical one`
+    : finality.state === "not-final" ? `batch ${receipt.batchIndex} is not final (status ${finality.status})`
+    : finality.state === "unavailable" ? `finality NOT CHECKED: ${finality.error}` : undefined;
+  const valid = v.valid && finality.state !== "root-mismatch";
+  // The headline never reads as plain VALID unless the anchor is also final (reviewer #265).
+  const headline = !valid ? "NOT VALID" : finality.state === "final" ? "VALID" : finality.state === "not-final" ? "VALID · not final yet" : "VALID · finality not checked";
   return {
-    kind: "receipt", valid: v.valid, checks: v.checks, reason: v.reason, reads,
-    rows: rowsFor(RECEIPT_CHECKS, v.checks, () => !v.valid),
+    kind: "receipt", valid, headline, checks: v.checks,
+    reason: v.reason ?? finalReason, finality, reads, rows,
     title: `${receipt.rollupId} batch ${receipt.batchIndex}`,
     anchor: v.anchor ? { mainChainHeight: v.anchor.mainChainHeight, layerHeight: v.anchor.layerHeight } : undefined,
   };

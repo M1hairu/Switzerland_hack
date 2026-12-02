@@ -1,11 +1,13 @@
+import { buildSettlementReceipt, bytesToHex, decodeWireBytes, verifySettlementReceipt } from "@qorechain/rdk";
 import { batchHistory } from "./chain-history.mjs";
 import { isFinal, isRejected } from "./lifecycle.mjs";
+import { isTransportError } from "./check-status.mjs";
 
 // Pure helpers for scripts/judge.mjs: what kind of evidence each check rests on, and how it is reported.
 // A "file" check reads local .md/.json only; it can say "file present", never PASS.
 // Rows 4 and 6 read the chain since #207.
 
-export const CHECK_KINDS = { 1: "chain", 2: "chain", 3: "chain", 4: "chain", 5: "chain", 6: "chain" };
+export const CHECK_KINDS = { 1: "chain", 2: "chain", 3: "chain", 4: "chain", 5: "chain", 6: "chain", 7: "chain" };
 
 export function label(r) {
   if (!r.pass) return "FAIL";
@@ -35,6 +37,44 @@ export function transportSkip(r, transportFailed) {
 export function exitCode(results) {
   if (results.some((r) => !r.pass)) return 1;
   return results.some((r) => r.skipped) ? 3 : 0;
+}
+
+export async function checkFinalAnchors(rollupId, { rest, network }) {
+  try {
+    const finals = (await rest.listBatches(rollupId)).filter((batch) => isFinal(batch.status));
+    if (!finals.length) throw new Error("no final batches yet");
+    const rollup = await rest.getRollup(rollupId);
+    if (!rollup.layerId) throw new Error(`rollup ${rollupId} has no multilayer layer`);
+    const anchors = await rest.getAnchors(rollup.layerId);
+    const byIndex = new Map(anchors.map((anchor) => [anchor.layerHeight, anchor]));
+    let verified = 0;
+    let creatorAccount;
+    for (const batch of finals) {
+      const anchor = byIndex.get(batch.batchIndex);
+      if (!anchor) continue;
+      if (!anchor.stateRoot || anchor.stateRoot !== bytesToHex(decodeWireBytes(batch.stateRoot))) {
+        throw new Error(`batch ${batch.batchIndex}: anchor root does not match the final state root`);
+      }
+      // The SDK builder finds anchors by root. Scope it to the matched index so equal roots
+      // across consecutive batches never select a different batch's anchor.
+      creatorAccount ??= await rest.getPqcAccount(rollup.creator);
+      const client = { network, rest: {
+        getRollup: async () => rollup,
+        getBatch: async () => batch,
+        getAnchors: async () => [anchor],
+        getPqcAccount: async () => creatorAccount,
+      } };
+      const receipt = await buildSettlementReceipt(client, rollupId, batch.batchIndex);
+      const result = await verifySettlementReceipt(receipt, { client });
+      if (!result.valid) throw new Error(`batch ${batch.batchIndex}: ${result.reason}`);
+      verified++;
+    }
+    if (!verified) throw new Error("no verified creator anchors for final batches");
+    return `${verified} verified anchor signature(s); ${finals.length - verified} final batch(es) without a creator anchor`;
+  } catch (error) {
+    if (!isTransportError(error) && error?.status !== 429 && !(error?.status >= 500)) throw error;
+    return { skipped: true, detail: "NOT CHECKED: could not read batch, anchor or creator key from the chain" };
+  }
 }
 
 // The tx hash on the ONCHAIN.md row "… withdraws #<index> …(…/tx/<HASH>)".
@@ -94,7 +134,7 @@ export function parseOnchain(md) {
   for (const line of md.split("\n")) {
     const a = line.match(/^\|\s*([\w ()/,.-]+?)\s*\|\s*`(qor1[0-9a-z]+)`/);
     if (a && !(a[1] in accounts)) accounts[a[1]] = a[2];
-    const t = line.match(/^\|[^|]*\|\s*([^|]*?)\s*\|\s*\[[^\]]*\]\([^)]*\/tx\/([0-9A-Fa-f]{64})\)/);
+    const t = line.match(/^\|[^|]*\|\s*([^|]*?)\s*\|\s*\[[^\]]*\]\([^)]*\/tx\/([0-9A-Fa-f]{64})[?#)]/);
     const role = t && ROLE_NAMES.find((r) => new RegExp(`^${r}\\b`).test(t[1]));
     if (role) rows.push({ role, hash: t[2], text: t[1] });
   }
@@ -131,4 +171,46 @@ export async function checkTxRows({ rows, accounts, fetch: f = fetch, base, min 
     if (!msgs.some((m) => SIGNER_FIELDS.some((k) => m[k] === addr))) throw new Error(`tx ${row.hash.slice(0, 10)}… is not signed by ${row.role} (${addr})`);
   }
   return { checked: rows.length };
+}
+
+const PQC_EXT = "/qorechain.pqc.v1.PQCHybridSignature";
+const flatMsgs = (msgs) => msgs.flatMap((m) => (m["@type"] === "/cosmos.authz.v1beta1.MsgExec" ? flatMsgs(m.msgs ?? []) : [m]));
+const evAttr = (ev, key) => ev.attributes?.find((a) => a.key === key)?.value;
+// ML-DSA-87 signatures are 4627 bytes; the extension must carry one.
+const MLDSA87_SIG_BYTES = 4627;
+
+/**
+ * Row 7 (#272): every tx that submitted a batch to `rollupId` (found by its `batch_submitted` event, read from the
+ * chain) carries a PQCHybridSignature extension with an ML-DSA-87 sized signature. `roles` maps address -> role name
+ * for the count. Any unsigned submission throws (FAIL); an unreadable tx or a transport error is NOT CHECKED.
+ */
+export async function checkHybridSigned({ rest, rollupId, roles = {} }) {
+  let txs;
+  try { txs = await rest.searchTxs(`batch_submitted.rollup_id='${rollupId}'`); } catch (error) {
+    if (!isTransportError(error) && error?.status !== 429 && !(error?.status >= 500)) throw error;
+    return { skipped: true, detail: "NOT CHECKED: could not read the batch submissions from the chain" };
+  }
+  const seen = new Set();
+  const unsigned = [];
+  const counts = {};
+  let unreadable = 0;
+  for (const tx of txs) {
+    if (!(tx.events ?? []).some((e) => e.type === "batch_submitted" && evAttr(e, "rollup_id") === rollupId)) continue;
+    if (seen.has(tx.txhash)) continue;
+    seen.add(tx.txhash);
+    const body = tx.tx?.body;
+    if (!body || !Array.isArray(body.messages)) { unreadable++; continue; }
+    const hybrid = (body.extension_options ?? []).some((x) => x?.["@type"] === PQC_EXT
+      && Buffer.from(String(x.pqc_signature ?? ""), "base64").length === MLDSA87_SIG_BYTES);
+    if (!hybrid) { unsigned.push(tx.txhash); continue; }
+    const submit = flatMsgs(body.messages).find((m) => m["@type"] === "/qorechain.rdk.v1.MsgSubmitBatch" && m.rollup_id === rollupId);
+    const who = submit?.sequencer;
+    const role = roles[who] ?? (who ? `${who.slice(0, 10)}…` : "unknown");
+    counts[role] = (counts[role] ?? 0) + 1;
+  }
+  if (!seen.size) throw new Error(`no batch submission of ${rollupId} found on chain`);
+  if (unsigned.length) throw new Error(`${seen.size - unsigned.length} of ${seen.size} batch submissions hybrid-signed; no PQCHybridSignature (ML-DSA-87) in tx ${unsigned.map((h) => h.slice(0, 10)).join(", ")}…`);
+  if (unreadable) return { skipped: true, detail: `NOT CHECKED: ${unreadable} of ${seen.size} batch submission tx(s) unreadable` };
+  const by = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ");
+  return `${seen.size} of ${seen.size} batch submissions hybrid-signed (${by})`;
 }

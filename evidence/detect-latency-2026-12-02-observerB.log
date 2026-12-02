@@ -1,0 +1,18 @@
+2026-12-02T22:05:36.845Z observer on bergwacht-1  (independent re-execution every 4s; Ctrl-C to stop)
+2026-12-02T22:05:37.753Z   events: subscribed (wss://rpc-testnet.qore.host/websocket)
+2026-12-02T22:05:38.390Z   batch 0: 10 posts re-executed, root b9697dde…78742afc matches
+2026-12-02T22:05:38.730Z   batch 1: 4 posts re-executed, root 33e37795…3d11caf6 matches
+2026-12-02T22:05:39.061Z   batch 2: 2 posts re-executed, root 75b47e67…76e94e75 matches
+2026-12-02T22:05:39.397Z   batch 3: 2 posts re-executed, root a0643525…b268c844 matches
+2026-12-02T22:05:39.749Z   batch 4: 2 posts re-executed, root d4d9e8a9…0a90841c matches
+2026-12-02T22:05:40.106Z   batch 5: 2 posts re-executed, root a6ec841e…341c08c9 matches
+2026-12-02T22:05:40.446Z   batch 6: 2 posts re-executed, root f5d8d7e8…7b512370 matches
+2026-12-02T22:05:40.823Z   batch 7: 5 posts re-executed, root 4c769058…5cb9f4b6 matches
+2026-12-02T22:05:41.158Z   batch 8: 2 posts re-executed, root 4bf62882…1923849b matches
+2026-12-02T22:05:41.488Z   batch 9: 2 posts re-executed, root f5abb260…8e72f588 matches
+2026-12-02T22:05:41.827Z   batch 10: 2 posts re-executed, root 271e48cd…d84c4714 matches
+2026-12-02T22:05:42.167Z   batch 11: 2 posts re-executed, root 2a11ec27…a43168b7 matches
+2026-12-02T22:05:42.503Z   batch 12: 2 posts re-executed, root 2a11ec27…a43168b7 matches
+2026-12-02T22:05:42.853Z   batch 13: 2 posts re-executed, root d1ab8ccf…6227bf48 matches
+2026-12-02T22:05:43.182Z   batch 14: 2 posts re-executed, root d1ab8ccf…6227bf48 matches
+2026-12-02T22:05:43.564Z   solvency: escrow 8.05 QOR ≥ liabilities 8.05 QOR (balances 7.84 QOR + unpaid withdrawals 0.21 QOR)

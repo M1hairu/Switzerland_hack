@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bergwacht · Judge guide</title>
+<link rel="icon" href="mark.svg" type="image/svg+xml">
+<link rel="stylesheet" href="brand.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--deep); color: var(--parchment-dim); font: 400 17px/1.5 var(--text); }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 24px clamp(16px, 4vw, 36px); }
+  header { border-bottom: 1px solid var(--hair); }
+  header a { display: inline-flex; align-items: center; gap: 12px; }
+  header img { width: 30px; height: 30px; }
+  h1, h2 { color: var(--parchment); font-family: var(--serif); font-weight: 500; line-height: 1.1; }
+  h1 { margin: 0; font-size: clamp(36px, 7vw, 56px); }
+  h2 { margin: 0; font-size: 28px; }
+  p { margin: 8px 0; }
+  ol { margin: 24px 0 0; padding-left: 32px; }
+  li { border-top: 1px solid var(--hair); padding: 14px 0 16px 8px; }
+  li::marker { color: var(--gold); font: 400 15px var(--mono); }
+  a { color: var(--gold); text-underline-offset: .2em; }
+  a:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+  code { font: 400 .8em var(--mono); overflow-wrap: anywhere; }
+  .links { display: flex; flex-wrap: wrap; gap: 4px 20px; margin-bottom: 0; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap"><a href="/"><img src="mark.svg" alt="">Bergwacht dashboard</a></div>
+</header>
+<main class="wrap">
+  <h1>Judge guide</h1>
+  <p>Verify records for <code>bergwacht-1</code> on the QoreChain testnet (<code>qorechain-diana</code>). You only need a browser.</p>
+
+  <ol>
+    <li>
+      <h2>Finalized payment · 0.02 QOR</h2>
+      <p>In the posting transaction, check <code>code: 0</code> and find the events for inbox entries #32 and #33. In the public inbox, find <code>"seq":32,</code> and check <code>"bound":true</code>. Match its <code>txHash</code> to the hash for #33 and to the <code>data_hash</code> in the #33 posting event. Entry #33 shows <code>"amount":"20000"</code> and <code>"executed":true</code>.</p>
+      <p>Batch #9 covers entries #32 and #33. Check <code>inbox_start: 31</code>, <code>inbox_end: 33</code> and <code>status: finalized</code> at block <code>11163177</code>. In the anchor transaction, find <code>state_anchored</code>. Check <code>layer_height: 9</code> and <code>pqc_verified: true</code>, then match its <code>state_root</code> to the batch record.</p>
+      <p>Publication of the disclosure ticket for sealed post #32 is pending.</p>
+      <p class="links"><a href="https://explore.qore.network/tx/320FFEA0E82826B179272B46E3D132CFDD621CBC2E92C37BA74BC9FB61A8879A?network=testnet">Open posting transaction in the Diana explorer</a><a href="https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/320FFEA0E82826B179272B46E3D132CFDD621CBC2E92C37BA74BC9FB61A8879A">Check posting events</a><a href="/api/inbox?view=public">Check entries #32 and #33</a><a href="https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/9">Check batch #9 on QoreChain</a><a href="https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/F71A281DA8258BF5B06BD58FD4DF80ACB4FDD6710D1C31788A6A04DFD71AE8AD">Check the batch #9 anchor</a></p>
+    </li>
+    <li>
+      <h2>Payment · 0.75 QOR from Ana to Ben</h2>
+      <p>On QoreChain, check that the transaction succeeded (<code>code: 0</code>) and posted inbox entries #5 and #6. In the public inbox, find <code>"seq":6,</code> and check <code>"amount":"750000"</code> and <code>"executed":true</code>. Match its <code>txHash</code> to the <code>data_hash</code> for #6 on QoreChain. Batch #0 includes both entries.</p>
+      <p class="links"><a href="https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/39F0F823FBD9082F1674AD03635AC2CCC7CAACC991685F7F00891990A2064024">Open payment transaction</a><a href="/api/inbox?view=public">Check decoded payment in the public inbox</a></p>
+    </li>
+    <li>
+      <h2>Finalized batch #0</h2>
+      <p>Check <code>status: finalized</code> and <code>finalized_at: 11109000</code> on QoreChain. The receipt verifier should show <strong>VALID</strong> for the signed state-root anchor at block 11106528. The chain’s batch record gives the finality status.</p>
+      <p class="links"><a href="https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/0">Check batch finality on QoreChain</a><a href="/verify.html?file=receipt-bergwacht-1-batch0.json">Verify the batch #0 receipt</a></p>
+    </li>
+    <li>
+      <h2>Withdrawal #0 · 0.25 QOR to Ben</h2>
+      <p>In the QoreChain transaction, find <code>rdk_withdrawal_executed</code>. Check <code>batch_index: 0</code>, <code>withdrawal_index: 0</code> and <code>amount: 250000uqor</code>. This transaction paid out Ben’s separate withdrawal from batch #0.</p>
+      <p class="links"><a href="https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/1506DF0148D2C5FAC76F9ABE0F74C06034B590AC732B3229A5E09DE074C3945D">Open withdrawal execution</a></p>
+    </li>
+    <li>
+      <h2>Auditor ticket · a separate 0.03 QOR payment</h2>
+      <p>Look for <strong>VALID</strong> and reference <code>RF18539007547034</code>. The ticket opens sealed post #23 and checks its amount and payee against L2 payment #24. This payment belongs to batch #6. Check its finality in the chain’s batch record.</p>
+      <p class="links"><a href="/verify.html?file=ticket-bergwacht-1-23.json">Verify the auditor ticket</a><a href="https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/6">Check batch #6 on QoreChain</a></p>
+    </li>
+  </ol>
+</main>
+</body>
+</html>

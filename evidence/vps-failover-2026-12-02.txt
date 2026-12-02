@@ -1,0 +1,41 @@
+# #263 failover drill: journal of the VPS standby (bergwacht-watch.service, host ams-1-vm-6mcp), 2026-12-02 UTC
+# Recheck: journalctl --user -u bergwacht-watch --since "2026-12-02 20:16" --until "2026-12-02 20:26" on the host. The service restarted twice (20:20:56 and 20:25:05, deploys of merged PRs); both takeovers (batch 10, batch 12) happened between the restarts.
+2026-12-02T20:17:29+00:00   solvency: escrow 8.45 QOR ≥ liabilities 8.45 QOR (balances 8.35 QOR + unpaid withdrawals 0.1 QOR)
+2026-12-02T20:17:30+00:00   escape hatch: operator has 58 more blocks
+2026-12-02T20:18:55+00:00   escape hatch: posts #34..#35 unbatched for 60 blocks (limit 60): the watchtower batches instead of the operator
+2026-12-02T20:19:00+00:00   event: batch 10 submitted in block 11165762 (5B63E1B9…25B88589)
+2026-12-02T20:19:00+00:00   batch 10: 2 posts re-executed, root 271e48cd…d84c4714 matches
+2026-12-02T20:19:01+00:00   ok  watchtower submits batch 10: 2 posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18)  block 11165762  https://explore.qore.network/qorechain-diana/tx/5B63E1B908C435313D5B2AD1FB218A7BA1D898394AF643F34A62439025B88589
+2026-12-02T20:19:07+00:00   escape hatch: nothing pending
+2026-12-02T20:20:12+00:00   solvency: escrow 8.45 QOR ≥ liabilities 8.45 QOR (balances 8.05 QOR + unpaid withdrawals 0.4 QOR)
+2026-12-02T20:20:12+00:00   escape hatch: operator has 56 more blocks
+2026-12-02T20:20:25+00:00   event: batch 11 submitted in block 11165820 (E1261AFB…EB18B446)
+2026-12-02T20:20:26+00:00   batch 11: 2 posts re-executed, root 2a11ec27…a43168b7 matches
+2026-12-02T20:20:31+00:00   escape hatch: nothing pending
+2026-12-02T20:20:38+00:00   escape hatch: operator has 59 more blocks
+2026-12-02T20:20:56+00:00 Stopping bergwacht-watch.service - Bergwacht armed watchtower: re-executes every bergwacht-1 batch, challenges a wrong root, batches if the operator stalls (#235)...
+2026-12-02T20:20:56+00:00 Stopped bergwacht-watch.service - Bergwacht armed watchtower: re-executes every bergwacht-1 batch, challenges a wrong root, batches if the operator stalls (#235).
+2026-12-02T20:20:56+00:00 bergwacht-watch.service: Consumed 16.651s CPU time.
+2026-12-02T20:20:56+00:00 Started bergwacht-watch.service - Bergwacht armed watchtower: re-executes every bergwacht-1 batch, challenges a wrong root, batches if the operator stalls (#235).
+2026-12-02T20:20:58+00:00 watchtower qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x on bergwacht-1  (independent re-execution every 5s; Ctrl-C to stop)
+2026-12-02T20:20:58+00:00   events: subscribed (wss://rpc-testnet.qore.host/websocket)
+2026-12-02T20:20:58+00:00   batch 10: 2 posts re-executed, root 271e48cd…d84c4714 matches
+2026-12-02T20:20:59+00:00   batch 11: 2 posts re-executed, root 2a11ec27…a43168b7 matches
+2026-12-02T20:20:59+00:00   solvency: escrow 8.45 QOR ≥ liabilities 8.45 QOR (balances 8.05 QOR + unpaid withdrawals 0.4 QOR)
+2026-12-02T20:20:59+00:00   escape hatch: operator has 45 more blocks
+2026-12-02T20:22:12+00:00   escape hatch: posts #38..#39 unbatched for 64 blocks (limit 60): the watchtower batches instead of the operator
+2026-12-02T20:22:16+00:00   event: batch 12 submitted in block 11165894 (A235D0D3…6BE71BF9)
+2026-12-02T20:22:17+00:00   batch 12: 2 posts re-executed, root 2a11ec27…a43168b7 matches
+2026-12-02T20:22:18+00:00   ok  watchtower submits batch 12: 2 posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18)  block 11165894  https://explore.qore.network/qorechain-diana/tx/A235D0D3DA588FD8C471AC68DA96EACE9B05D191B3F586DB63BA93A46BE71BF9
+2026-12-02T20:22:24+00:00   escape hatch: nothing pending
+2026-12-02T20:25:05+00:00 Stopping bergwacht-watch.service - Bergwacht armed watchtower: re-executes every bergwacht-1 batch, challenges a wrong root, batches if the operator stalls (#235)...
+2026-12-02T20:25:05+00:00 Stopped bergwacht-watch.service - Bergwacht armed watchtower: re-executes every bergwacht-1 batch, challenges a wrong root, batches if the operator stalls (#235).
+2026-12-02T20:25:05+00:00 bergwacht-watch.service: Consumed 6.372s CPU time.
+2026-12-02T20:25:05+00:00 Started bergwacht-watch.service - Bergwacht armed watchtower: re-executes every bergwacht-1 batch, challenges a wrong root, batches if the operator stalls (#235).
+2026-12-02T20:25:07+00:00 watchtower qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x on bergwacht-1  (independent re-execution every 5s; Ctrl-C to stop)
+2026-12-02T20:25:08+00:00   events: subscribed (wss://rpc-testnet.qore.host/websocket)
+2026-12-02T20:25:08+00:00   batch 10: 2 posts re-executed, root 271e48cd…d84c4714 matches
+2026-12-02T20:25:08+00:00   batch 11: 2 posts re-executed, root 2a11ec27…a43168b7 matches
+2026-12-02T20:25:08+00:00   batch 12: 2 posts re-executed, root 2a11ec27…a43168b7 matches
+2026-12-02T20:25:09+00:00   solvency: escrow 8.45 QOR ≥ liabilities 8.45 QOR (balances 8.05 QOR + unpaid withdrawals 0.4 QOR)
+2026-12-02T20:25:09+00:00   escape hatch: nothing pending

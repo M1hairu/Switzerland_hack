@@ -66,7 +66,9 @@
 
   /* the figures that matter, big, in the book face; the rest as one registry line */
   .figs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 0 64px; align-items: end; padding: 8px 0 22px; border-bottom: 1px solid var(--hair); }
-  .fig .v { font: 500 88px/0.9 var(--serif); letter-spacing: -.02em; color: var(--parchment); font-variant-numeric: lining-nums; white-space: nowrap; }
+  .fig .v { font: 500 88px/0.9 var(--serif); letter-spacing: -.02em; color: var(--parchment); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .fig .v, .reg b { position: relative; }
   .fig .v small { font-size: .42em; letter-spacing: 0; color: var(--parchment-dim); margin-left: .18em; }
   .fig.alarm .v { color: var(--coral); }
   .fig .k { margin-top: 10px; font: 400 16px/1.35 var(--text); color: var(--silver); max-width: 15em; }
@@ -228,6 +230,27 @@
   #board tr.dim td { color: var(--silver-dim); } #board tr.dim td .ok, #board tr.dim td .warn { color: var(--silver-dim); }
   #board tr.ours td { color: var(--parchment); } #board tr.ours td.mono { color: var(--gold); }
   .atmos .grain { animation: none; }
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(9px); }
+  }
+  @keyframes fade-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .brand .title, .brand .sub, .brand .go,
+    main > :is(.dash, .board) { animation: enter 440ms var(--ease-out) both; }
+    .brand .sub { animation-delay: 65ms; }
+    .brand .go { animation-delay: 125ms; }
+    .hud { animation: fade-in 520ms var(--ease-out) both; }
+    td { transition: background-color 180ms ease-out; }
+    .tabs button, .toggle button {
+      position: relative; transition: color 180ms ease-out;
+    }
+    .tabs button.on, .toggle button.on { border-bottom-color: transparent; box-shadow: none; }
+    .tabs button::after, .toggle button::after {
+      content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--gold);
+      opacity: 0; transform: scaleX(.55); transition: opacity 180ms ease-out, transform 240ms var(--ease-out);
+    }
+    .tabs button.on::after, .toggle button.on::after { opacity: 1; transform: scaleX(1); }
+  }
 </style>
 </head>
 <body>
@@ -254,7 +277,7 @@
       <h1>Bergwacht</h1>
     </div>
     <div class="sub">A post-quantum payment rollup on QoreChain. Payments settle in public; what they are for is sealed. A watchtower re-executes every batch, and anyone can run it.</div>
-    <div class="go"><a class="bracket primary" href="/video/bergwacht-demo.mp4">Watch the demo <span class="meta">2:50</span></a><a class="bracket" href="/verify.html">Verify a receipt or proof</a><a class="bracket" href="https://github.com/M1hairu/Switzerland_hack">Code and evidence</a></div>
+    <div class="go"><a class="bracket primary" href="/video/bergwacht-demo.mp4">Watch the demo <span class="meta">2:50</span></a><a class="bracket" href="/judge.html">Judge guide</a><a class="bracket" href="/verify.html">Verify a receipt or proof</a><a class="bracket" href="https://github.com/M1hairu/Switzerland_hack">Code and evidence</a></div>
   </div>
 </header>
 <div class="ruler" aria-hidden="true"></div>
@@ -265,7 +288,7 @@
     <h2>Network board <span class="cap" id="board-meta">…</span></h2>
     <div class="scroll"><table><thead><tr><th>rollup</th><th class="num">posts</th><th class="num">lag</th><th class="num">batches verified</th><th class="num">frauds</th><th class="num">last batch</th><th>state</th></tr></thead><tbody id="board"></tbody></table></div>
     <div class="legend" id="board-note"></div>
-    <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
+    <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Our watchtower re-executes every based rollup whose history the node still serves (up to 6,000 posts). Frauds = standing batches our replay disputes; batches the chain already rejected are not counted. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
   </section>
   <section class="dash figs">
     <div class="fig alarm"><div class="v" id="s-rejected">–</div><div class="k">wrong roots caught and rejected on chain</div></div>
@@ -320,10 +343,10 @@ const nice = (s) => String(s).replace(/^(BATCH_STATUS_|ROLLUP_STATUS_|SETTLEMENT
 const CK = '<span class="ck">✓</span>', X = '<span class="x">✗</span>';
 const mono = (s) => `<span class="mono">${esc(s)}</span>`;
 const n = (k, one, many = `${one}s`) => `${esc(k)} ${Number(k) === 1 ? one : many}`;
-let explorer = "";
+let explorer = "", explorerSuffix = "";
 // A value in the generic "kind · key=value" line: long tokens shortened, no nested JSON.
 const kv = (v) => (Array.isArray(v) ? `[${v.length}]` : v && typeof v === "object" ? `(${Object.keys(v).length} fields)` : typeof v === "string" && v.length > 24 && !/\s/.test(v) ? short(v) : String(v));
-const txLink = (hash, text) => `<a href="${explorer}${esc(hash)}" target="_blank" rel="noopener">${text}</a>`;
+const txLink = (hash, text) => `<a href="${esc(explorer)}${esc(hash)}${esc(explorerSuffix)}" target="_blank" rel="noopener">${text}</a>`;
 
 function evText(e) {
   switch (e.kind) {
@@ -367,18 +390,95 @@ function evText(e) {
 }
 /* log-formatter:end */
 let view = "public";
+const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+const rendered = new WeakMap();
+
+function paint(id, html, { animate = true } = {}) {
+  const panel = $(id);
+  if (rendered.get(panel) === html) return;
+  rendered.set(panel, html);
+  panel.innerHTML = html;
+  if (animate && motion.matches && panel.offsetWidth) {
+    panel.animate([
+      { opacity: 0.68, transform: "translateY(4px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+}
+
+// #287 numbers count up. Pure helpers first: "8.45", "1,000", "39 of 39", "9,900 QOR" -> numeric parts, back.
+function parseStat(text) {
+  const bits = String(text).split(/(\d[\d,]*(?:\.\d+)?)/), nums = [];
+  for (let i = 1; i < bits.length; i += 2) {
+    const dec = (bits[i].split(".")[1] ?? "").length;
+    nums.push({ v: Number(bits[i].replace(/,/g, "")), dec, group: bits[i].includes(",") });
+  }
+  return { bits, nums };
+}
+function formatStat(p, vals = p.nums.map((n) => n.v)) {
+  return p.bits.map((b, i) => {
+    if (i % 2 === 0) return b;
+    const n = p.nums[(i - 1) / 2], [int, frac] = Math.abs(vals[(i - 1) / 2]).toFixed(n.dec).split(".");
+    return (n.group ? int.replace(/\B(?=(\d{3})+$)/g, ",") : int) + (frac ? "." + frac : "");
+  }).join("");
+}
+const easeOutCubic = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+function tweenStat(from, to, t) {
+  const a = parseStat(from), b = parseStat(to);
+  if (!b.nums.length || a.nums.length !== b.nums.length || a.bits.filter((_, i) => i % 2 === 0).join("|") !== b.bits.filter((_, i) => i % 2 === 0).join("|")) return to;
+  const e = easeOutCubic(t);
+  return formatStat(b, b.nums.map((n, i) => a.nums[i].v + (n.v - a.nums[i].v) * e));
+}
+function statPlan(prev, next, canAnimate) {
+  if (prev === next) return "none";
+  if (!canAnimate) return "set";
+  return prev === undefined ? "reveal" : "change";
+}
+const stats = new WeakMap();
+const canFrame = () => motion.matches && typeof requestAnimationFrame === "function";
+function stat(id, text, { unit = "", delay = 0, hold = false } = {}) {
+  text = String(text);
+  const box = $(id), prev = stats.get(box), plan = statPlan(prev?.text, text, canFrame());
+  if (plan === "none") return;
+  const token = (prev?.token ?? 0) + 1, state = { text, token };
+  stats.set(box, state);
+  if (hold && box.style) box.style.minWidth = `${text.length}ch`; // mono row values: the column keeps its final width while counting
+  const layers = (visual) => `<span aria-hidden="true"><span class="n">${esc(visual)}</span>${unit ? `<small>${esc(unit)}</small>` : ""}</span><span class="sr">${esc(unit ? `${text} ${unit}` : text)}</span>`;
+  const from = plan === "reveal" ? formatStat(parseStat(text), parseStat(text).nums.map(() => 0)) : prev?.text;
+  box.innerHTML = layers(plan === "set" ? text : from);
+  if (plan === "set") return;
+  const n = box.querySelector(".n");
+  const dur = plan === "reveal" ? 900 : 600, wait = plan === "reveal" ? delay : 0;
+  if (plan === "reveal") box.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 700, delay: wait, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+  else box.animate([{ textShadow: "0 0 0 rgba(232,176,75,0)" }, { textShadow: "0 0 16px rgba(232,176,75,.6)", offset: 0.25 }, { textShadow: "0 0 0 rgba(232,176,75,0)" }], { duration: 1100, easing: "ease-out" });
+  let t0;
+  const frame = (ts) => {
+    if (stats.get(box)?.token !== token) return;
+    t0 ??= ts;
+    const k = (ts - t0 - wait) / dur;
+    n.textContent = k >= 1 ? text : tweenStat(from, text, k);
+    if (k < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function batchNumber(rollupId, batch) {
+  const number = esc(batch.index);
+  if (rollupId !== "bergwacht-1" || cls(batch.status) !== "ok" || ![0, 8].includes(batch.index)) return number;
+  return `<a href="/verify.html?file=proof-bundle-bergwacht-1-batch${number}.json" aria-label="Verify batch ${number} proof bundle">${number}</a>`;
+}
 
 async function loadOverview() {
   const o = await (await fetch("/api/overview")).json();
   if (o.error) throw new Error(o.error);
-  explorer = o.explorer;
+  explorer = o.explorer; explorerSuffix = o.explorerSuffix || "";
   $("status").innerHTML = `<b>${esc(o.shared ? `${o.rollupId} (shared host)` : o.rollupId)}</b> on ${esc(o.chain)}, ${esc(nice(o.rollup.status))}, ${esc(nice(o.rollup.settlement))} settlement with a ${Math.round(o.rollup.window / 60)}-minute challenge window`;
-  $("s-escrow").innerHTML = o.rollup.escrow == null ? "unknown" : `${q(o.rollup.escrow)}<small>QOR</small>`;
-  $("s-stake").textContent = `${q(o.rollup.stakePool)} QOR`;
-  $("s-bond").textContent = `${q(o.bond.amount)} QOR`;
-  $("s-inbox").textContent = `${o.inbox.consumed} of ${o.inbox.head}`;
-  $("s-rejected").textContent = String(o.counts.rejected);
-  $("s-final").textContent = String(o.counts.final);
+  stat("s-rejected", o.counts.rejected);
+  stat("s-final", o.counts.final, { delay: 120 });
+  o.rollup.escrow == null ? paint("s-escrow", "unknown") : stat("s-escrow", q(o.rollup.escrow), { unit: "QOR", delay: 240 });
+  stat("s-bond", `${q(o.bond.amount)} QOR`, { delay: 420, hold: true });
+  stat("s-inbox", `${o.inbox.consumed} of ${o.inbox.head}`, { delay: 480, hold: true });
+  stat("s-stake", `${q(o.rollup.stakePool)} QOR`, { delay: 600, hold: true });
   const finals = o.batches.filter((b) => cls(b.status) === "ok"), checked = finals.filter((b) => b.verified === true).length;
   $("s-final-k").textContent = (finals.length && checked === finals.length ? "batches final, all re-executed by our replay" : `batches final, ${checked} of them re-executed by our replay`) + (o.counts.pending ? `; ${o.counts.pending} more in the challenge window` : "");
   // #247: a wrong root and its honest resubmission share an index: read them as a pair and mark where
@@ -393,28 +493,31 @@ async function loadOverview() {
     return tail > 0 && tail <= 8 ? `${esc(s.slice(0, s.length - tail))}<mark class="diff">${esc(s.slice(s.length - tail))}</mark>` : esc(s);
   };
   const seen = new Set();
-  $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr${seen.has(b.index) ? ' class="same"' : (seen.add(b.index), "")}>
-    <td class="mono">${b.index}</td>
+  paint("batches", o.batches.slice().reverse().map((b) => `<tr${seen.has(b.index) ? ' class="same"' : (seen.add(b.index), "")}>
+    <td class="mono">${batchNumber(o.rollupId, b)}</td>
     <td><span class="st ${cls(b.status)}">${esc(nice(b.status).replace(/^finalized$/, "final"))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by this server") + '">✓</span>' + (b.verifiedBy === "snapshot" ? ' <span class="mute">from snapshot</span>' : ' <span class="mute">re-executed</span>') : b.verified === false ? (cls(b.status) === "bad" ? ' <span class="mute">— our replay agrees</span>' : ` ${X} <span class="bad">fraud</span>`) : ""}${b.anchored === true ? ' <span class="tagm">anchored</span>' : ""}</td>
     <td class="mono">${rootCell(b)}</td><td class="num">${b.posts}</td>
-    <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`;
-  $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;
+    <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`);
+  paint("events", o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`);
   $("l2").innerHTML = o.accounts.map((a) => `<tr><td>${a.owner ? `<b>${esc(a.owner)}</b> ` : ""}<span class="mono${a.owner ? " mute" : ""}">${esc(short(a.id, 6, 4))}</span></td><td class="num">${q(a.balance)} QOR</td><td class="mute num">nonce ${a.nonce}</td></tr>`).join("") || `<tr><td class="mute">after the first batch</td></tr>`;
   $("parties-last").textContent = o.public ? "on chain" : "ML-KEM key";
   $("parties").innerHTML = o.parties.map((p) => `<tr><td><b>${esc(p.role)}</b></td><td class="mono">${esc(short(p.address, 9, 5))}</td><td class="num">${q(p.balance)}</td>
     <td class="mono">${o.public ? `<span class="mute">${esc(p.note ?? "")}${p.batches && p.batches.length ? `: ${esc(p.batches.join(", "))}` : ""}</span>` : p.kem ? `<span class="${p.kem.matchesLocal === false ? "bad" : "ok"}">${p.kem.fp.slice(0, 10)}…</span>` : p.role === "operator" || p.role === "watcher" ? '<span class="mute">—</span>' : '<span class="warn">not registered</span>'}</td></tr>`).join("");
 }
 
+/* utc-time:start */
+const utcStamp = (iso) => { const d = new Date(iso); return iso == null || Number.isNaN(d.getTime()) ? "–" : `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`; };
+/* utc-time:end */
 const ago = (n) => (n == null || Number(n) < 0 ? "–" : `${Number(n).toLocaleString("en-US")} blocks`);
 async function loadBoard() {
   const r = await fetch("/api/board"), b = await r.json();
-  if (b.error) { $("board-meta").textContent = b.error; $("board").innerHTML = ""; return; }
+  if (b.error) { $("board-meta").textContent = b.error; paint("board", "", { animate: false }); return; }
   $("board-meta").textContent = `${b.totals.reexecuted} of ${b.totals.rollups} rollups re-executed, ${b.totals.verified} batches, ${b.totals.fraud} frauds`;
-  $("board-note").textContent = `Snapshot at height ${b.height}, ${new Date(b.at).toLocaleString()}: ${b.totals.rootsChecked} of the ${b.totals.reexecuted} with roots checked, ${b.totals.pruned} pruned, ${b.totals.skipped} skipped.${b.ids ? ` ${b.ids.charAt(0).toUpperCase()}${b.ids.slice(1)}` : ""}`;
+  $("board-note").textContent = `Snapshot at height ${b.height}, ${utcStamp(b.at)}: ${b.totals.rootsChecked} of the ${b.totals.reexecuted} with roots checked, ${b.totals.pruned} pruned, ${b.totals.skipped} skipped.${b.ids ? ` ${b.ids.charAt(0).toUpperCase()}${b.ids.slice(1)}` : ""}`;
   $("board").closest("table").classList.toggle("nofraud", b.rows.every((r) => !r.fraud)); // an all-zero column is not data (#247)
-  $("board").innerHTML = b.rows.map((r) => `<tr class="${r.rollup === "bergwacht-1" ? "ours" : r.pruned || r.noBatches || r.state === "skipped" || (r.verified == null && !r.fraud) ? "dim" : ""}"><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
+  paint("board", b.rows.map((r) => `<tr class="${r.rollup === "bergwacht-1" ? "ours" : r.pruned || r.noBatches || r.state === "skipped" || (r.verified == null && !r.fraud) ? "dim" : ""}"><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
     <td class="num">${r.verified ?? "–"}</td><td class="num ${r.fraud ? "bad" : ""}">${r.fraud ?? "–"}</td><td class="num mute">${ago(r.lastBatchAgo)}</td>
-    <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? `${CK} <span class="ok">all roots match</span>` : r.state === "fraud" ? `${X} <span class="bad">fraud</span>` : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join("");
+    <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? `${CK} <span class="ok">all roots match</span>` : r.state === "fraud" ? `${X} <span class="bad">fraud</span>` : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join(""));
 }
 function tab(t) { $("main").classList.toggle("tab-board", t === "board"); $("t-dash").classList.toggle("on", t === "dash"); $("t-board").classList.toggle("on", t === "board"); if (t === "board") loadBoard().catch((e) => { $("board-meta").textContent = e.message; }); }
 $("t-dash").onclick = () => tab("dash"); $("t-board").onclick = () => tab("board");
@@ -457,14 +560,32 @@ const AUDITOR_OFF = `<div class="audoff">
     <figcaption>The same inbox in the auditor view, recorded on the auditor's machine on 2 Dec 2026.</figcaption></figure>
   <p>Open one payment yourself: <a href="/verify.html?file=ticket-bergwacht-1-23.json">check the disclosure ticket for post #23 in your browser</a>. It opens that payment and nothing else.</p>
 </div>`;
+let inboxViewVersion = 0;
+let inboxRequest = 0;
+let lastInboxResponse = 0;
 async function loadInbox() {
-  const d = await (await fetch(`/api/inbox?view=${view}`)).json();
-  if (d.error && view === "auditor" && /auditor view is off/.test(d.error)) { if (!$("inbox").querySelector(".audoff")) $("inbox").innerHTML = AUDITOR_OFF; return; } // the public site holds no key (#245)
+  const version = inboxViewVersion;
+  const request = ++inboxRequest;
+  const requestedView = view;
+  const isCurrent = () => version === inboxViewVersion && request > lastInboxResponse;
+  let d;
+  try {
+    d = await (await fetch(`/api/inbox?view=${requestedView}`)).json();
+  } catch (e) {
+    if (isCurrent()) throw e;
+    return;
+  }
+  if (!isCurrent()) return;
+  lastInboxResponse = request;
+  if (d.error && requestedView === "auditor" && /auditor view is off/.test(d.error)) {
+    paint("inbox", AUDITOR_OFF);
+    return;
+  }
   if (d.error) throw new Error(d.error);
-  $("inbox").innerHTML = (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
-    + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : "");
+  paint("inbox", (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
+    + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : ""));
   const total = d.coverage.sealed + d.coverage.bare;
-  $("s-cover").textContent = total ? `${d.coverage.sealed} / ${total}` : "–";
+  stat("s-cover", total ? `${d.coverage.sealed} / ${total}` : "–", { delay: 540, hold: true });
 }
 
 async function tick() {
@@ -473,7 +594,20 @@ async function tick() {
     $("live").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }); $("hud").classList.remove("down");
   } catch (e) { $("err").textContent = e.message; $("err").style.display = "block"; $("live").textContent = "unreachable"; $("hud").classList.add("down"); }
 }
-for (const v of ["public", "auditor"]) $(`v-${v}`).onclick = () => { view = v; $("v-public").classList.toggle("on", v === "public"); $("v-auditor").classList.toggle("on", v === "auditor"); loadInbox(); };
+for (const v of ["public", "auditor"]) {
+  $(`v-${v}`).onclick = () => {
+    if (v === view) return;
+    view = v;
+    inboxViewVersion++;
+    $("v-public").classList.toggle("on", v === "public");
+    $("v-auditor").classList.toggle("on", v === "auditor");
+    paint("inbox", "", { animate: false });
+    loadInbox().catch((e) => {
+      $("err").textContent = e.message;
+      $("err").style.display = "block";
+    });
+  };
+}
 tick();
 setInterval(tick, 4000);
 </script>
