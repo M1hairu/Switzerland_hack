@@ -7,7 +7,7 @@ import { isTransportError } from "./check-status.mjs";
 // A "file" check reads local .md/.json only; it can say "file present", never PASS.
 // Rows 4 and 6 read the chain since #207.
 
-export const CHECK_KINDS = { 1: "chain", 2: "chain", 3: "chain", 4: "chain", 5: "chain", 6: "chain" };
+export const CHECK_KINDS = { 1: "chain", 2: "chain", 3: "chain", 4: "chain", 5: "chain", 6: "chain", 7: "chain" };
 
 export function label(r) {
   if (!r.pass) return "FAIL";
@@ -171,4 +171,46 @@ export async function checkTxRows({ rows, accounts, fetch: f = fetch, base, min 
     if (!msgs.some((m) => SIGNER_FIELDS.some((k) => m[k] === addr))) throw new Error(`tx ${row.hash.slice(0, 10)}… is not signed by ${row.role} (${addr})`);
   }
   return { checked: rows.length };
+}
+
+const PQC_EXT = "/qorechain.pqc.v1.PQCHybridSignature";
+const flatMsgs = (msgs) => msgs.flatMap((m) => (m["@type"] === "/cosmos.authz.v1beta1.MsgExec" ? flatMsgs(m.msgs ?? []) : [m]));
+const evAttr = (ev, key) => ev.attributes?.find((a) => a.key === key)?.value;
+// ML-DSA-87 signatures are 4627 bytes; the extension must carry one.
+const MLDSA87_SIG_BYTES = 4627;
+
+/**
+ * Row 7 (#272): every tx that submitted a batch to `rollupId` (found by its `batch_submitted` event, read from the
+ * chain) carries a PQCHybridSignature extension with an ML-DSA-87 sized signature. `roles` maps address -> role name
+ * for the count. Any unsigned submission throws (FAIL); an unreadable tx or a transport error is NOT CHECKED.
+ */
+export async function checkHybridSigned({ rest, rollupId, roles = {} }) {
+  let txs;
+  try { txs = await rest.searchTxs(`batch_submitted.rollup_id='${rollupId}'`); } catch (error) {
+    if (!isTransportError(error) && error?.status !== 429 && !(error?.status >= 500)) throw error;
+    return { skipped: true, detail: "NOT CHECKED: could not read the batch submissions from the chain" };
+  }
+  const seen = new Set();
+  const unsigned = [];
+  const counts = {};
+  let unreadable = 0;
+  for (const tx of txs) {
+    if (!(tx.events ?? []).some((e) => e.type === "batch_submitted" && evAttr(e, "rollup_id") === rollupId)) continue;
+    if (seen.has(tx.txhash)) continue;
+    seen.add(tx.txhash);
+    const body = tx.tx?.body;
+    if (!body || !Array.isArray(body.messages)) { unreadable++; continue; }
+    const hybrid = (body.extension_options ?? []).some((x) => x?.["@type"] === PQC_EXT
+      && Buffer.from(String(x.pqc_signature ?? ""), "base64").length === MLDSA87_SIG_BYTES);
+    if (!hybrid) { unsigned.push(tx.txhash); continue; }
+    const submit = flatMsgs(body.messages).find((m) => m["@type"] === "/qorechain.rdk.v1.MsgSubmitBatch" && m.rollup_id === rollupId);
+    const who = submit?.sequencer;
+    const role = roles[who] ?? (who ? `${who.slice(0, 10)}…` : "unknown");
+    counts[role] = (counts[role] ?? 0) + 1;
+  }
+  if (!seen.size) throw new Error(`no batch submission of ${rollupId} found on chain`);
+  if (unsigned.length) throw new Error(`${seen.size - unsigned.length} of ${seen.size} batch submissions hybrid-signed; no PQCHybridSignature (ML-DSA-87) in tx ${unsigned.map((h) => h.slice(0, 10)).join(", ")}…`);
+  if (unreadable) return { skipped: true, detail: `NOT CHECKED: ${unreadable} of ${seen.size} batch submission tx(s) unreadable` };
+  const by = Object.entries(counts).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(", ");
+  return `${seen.size} of ${seen.size} batch submissions hybrid-signed (${by})`;
 }
