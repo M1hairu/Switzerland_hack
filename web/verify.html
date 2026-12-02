@@ -8,13 +8,12 @@
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="brand.css">
 <style>
-  /* Identity: web/brand.css, as on the dashboard. Night ground, serif headings, sans text (issue 226), mono for hashes,
+  /* Identity: web/brand.css, as on the dashboard. Night ground, serif headings, serif text (issues 226, 239), mono for hashes,
      ONE gold for VALID, coral only for NOT VALID and warnings. Square corners, 1px hairlines, no pills. */
   :root { --faint: rgba(255,255,255,.075); --pad: 32px; --col: 1040px; }
   * { box-sizing: border-box; border-radius: 0; }
   html { background: var(--night); }
-  body { margin: 0; color: var(--parchment-dim); font: 400 15.5px/1.55 var(--sans);
-    background: linear-gradient(180deg, var(--deep) 0, var(--night) 900px) var(--night); min-height: 100vh;
+  body { margin: 0; color: var(--parchment-dim); font: 400 16px/1.55 var(--text); background: transparent; min-height: 100vh;
     -webkit-font-smoothing: antialiased; }
   ::selection { background: rgba(232,176,75,.3); color: var(--parchment); }
   a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--hair); }
@@ -28,14 +27,13 @@
     linear-gradient(90deg, rgba(3,5,10,.92) 0%, rgba(3,5,10,.72) 34%, rgba(3,5,10,.2) 70%, rgba(3,5,10,.35) 100%),
     linear-gradient(0deg, rgba(5,7,13,.75) 0%, rgba(5,7,13,0) 45%); }
   .strip .wrap { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
-  .kicker { font: 400 12px/1 var(--mono); letter-spacing: .14em; color: var(--silver); text-transform: lowercase; }
-  .kicker span + span::before { content: "·"; margin: 0 .7em; color: var(--silver-dim); }
+  .kicker { font: 400 15px/1.3 var(--text); color: var(--silver); }
   .home { display: inline-flex; align-items: center; gap: 14px; align-self: flex-start; border: 0; color: var(--parchment); }
   .home:hover { color: var(--parchment); }
   .home:hover .name { border-bottom-color: var(--hair-strong); }
   .mark { width: 30px; height: 30px; flex: none; }
   .name { font: 500 34px/1 var(--serif); letter-spacing: -.01em; border-bottom: 1px solid transparent; padding-bottom: 2px; }
-  .back { font: 400 14px/1 var(--sans); color: var(--silver); margin-left: 6px; }
+  .back { font: 400 14px/1 var(--text); color: var(--silver); margin-left: 6px; }
   .ruler { height: 13px; border-top: 1px solid rgba(236,230,216,.22); background:
     repeating-linear-gradient(90deg, rgba(236,230,216,.32) 0 1px, transparent 1px 240px) 0 0 / 100% 12px no-repeat,
     repeating-linear-gradient(90deg, rgba(236,230,216,.2) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat; }
@@ -53,7 +51,7 @@
   section { border-top: 1px solid var(--hair); padding: 26px 0; }
   section:first-of-type { margin-top: 28px; }
   button, select, input[type=text] {
-    font: 400 15px/1.2 var(--sans); color: var(--parchment); background: var(--field);
+    font: 400 15px/1.2 var(--text); color: var(--parchment); background: var(--field);
     border: 1px solid var(--hair); padding: 8px 14px;
   }
   button { cursor: pointer; }
@@ -63,25 +61,30 @@
   input[type=text]:focus, select:focus, button:focus-visible { outline: 1px solid var(--parchment-dim); outline-offset: 0; }
   select { font-size: 14.5px; width: 100%; }
   .drop {
-    display: block; border: 1px dashed var(--hair-strong); background: var(--field);
-    padding: 30px 20px 26px; text-align: center; cursor: pointer;
+    display: block; padding: 34px 20px 30px; text-align: center; cursor: pointer;
   }
   .drop > .label { font-size: 17px; color: var(--parchment-dim); }
-  .drop.over { border-color: var(--parchment); border-style: solid; }
+  .drop.over { --c: var(--gold); border-color: var(--gold); }
   .drop input { display: block; margin: 12px auto 0; color: var(--silver-dim); font: 400 12px var(--mono); }
-  .drop input::file-selector-button { font: 400 14px var(--sans); color: var(--parchment); background: transparent; border: 1px solid var(--hair-strong); padding: 6px 14px; margin-right: 12px; cursor: pointer; }
-  .ours { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; align-items: center; }
-  .ours button { font: 400 12px/1.2 var(--mono); padding: 7px 10px; color: var(--parchment-dim); background: transparent; }
-  .ours button:hover { color: var(--parchment); }
-  .ours .label { margin-right: 6px; }
+  .drop input::file-selector-button { font: 600 14px var(--text); color: var(--night); background: var(--gold); border: 0; padding: 9px 16px; margin-right: 14px; cursor: pointer; }
+  /* samples as a register in three groups, not a row of identical chips (issue 239) */
+  .ours { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 34px; margin-top: 26px; }
+  .ours h3 { margin: 0 0 6px; font: 500 24px/1.15 var(--serif); color: var(--parchment); }
+  .ours button { display: block; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--hair); background: transparent; padding: 10px 0 10px 12px; position: relative; }
+  .ours button::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 1px; background: transparent; }
+  .ours button:hover { border-color: var(--hair); } .ours button:hover::before { background: var(--gold); }
+  .ours button span { display: block; font: 400 16px/1.35 var(--text); color: var(--parchment); }
+  .ours button code { display: block; margin-top: 3px; font-size: 11.5px; color: var(--silver); white-space: normal; }
+  .ours button.neg span { color: var(--coral); }
+  details.how { margin: 4px 0 0; border-top: 0; padding-top: 0; max-width: 72ch; }
   .note { color: var(--silver-dim); font-size: 14.5px; line-height: 1.5; margin-top: 12px; }
   details { margin-top: 18px; border-top: 1px solid var(--faint); padding-top: 12px; }
-  summary { cursor: pointer; color: var(--silver); font: 500 15px var(--sans); }
+  summary { cursor: pointer; color: var(--silver); font: 500 15px var(--text); }
   summary:hover { color: var(--parchment); }
   .grid { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; align-items: center; margin-top: 14px; }
 
   /* verdict: one word, gold for VALID, coral for NOT VALID */
-  .verdict { display: flex; align-items: baseline; gap: 8px 22px; flex-wrap: wrap; padding-bottom: 16px; border-bottom: 1px solid var(--hair); }
+  .verdict { display: flex; align-items: baseline; gap: 8px 22px; flex-wrap: wrap; padding: 22px 28px 20px; }
   .big { font: 500 50px/1 var(--serif); letter-spacing: .06em; color: var(--parchment); }
   #title { font-size: 17px; }
   .valid { color: var(--gold); }
@@ -94,7 +97,7 @@
   .flipped { color: var(--coral); text-decoration: underline; text-decoration-color: var(--coral); text-underline-offset: 3px; }
   table { width: 100%; border-collapse: collapse; }
   td, th { border-top: 1px solid var(--faint); padding: 10px 12px 10px 0; text-align: left; vertical-align: baseline; }
-  th { font: 500 13px/1.2 var(--sans); color: var(--silver); border-top: 0; padding-top: 0; }
+  th { font: 500 13px/1.2 var(--text); color: var(--silver); border-top: 0; padding-top: 0; }
   td.st { width: 132px; font: 600 12px/1 var(--mono); letter-spacing: .1em; white-space: nowrap; }
   td .key { display: block; font: 400 11.5px/1.6 var(--mono); color: var(--silver-dim); }
   td .what { font-size: 15.5px; color: var(--parchment-dim); }
@@ -118,15 +121,13 @@
   @media (max-width: 640px) {
     :root { --pad: 16px; }
     .strip { height: 112px; background-position: 80% 12%; }
-    .kicker span:first-child { display: none; }
-    .kicker span + span::before { content: none; }
     .strip::before { background: linear-gradient(90deg, rgba(3,5,10,.9) 0%, rgba(3,5,10,.62) 60%, rgba(3,5,10,.3) 100%); }
     .name { font-size: 30px; } .mark { width: 26px; height: 26px; }
     .back { display: none; }
     main.wrap { padding-top: 36px; }
     h1 { font-size: 34px; }
     .lede { font-size: 16px; }
-    .grid, .fields { grid-template-columns: 1fr; }
+    .grid, .fields, .ours { grid-template-columns: 1fr; }
     .fields > span.label { border-bottom: 0; padding-bottom: 0; }
     td.st { width: 100px; }
     .big { font-size: 40px; }
@@ -135,9 +136,10 @@
 </style>
 </head>
 <body>
+<script src="atmos.js"></script>
 <header class="strip">
   <div class="wrap">
-    <div class="kicker"><span>QoreChain testnet</span><span>receipt &amp; ticket verifier</span></div>
+    <div class="kicker">Receipt, ticket and proof verifier on the QoreChain testnet</div>
     <a class="home" href="/" title="Back to the dashboard">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/><circle cx="12.5" cy="7" r="3.6" fill="none" stroke="var(--gold)" stroke-width=".8" stroke-opacity=".55"/><circle cx="12.5" cy="7" r="1.7" fill="var(--gold)"/></svg>
       <span class="name">Bergwacht</span><span class="back">← dashboard</span>
@@ -147,9 +149,9 @@
 <div class="rulerwrap" aria-hidden="true"><div class="ruler"></div></div>
 <main class="wrap">
   <h1>Verify a Bergwacht receipt or ticket</h1>
-  <p class="lede">Drop a settlement receipt (<code>receipt-*.json</code>) or a disclosure ticket (<code>ticket-*.json</code>).
-    Your browser reads QoreChain itself and runs the same checks as <code>bergwacht verify</code> and
-    <code>bergwacht check-ticket</code>: nothing in the file is trusted, and nothing is asked of our server.</p>
+  <p class="lede">Your browser reads QoreChain itself and runs the same checks as the command line.
+    Nothing in the file is trusted, and nothing is asked of our server.</p>
+  <details class="how"><summary>How a proof bundle is checked</summary>
   <p class="note">A batch proof bundle (<code>proof-bundle-*.json</code>) is first checked in this browser with no
     chain read: the SHA-256 of each part, the root chain, the inbox-range hash, a re-execution of the batch on its
     pre-state, and the anchor's ML-DSA-87 signature under the key in the bundle. The anchor signs only the new
@@ -157,21 +159,27 @@
     comparing it with QoreChain's record of the batch, and the key only by comparing it with the creator's
     registered key. The page makes these two reads next. If it cannot, it says
     <em>offline checks passed, chain NOT CHECKED</em>, not VALID.</p>
+  </details>
 
   <section>
-    <label class="drop" id="drop">
-      <span class="label">Drop a JSON file here, or choose one</span>
+    <label class="drop cell" id="drop">
+      <span class="label">Drop a receipt, a ticket or a proof bundle here, or choose a file</span>
       <input type="file" id="pick" accept=".json,application/json">
     </label>
     <div class="ours" id="ours">
-      <span class="label">or one of ours:</span>
-      <button type="button" data-file="receipt-bergwacht-1-batch0.json">receipt-bergwacht-1-batch0.json</button>
-      <button type="button" data-file="ticket-bergwacht-1-23.json">ticket-bergwacht-1-23.json</button>
-      <button type="button" data-file="receipt-setoff-1-batch142.json">receipt-setoff-1-batch142.json</button>
-      <button type="button" data-file="ticket-setoff-1-3217.json">ticket-setoff-1-3217.json</button>
-      <button type="button" data-file="ticket-setoff-1-3217-tampered.json">ticket-setoff-1-3217-tampered.json</button>
-      <button type="button" data-file="proof-bundle-bergwacht-1-batch8.json">proof-bundle-bergwacht-1-batch8.json</button>
-      <button type="button" data-file="proof-bundle-bergwacht-1-batch0.json">proof-bundle-bergwacht-1-batch0.json</button>
+      <div class="grp"><h3>Settlement receipts</h3>
+        <button type="button" data-file="receipt-bergwacht-1-batch0.json"><span>bergwacht-1, batch 0</span><code>receipt-bergwacht-1-batch0.json</code></button>
+        <button type="button" data-file="receipt-setoff-1-batch142.json"><span>setoff-1, batch 142</span><code>receipt-setoff-1-batch142.json</code></button>
+      </div>
+      <div class="grp"><h3>Disclosure tickets</h3>
+        <button type="button" data-file="ticket-bergwacht-1-23.json"><span>bergwacht-1, post #23</span><code>ticket-bergwacht-1-23.json</code></button>
+        <button type="button" data-file="ticket-setoff-1-3217.json"><span>setoff-1, post #3217</span><code>ticket-setoff-1-3217.json</code></button>
+        <button type="button" data-file="ticket-setoff-1-3217-tampered.json" class="neg"><span>the same ticket, tampered: a negative control</span><code>ticket-setoff-1-3217-tampered.json</code></button>
+      </div>
+      <div class="grp"><h3>Proof bundles</h3>
+        <button type="button" data-file="proof-bundle-bergwacht-1-batch8.json"><span>bergwacht-1, batch 8</span><code>proof-bundle-bergwacht-1-batch8.json</code></button>
+        <button type="button" data-file="proof-bundle-bergwacht-1-batch0.json"><span>bergwacht-1, batch 0</span><code>proof-bundle-bergwacht-1-batch0.json</code></button>
+      </div>
     </div>
     <p class="note">setoff-1 is a busy shared rollup (3,200+ posts). A ticket reads only its two posts by
       inbox sequence; if a node does not answer that query, the page falls back to reading every post of
@@ -197,14 +205,14 @@
 
   <section id="out" class="hidden" aria-live="polite">
     <div id="warn" class="warn hidden" role="alert"></div>
-    <div class="verdict">
+    <div class="verdict lens">
       <span class="big" id="verdict"></span>
       <span id="title" class="label"></span>
     </div>
     <div class="fields" id="fields"></div>
     <div class="actions">
-      <button type="button" id="flip">Flip one bit and re-check</button>
-      <button type="button" id="restore" class="hidden">Restore the original file</button>
+      <button type="button" id="flip" class="bracket">Flip one bit and re-check</button>
+      <button type="button" id="restore" class="bracket hidden">Restore the original file</button>
       <span id="busy" class="busy"></span>
     </div>
     <div id="reason" class="reason hidden"></div>

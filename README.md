@@ -6,7 +6,7 @@
 
 - Live dashboard: https://bergwacht.nedovost.org (key-less public mode: re-executes every batch itself, so each ✓ is a replay by that server; counts the wrong roots the chain rejected from its `rdk_fraud_upheld` events, since a resubmission reuses the index; escrow = the chain's `deposit_pool`; L2 balances from the replayed ledger; anchored / unanchored per batch)
 - Verify a receipt, ticket or proof bundle in your browser: https://bergwacht.nedovost.org/verify.html
-- Demo video (172 s): https://bergwacht.nedovost.org/video/bergwacht-demo.mp4
+- Demo video (170 s): https://bergwacht.nedovost.org/video/bergwacht-demo.mp4
 
 *Bergwacht* is Swiss German for mountain rescue: the people who watch the mountain so nobody falls
 off it unseen. Here the mountain is a rollup.

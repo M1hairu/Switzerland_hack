@@ -88,7 +88,9 @@ test("a failed history fetch is not cached", async () => {
 test("the caption says what unanchored means for both cases", () => {
   const html = readFileSync(path.join(ROOT, "web/index.html"), "utf8");
   assert.ok(!html.includes("unanchored: submitted by a non-creator"));
-  assert.match(html, /unanchored: no ML-DSA-87 anchor in the submitting transaction/);
+  // #239: plain sentences — anchored = the creator also signed the root with ML-DSA-87; the rest carry no anchor
+  assert.match(html, /Anchored: the creator also signed the state root with ML-DSA-87/);
+  assert.match(html, /Batches the watchtower submitted, and the wrong roots, carry no anchor/);
 });
 
 test("historySignature changes with a new batch, a status change, a resubmission and the inbox; not otherwise", () => {
