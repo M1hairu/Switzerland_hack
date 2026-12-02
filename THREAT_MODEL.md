@@ -162,11 +162,15 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Residual:** a compromised wallet can also rotate its KEM key; later instructions then go to
   the attacker's key. The watchtower shows every rotation, but cannot tell an honest rotation from
   a malicious one.
-- **Residual (STALE check):** the chain's KEM registry serves only the current key, with no history
-  by height. The watchtower flags a post as STALE only when it is sealed to a key that the
-  watchtower itself recorded as retired (`state.rotations`) and the post lands at or after the
-  current key's registration height (`bin/bergwacht.mjs:998-999`). That covers the drill's single
-  rotation. A post sealed to a key that an earlier rotation already retired, but that lands before the current key's registration height (between two rotations), is not flagged.
+- **Residual (STALE check):** `status` in `src/kem-history.mjs` reads the rotation list the
+  watchtower recorded (`{ fingerprint, fromHeight }`). `keyAt(height)` is the last rotation with
+  `fromHeight <= height`. A post is `current` when its fingerprint is that key, `stale` when the
+  fingerprint is an older rotation — including a post between two rotations sealed to the key the
+  earlier rotation already retired — and `unknown` when the fingerprint matches nothing in the
+  list. The chain's KEM registry still has no history by height, so the rotation list is only as
+  good as what the watchtower recorded. The CLI coverage line (`bin/bergwacht.mjs`, `stale`
+  filter) does not call `status` yet and still misses the between-rotations case;
+  `state.rotations` would need mapping to `{ fingerprint, fromHeight }`.
 
 ### T9. Data availability of instructions
 
