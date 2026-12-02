@@ -112,3 +112,12 @@ test("THREAT_MODEL has no source line numbers (they rot); AI_USAGE names #260 ne
   assert.match(ai, /#260/);
   assert.match(ai, /#50/);
 });
+
+test("README: Qorva's batch receipt is theirs, not ours, when that batch is unanchored; no dated test count", () => {
+  const readme = read("README.md").replace(/\s+/g, " ");
+  const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
+  const quoted = readme.match(/receipt for batch (\d+) valid/);
+  if (quoted) assert.match(readme, new RegExp(`Qorva's own receipt check[^.]*batch ${quoted[1]}[^.]*no settlement receipt`), "README says whose receipt that is");
+  assert.ok(ev.rollup.rollupId === "bergwacht-1");
+  assert.doesNotMatch(readme, /\(\d{3,4} tests on /, "no test count that goes stale every PR");
+});
