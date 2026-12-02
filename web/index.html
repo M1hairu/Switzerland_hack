@@ -44,7 +44,7 @@
   .title { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
   .mark { width: 40px; height: 40px; flex: none; }
   h1 { margin: 0; font: 500 58px/1 var(--serif); letter-spacing: -.01em; color: var(--parchment); }
-  .sub { margin-top: 12px; max-width: 31em; font: 400 19px/1.4 var(--text); color: var(--parchment-dim); }
+  .sub { margin-top: 12px; max-width: 27em; font: 400 19px/1.4 var(--text); color: var(--parchment-dim); }
 
   /* survey ruler under the strip */
   .ruler { height: 13px; margin: 0 var(--pad); border-top: 1px solid rgba(236,230,216,.22); background:
@@ -146,7 +146,7 @@
     .strip { height: auto; min-height: 236px; background-position: 78% bottom; }
     .strip::before { background: linear-gradient(180deg, rgba(3,5,10,.82) 0%, rgba(3,5,10,.5) 55%, rgba(3,5,10,.1) 100%); }
     .hud { display: none; }
-    .brand { right: var(--pad); top: 20px; }
+    .brand { position: relative; right: auto; left: auto; top: auto; padding: 20px var(--pad) 22px; }
     .kicker { white-space: normal; line-height: 1.7; }
     h1 { font-size: 46px; } .mark { width: 32px; height: 32px; }
     .sub { font-size: 17px; }
@@ -155,7 +155,9 @@
     .card h2 { font-size: 21px; }
     .toggle { margin-left: 0; } .toggle button { margin-bottom: 0; }
     .row { grid-template-columns: 1fr; gap: 4px; }
-    .fig .v { font-size: 60px; }
+    .figs { grid-template-columns: 1fr; gap: 14px; }
+    .fig { display: grid; grid-template-columns: minmax(96px, auto) 1fr; gap: 16px; align-items: end; }
+    .fig .v { font-size: 52px; } .fig .k { margin-top: 0; }
     .batches th:nth-child(5), .batches td:nth-child(5), .batches th:nth-child(6), .batches td:nth-child(6) { display: none; }
     .board .scroll { overflow-x: auto; }
     .board table { min-width: 640px; }
@@ -200,8 +202,8 @@
   </section>
   <section class="dash figs">
     <div class="fig alarm"><div class="v" id="s-rejected">–</div><div class="k">wrong roots caught and rejected on chain</div></div>
-    <div class="fig"><div class="v" id="s-final">–</div><div class="k">batches final, each re-executed by our replay</div></div>
-    <div class="fig"><div class="v" id="s-escrow">–</div><div class="k">in escrow on QoreChain, covering every L2 balance</div></div>
+    <div class="fig"><div class="v" id="s-final">–</div><div class="k" id="s-final-k">batches final</div></div>
+    <div class="fig"><div class="v" id="s-escrow">–</div><div class="k">in the rollup's escrow on QoreChain</div></div>
     <div class="reg">
       <span>Operator bond</span><b id="s-bond">–</b>
       <span>Inbox posts settled</span><b id="s-inbox">–</b>
@@ -310,6 +312,8 @@ async function loadOverview() {
   $("s-inbox").textContent = `${o.inbox.consumed} of ${o.inbox.head}`;
   $("s-rejected").textContent = String(o.counts.rejected);
   $("s-final").innerHTML = `${o.counts.final}${o.counts.pending ? `<small>+${o.counts.pending} pending</small>` : ""}`;
+  const finals = o.batches.filter((b) => cls(b.status) === "ok"), checked = finals.filter((b) => b.verified === true).length;
+  $("s-final-k").textContent = finals.length && checked === finals.length ? "batches final, all re-executed by our replay" : `batches final, ${checked} of them re-executed by our replay`;
   $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr>
     <td class="mono">${b.index}</td>
     <td><span class="st ${cls(b.status)}">${esc(nice(b.status).replace(/^finalized$/, "final"))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by this server") + '">✓</span>' + (b.verifiedBy === "snapshot" ? ' <span class="mute">from snapshot</span>' : ' <span class="mute">re-executed</span>') : b.verified === false ? (cls(b.status) === "bad" ? ' <span class="mute">— our replay agrees</span>' : ` ${X} <span class="bad">fraud</span>`) : ""}${b.anchored === true ? ' <span class="tagm">anchored</span>' : ""}</td>
