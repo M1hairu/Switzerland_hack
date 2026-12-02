@@ -286,7 +286,7 @@
     <h2>Network board <span class="cap" id="board-meta">…</span></h2>
     <div class="scroll"><table><thead><tr><th>rollup</th><th class="num">posts</th><th class="num">lag</th><th class="num">batches verified</th><th class="num">frauds</th><th class="num">last batch</th><th>state</th></tr></thead><tbody id="board"></tbody></table></div>
     <div class="legend" id="board-note"></div>
-    <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
+    <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Our watchtower re-executes every based rollup whose history the node still serves. Frauds = standing batches our replay disputes; batches the chain already rejected are not counted. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
   </section>
   <section class="dash figs">
     <div class="fig alarm"><div class="v" id="s-rejected">–</div><div class="k">wrong roots caught and rejected on chain</div></div>
@@ -447,12 +447,15 @@ async function loadOverview() {
     <td class="mono">${o.public ? `<span class="mute">${esc(p.note ?? "")}${p.batches && p.batches.length ? `: ${esc(p.batches.join(", "))}` : ""}</span>` : p.kem ? `<span class="${p.kem.matchesLocal === false ? "bad" : "ok"}">${p.kem.fp.slice(0, 10)}…</span>` : p.role === "operator" || p.role === "watcher" ? '<span class="mute">—</span>' : '<span class="warn">not registered</span>'}</td></tr>`).join("");
 }
 
+/* utc-time:start */
+const utcStamp = (iso) => { const d = new Date(iso); return iso == null || Number.isNaN(d.getTime()) ? "–" : `${d.toISOString().slice(0, 16).replace("T", " ")} UTC`; };
+/* utc-time:end */
 const ago = (n) => (n == null || Number(n) < 0 ? "–" : `${Number(n).toLocaleString("en-US")} blocks`);
 async function loadBoard() {
   const r = await fetch("/api/board"), b = await r.json();
   if (b.error) { $("board-meta").textContent = b.error; paint("board", "", { animate: false }); return; }
   $("board-meta").textContent = `${b.totals.reexecuted} of ${b.totals.rollups} rollups re-executed, ${b.totals.verified} batches, ${b.totals.fraud} frauds`;
-  $("board-note").textContent = `Snapshot at height ${b.height}, ${new Date(b.at).toLocaleString()}: ${b.totals.rootsChecked} of the ${b.totals.reexecuted} with roots checked, ${b.totals.pruned} pruned, ${b.totals.skipped} skipped.${b.ids ? ` ${b.ids.charAt(0).toUpperCase()}${b.ids.slice(1)}` : ""}`;
+  $("board-note").textContent = `Snapshot at height ${b.height}, ${utcStamp(b.at)}: ${b.totals.rootsChecked} of the ${b.totals.reexecuted} with roots checked, ${b.totals.pruned} pruned, ${b.totals.skipped} skipped.${b.ids ? ` ${b.ids.charAt(0).toUpperCase()}${b.ids.slice(1)}` : ""}`;
   $("board").closest("table").classList.toggle("nofraud", b.rows.every((r) => !r.fraud)); // an all-zero column is not data (#247)
   paint("board", b.rows.map((r) => `<tr class="${r.rollup === "bergwacht-1" ? "ours" : r.pruned || r.noBatches || r.state === "skipped" || (r.verified == null && !r.fraud) ? "dim" : ""}"><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
     <td class="num">${r.verified ?? "–"}</td><td class="num ${r.fraud ? "bad" : ""}">${r.fraud ?? "–"}</td><td class="num mute">${ago(r.lastBatchAgo)}</td>
