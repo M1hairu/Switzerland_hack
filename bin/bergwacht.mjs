@@ -25,7 +25,7 @@ import { sealInstruction, parseInstructionPost, openInstruction, pairInstruction
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
 import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
-import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
+import { encodeLink, replayDetailed, isLinkPost, senderOf } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { classifyCheck, statusExit, statusWord, trackTransport } from "../src/check-status.mjs";
 const NODE_INFO = `${rdk.network.endpoints.rest}/cosmos/base/tendermint/v1beta1/node_info`;
@@ -173,7 +173,10 @@ async function auditRows(fromArg, toArg, xmlOut, invoice) {
       const l2Stage = stage(p.i + 1);
       const row = { seq: entries[p.i].seq, ...r.body, valid: r.valid, stage: l2Stage.stage, l2Seq, batch: l2Stage.batch };
       if (invoice) {
-        rows.push(row);
+        if (row.valid && row.kind === "transfer" && rfCompact(row.ref) === invoice.ref &&
+          row.to === invoice.payee && senderOf(decodeQledgerTx(p.txBytes)) !== invoice.payee) {
+          rows.push(row);
+        }
         continue;
       }
       const ok = r.valid ? c.g("reconciled") : c.r(`MISMATCH ${JSON.stringify(r.checks)}`);
@@ -199,7 +202,7 @@ async function auditRows(fromArg, toArg, xmlOut, invoice) {
     if (!invoice) console.log(line);
   }
   if (invoice) {
-    printInvoice(id, invoice, rows, unbound, entries);
+    printInvoice(id, invoice, rows, entries, ctx.executed);
     if (unreadable) console.log(`  ${unreadable} bound instructions could not be opened by this auditor`);
     return;
   }
@@ -212,12 +215,11 @@ async function auditRows(fromArg, toArg, xmlOut, invoice) {
 }
 
 /** Report final and pending transfers for one RF invoice, in exact uQOR. */
-function printInvoice(id, { ref, payee, amount }, rows, unbound, entries) {
+function printInvoice(id, { ref, payee, amount }, rows, entries, executed) {
   console.log(`Invoice ${ref} for L2 account ${payee} on ${id}`);
   const payments = new Map();
   let final = 0n, pending = 0n;
   for (const row of rows) {
-    if (!row.valid || row.kind !== "transfer" || rfCompact(row.ref) !== ref || row.to !== payee) continue;
     const value = BigInt(row.amount);
     payments.set(row.l2Tx, row.l2Seq);
     if (row.stage === "final") final += value;
@@ -226,10 +228,9 @@ function printInvoice(id, { ref, payee, amount }, rows, unbound, entries) {
       : row.stage === "final" ? `final (batch ${row.batch})` : "posted (pending)";
     console.log(`  #${row.l2Seq} ${value} uQOR ${stage}`);
   }
-  for (const { i, post, txDidNotExecute } of unbound) {
-    if (!txDidNotExecute) continue;
-    const original = payments.get(bytesToHex(post.txHash));
-    const seq = entries[i + 1].seq;
+  for (const [i, { seq, payload }] of entries.entries()) {
+    if (executed[i]) continue;
+    const original = payments.get(bytesToHex(l2TxHash(payload)));
     if (original !== undefined && original < seq) console.log(`  #${seq} duplicate of #${original}`);
   }
   const status = final >= amount ? "closed" : final > 0n ? "partial" : "open";

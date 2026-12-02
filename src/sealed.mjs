@@ -216,10 +216,7 @@ export function pairInstructions(entries, ctx = {}) {
     else if (!tx) reason = "next entry is not an L2 transaction";
     else if (bytesToHex(l2TxHash(next.payload)) !== bytesToHex(post.txHash)) reason = "next L2 transaction has another hash";
     else if (entries[i].txHash && next.txHash && entries[i].txHash !== next.txHash) reason = "next entry is in another L1 transaction";
-    else if (executed && !executed[i + 1]) {
-      unbound.push({ i, post, poster, txDidNotExecute: true, reason: "the L2 transaction did not execute (replayed or invalid)" });
-      continue;
-    }
+    else if (executed && !executed[i + 1]) reason = "the L2 transaction did not execute (replayed or invalid)";
     else if (links && links.get(senderId(tx)) !== poster) reason = "poster is not the wallet linked to the payer's L2 account";
     if (reason) { unbound.push({ i, post, poster, reason }); continue; }
     pairs.push({

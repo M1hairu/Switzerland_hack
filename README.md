@@ -308,7 +308,8 @@ What a bank or a VASP needs next to a payment, carried in the sealed instruction
   on the selected rollup using the auditor's keys. Supply a valid RF, the recipient (`ana`,
   `ben`, or a 64-digit hex L2 account ID), and the invoice total in QOR. The command replays
   the full inbox and matches the normalized RF and the actual L2 recipient. Each distinct
-  executed transfer can pay an installment, even when two installments have the same amount.
+  executed transfer from another account can pay an installment, even when two installments
+  have the same amount.
   A repost of the same signed L2 transaction is shown as a duplicate when the original matches
   the invoice. The repost adds zero. The report shows the final total, pending total and balance
   due in integer uQOR. The invoice closes when transfers in their own final covering batches
