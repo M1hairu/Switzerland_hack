@@ -131,3 +131,21 @@ test("a retry that goes through is reported as sent", async () => {
   await ch.retry(r.verdicts);
   assert.deepEqual(results.at(-1), [5, "sent"]);
 });
+
+test("retry: a batch whose report throws does not stop the retry of the next one", async () => {
+  const sends = [];
+  const fraud = { valid: false, proofChecks: true };
+  const results = [];
+  const mk = (i) => ({ batchIndex: i, status: "submitted" });
+  const c = makeChallenger({
+    send: async (b) => { if (!sends.includes(`fail${b.batchIndex}`)) { sends.push(`fail${b.batchIndex}`); throw new Error("rpc down"); } sends.push(`ok${b.batchIndex}`); },
+    fetchBatch: async (i) => mk(i),
+    isRejected: () => false, isFinal: () => false, keyOf: (b) => `k${b.batchIndex}`,
+    onResult: async (b, r) => { results.push(`${b.batchIndex}:${r.kind}`); if (r.kind === "sent" && b.batchIndex === 1) throw new Error("log write failed"); },
+  });
+  await c.handle(mk(1), fraud);
+  await c.handle(mk(2), fraud);
+  assert.deepEqual(c.pending(), ["k1", "k2"]);
+  await c.retry(new Map([["k1", fraud], ["k2", fraud]]));
+  assert.ok(sends.includes("ok2"), "batch 2 was retried although reporting batch 1 threw");
+});
