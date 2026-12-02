@@ -16,3 +16,6 @@ scripts/watch-competitors.sh
 scripts/competitors-*.md
 scripts/competitors-*.txt
 docs/competitors*.md
+
+# local coverage / page-cache runs (may hold other teams' rollup ids)
+.cache/
