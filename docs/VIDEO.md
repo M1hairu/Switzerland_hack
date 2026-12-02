@@ -130,12 +130,12 @@ node bin/bergwacht.mjs status
 ## 11 · The live dashboard · 12 s
 
 Caption: Live dashboard: drill batch 8 rejected, every batch re-executed by our replay, inbox sealed.
-Evidence: output of the page (2 Dec 2026, #315 layout): the watch-tower drawing, one ring per batch, callouts "15 batches final · all re-executed" and "4 wrong roots caught · rejected on chain"; in Settlement batches, row `8 REJECTED — our replay agrees 4bf6288243…1923849a` under `8 FINAL ✓ re-executed anchored …1923849b`; the same batches in the output of `status` (shot 10).
+Evidence: output of the page (2 Dec 2026, #315 layout): the watch-tower drawing, one ring per batch, callouts "15 · batches final · all re-executed" and "4 · wrong roots rejected on chain"; in Settlement batches, row `8 REJECTED — our replay agrees 4bf6288243…1923849a` under `8 FINAL ✓ re-executed anchored …1923849b`; the same batches in the output of `status` (shot 10).
 URL: https://bergwacht.nedovost.org/
 
 Timed to the voiceover (2:45–2:57):
 - 2:45–2:51 "every batch re-executed by our replay": page top, hold on the turning tower and the blue callout "15 batches final".
-- 2:51–2:54 "and the drill batch rejected": hold on the pink callout "4 wrong roots caught" by the pink rings.
+- 2:51–2:54 "and the drill batch rejected": hold on the pink callout "4 · wrong roots rejected on chain" by the pink rings.
 - 2:54–2:57 "code and evidence on GitHub": scroll slowly to Settlement batches, batch 8's two rows (pink REJECTED, blue FINAL).
 
 Total: 172 s.
