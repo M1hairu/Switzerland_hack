@@ -51,6 +51,13 @@ This document lists what we protect, against whom, how, and what we do **not** p
   rolled the inbox back and slashed 1,000 QOR of bond each time. Our watchtower reached the same
   verdict with a locally checked proof; with `watch --subscribe` the event for batch 5 arrived in
   its own block, and the chain had rejected it in the next one before our challenge went out.
+- **Our own challenge, upheld (#217):** for batch 8 the lie and our proof travel in one tx, so no
+  one can land in between: the operator grants the watchtower `MsgSubmitBatch` only (authz, 2 h,
+  revoked right after) and the watchtower alone signs `[MsgExec{wrong-root batch 8},
+  MsgChallengeBatch]`. `rdk_fraud_upheld` names our watchtower as challenger (tx `4BEAC716…`,
+  `evidence/atomic-drill-bergwacht-1-batch8.json`). Two signers were tried first and do not work
+  on Diana: a tx carries at most one PQC extension, and every PQC-registered signer must match it
+  (see T12). This proves the proof path end to end; it says nothing about winning a race.
 - **Rejected batches are not listed** by the chain's batch query, and a rejected batch's index is
   reused by the next submission. The watchtower fills listing gaps with direct queries and keys
   verdicts by `index@submission height`, so neither hides a batch from it.
@@ -191,6 +198,11 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   and must include the hybrid signature extension"), and no fee is taken. Inside the rollup, L2
   accounts are ML-DSA-44 only, so the classical key cannot sign for them. Sealed instructions use
   ML-KEM-1024 only.
+- **Co-signer probe** (`scripts/cosigner-probe.mjs`, `evidence/cosigner-probe.json`, #217): could
+  Mallory make Ana a *second* signer of her own hybrid tx, signing for Ana with the stolen
+  secp256k1 key only? The chain refuses with code 21 ("PQC signature verification failed for
+  qor16tgt…"), and Ana's balance is untouched: the hybrid check applies to every PQC-registered
+  signer, not only the first. A tx with two PQC extensions is refused as malformed.
 - **Residual:** an account that never registered a PQC key is still classical-only until it does;
   `src/wallet.mjs` registers the ML-DSA-87 key (with proof of possession) before the first
   transaction of every Bergwacht account.

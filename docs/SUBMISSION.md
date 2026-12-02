@@ -88,8 +88,14 @@ Live on testnet as `bergwacht-1`:
 
 - **Watchtower.** It re-executes every batch from the chain on its own machine. In a drill our
   operator published three wrong roots on purpose. Independent challengers got all three rejected
-  and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`). For batch 5
-  our own challenge was ready but not needed.
+  and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`). For batch 8
+  our watchtower's own challenge was upheld: the wrong root and our fraud proof went in one
+  transaction (authz, signed by the watchtower alone), so nobody could land in between; the chain
+  named our watchtower as challenger and paid it 500 QOR of the slashed bond
+  (`evidence/atomic-drill-bergwacht-1-batch8.json`).
+- **Q-Day co-signer probe.** A stolen secp256k1 key cannot be smuggled in as a second signer of
+  someone else's hybrid tx either: the chain checks the ML-DSA-87 signature of every
+  PQC-registered signer (`evidence/cosigner-probe.json`).
 - **Escape hatch.** Batching went on without the operator: the watchtower account submitted
   batch 3 by hand and batches 4, 6 and 7 from its own replay (unanchored, THREAT_MODEL T18). All
   four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415 and 11114050; check
