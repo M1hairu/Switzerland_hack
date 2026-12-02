@@ -1,8 +1,8 @@
 // Cut the shots of media/video/SHOTS.md out of the recorded takes, burn the captions in, and join
-// them into media/out/bergwacht-demo-draft.mp4 (1920×1080, 30 fps, H.264, no audio).
+// them into media/out/bergwacht-demo.mp4 (1920×1080, 30 fps, H.264; narration when VOICE=<file> is set).
 //   node media/video/assemble.mjs        (after media/video/record.mjs; needs ffmpeg)
 // Rows that share a take are consecutive pieces of one recording: no cut between them, only the
-// caption changes. Between takes the picture dips to the night colour for half a second.
+// caption changes. Between takes: a 4-frame touch of black, no dip (#239).
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -13,7 +13,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
 const WORK = process.env.VIDEO_WORK ?? path.join(ROOT, "media/out/video-work");
 const OUT = process.env.VIDEO_OUT ?? path.join(ROOT, "media/out/bergwacht-demo.mp4");
-const FPS = 30, NIGHT = "0x05070d", CRF = process.env.CRF ?? "20";
+const FPS = 30, NIGHT = "0x020203", CRF = process.env.CRF ?? "20";
 mkdirSync(path.join(WORK, "cut"), { recursive: true });
 
 const shots = parseShots(readFileSync(path.join(HERE, "SHOTS.md"), "utf8"));
@@ -101,8 +101,10 @@ for (const [i, t] of takes.entries()) {
     chains.push(`[${last}][c${k}]overlay=0:0:format=gbrp[v${k}]`);
     last = `v${k}`; k++;
   }
-  const fin = i === 0 ? 1.0 : 0.45;
-  chains.push(`[${last}]fade=t=in:st=0:d=${fin}:color=${NIGHT},fade=t=out:st=${dur - 0.45}:d=0.45:color=${NIGHT},` +
+  // #239: no dips to black between takes (the critic counted ten blinks): a 4-frame touch only;
+  // the first take fades in, the last fades out
+  const fin = i === 0 ? 1.0 : 0.13, fout = i === takes.length - 1 ? 0.8 : 0.13;
+  chains.push(`[${last}]fade=t=in:st=0:d=${fin}:color=${NIGHT},fade=t=out:st=${dur - fout}:d=${fout}:color=${NIGHT},` +
     `scale=out_color_matrix=bt709:out_range=tv,format=yuv420p[out]`);
   const part = path.join(WORK, "cut", `${String(i).padStart(2, "0")}-${t.name}.mp4`);
   ff([...args, "-filter_complex", chains.join(";"), "-map", "[out]", "-frames:v", String(frames), "-r", String(FPS),
@@ -114,6 +116,12 @@ for (const [i, t] of takes.entries()) {
 
 const list = path.join(WORK, "cut", "list.txt");
 writeFileSync(list, parts.map((p) => `file '${p}'`).join("\n") + "\n");
-ff(["-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", OUT]);
 const total = shots.reduce((a, s) => a + s.seconds, 0);
+// v2 (#231): VOICE=<audio file> lays the owner's narration under the picture (AAC 160k), padded with
+// silence or cut to the picture's length. No VOICE → a silent video, as before.
+const VOICE = process.env.VOICE;
+if (VOICE && !existsSync(VOICE)) throw new Error(`VOICE ${VOICE} not found`);
+ff(["-f", "concat", "-safe", "0", "-i", list, ...(VOICE ? ["-i", VOICE] : []), "-c:v", "copy",
+  ...(VOICE ? ["-map", "0:v", "-map", "1:a", "-af", `apad,atrim=0:${total}`, "-c:a", "aac", "-b:a", "160k"] : []),
+  "-movflags", "+faststart", OUT]);
 console.log(`→ ${path.relative(ROOT, OUT)} (${total} s)`);

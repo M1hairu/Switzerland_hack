@@ -11,11 +11,13 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transpa
 .veil{position:absolute;left:0;right:0;bottom:0;height:260px;
   background:linear-gradient(0deg,rgba(5,7,13,.92) 0%,rgba(5,7,13,.92) var(--solid,70%),rgba(5,7,13,0) 100%)}
 .lt{position:absolute;left:120px;bottom:70px;max-width:1560px}
-.k{font:500 18px/1 var(--mono);letter-spacing:.26em;text-transform:uppercase;color:var(--silver);margin:0 0 16px 1px;white-space:nowrap}
-.k b{color:var(--gold);font-weight:600}
-.c{padding-left:26px;border-left:1px solid var(--gold);font:italic 400 46px/1.2 var(--serif);color:var(--parchment);
+.k{display:flex;align-items:baseline;gap:16px;font:400 22px/1 var(--text);color:var(--silver);margin:0 0 14px 1px;white-space:nowrap}
+.k b{font:500 46px/.8 var(--serif);color:var(--gold);font-weight:500}
+.k .t{color:var(--parchment);font-weight:500}
+.k .s{font-size:18px;color:var(--silver-dim)}
+.c{padding-left:26px;border-left:1px solid var(--gold);font:600 42px/1.25 var(--text);letter-spacing:-.005em;color:var(--parchment);
   text-shadow:0 2px 18px rgba(0,0,0,.6)}
-.c .n{font:400 .8em var(--mono);font-style:normal;letter-spacing:.01em}
+.c .n{font:400 .82em var(--mono);letter-spacing:.01em}
 .nok .k{display:none}
 </style></head><body>
 <div class="veil"></div>
@@ -23,10 +25,10 @@ html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transpa
 <script>
 const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const [k = "", c = ""] = decodeURIComponent(location.hash.slice(1)).split("|");
-// "04 · Fraud · live site" → gold number, parchment title, silver source
+// #239 "04 · Fraud · live site" → a Garamond chapter number, the title, the source in small (no caps)
 const parts = k.split(" · ");
 document.getElementById("k").innerHTML = /^\d\d$/.test(parts[0])
-  ? `<b>${esc(parts[0])}</b> · <span style="color:var(--parchment)">${esc(parts[1] ?? "")}</span>${parts.slice(2).map((p) => " · " + esc(p)).join("")}`
+  ? `<b>${esc(parts[0])}</b><span class="t">${esc(parts[1] ?? "")}</span>${parts.length > 2 ? `<span class="s">${esc(parts.slice(2).join(", "))}</span>` : ""}`
   : esc(k);
 if (!k) document.body.classList.add("nok");
 // numbers and identifiers in mono: ML-KEM-1024, ML-DSA-87, secp256k1, 5.6 KB, 3, 4, 6 …

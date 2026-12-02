@@ -14,7 +14,7 @@ import { parseShots } from "./shots.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
 const WORK = process.env.VIDEO_WORK ?? path.join(ROOT, "media/out/video-work");
-const LIVE = process.env.BERGWACHT_LIVE ?? "https://bergwacht.5-129-231-165.sslip.io";
+const LIVE = process.env.BERGWACHT_LIVE ?? "https://bergwacht.nedovost.org";
 const LOCAL = process.env.BERGWACHT_LOCAL ?? "http://127.0.0.1:8795";
 const { chromium } = await import(process.env.PW ?? "playwright");
 mkdirSync(WORK, { recursive: true });
@@ -156,6 +156,10 @@ async function record(take, opts, setup, act) {
   await ctx.close();
   const out = path.join(WORK, `${take.name}.webm`);
   await video.saveAs(out);
+  // #231 review: a camera move after the take's end means the action happened after the cut (a slow
+  // page): fail the take rather than ship a shot whose caption the picture never shows
+  const over = cam.filter((k) => k.t + k.ms / 1000 > take.seconds + 0.3);
+  if (over.length) throw new Error(`${take.name}: ${over.length} camera move(s) after the take's end (last at t=${over.at(-1).t}s of ${take.seconds}s): the page was slower than the timeline; record again`);
   writeFileSync(path.join(WORK, `${take.name}.json`), JSON.stringify({ start, seconds: take.seconds, cam, frame: Boolean(opts.frame) }));
   console.log(`  ${take.name}: ${take.seconds} s, starts at ${start.toFixed(2)} s → ${path.relative(ROOT, out)}`);
 }
@@ -179,11 +183,11 @@ const RECIPES = {
   "term-pay": term("pay · testnet run", [{
     note: "media/captures/25-pay-rf.txt",
     cmd: 'bergwacht pay ana ben 0.03 --ref RF18539007547034 --memo "cheese order, Travel Rule demo"',
-    out: lines(capture("media/captures/25-pay-rf.txt"), 0, 2), cps: 19, lineMs: 900,
+    out: lines(capture("media/captures/25-pay-rf.txt"), 0, 2), cps: 34, lineMs: 700,
   }], async (p, at) => {
     await line(p, "sealed:"); await sleep(300);
-    await p.cam('.ln:has-text("sealed:")', 1.45, 1000, { fx: 0.4 });
-    await at(9.5); await p.cam('.ln:has-text("ML-KEM-1024")', 1.45, 900, { fx: 0.45 });
+    await p.cam('.ln:has-text("sealed:")', 1.12, 1000, { fx: 0.5 });
+    await at(9.5); await p.cam('.ln:has-text("ML-KEM-1024")', 1.12, 900, { fx: 0.5 });
   }),
   "term-fraud": term("cheat · watch · testnet run", [
     { note: "media/captures/22-cheat.txt", cmd: "bergwacht cheat", out: capture("media/captures/22-cheat.txt"), cps: 20, noteWait: 250, before: 250, enter: 250, think: 300, after: 350 },
@@ -200,7 +204,7 @@ const RECIPES = {
     cmd: "bergwacht qday", out: lines(capture("media/captures/05-qday.txt"), 1), cps: 14, lineMs: 330,
   }], async (p) => {
     await line(p, "Ana's balance"); await sleep(300);
-    await p.cam('.ln:has-text("refused")', 1.35, 1000, { fx: 0.4 });
+    await p.cam('.ln:has-text("refused")', 1.1, 1000, { fx: 0.5 });
   }),
   "term-escape": term("watch · testnet run", [{
     note: "media/captures/28-escape-live.txt",
@@ -222,17 +226,19 @@ const RECIPES = {
   "term-judge": term("judge · read-only, 2 Dec 2026", [
     { note: "media/video/live/judge.txt · six checks against the chain, no key; rows and batch 8 shown",
       cmd: `node scripts/judge.mjs | grep -oE "^PASS +[0-9]\\. [A-Za-z-]+( [A-Za-z-]+)*|batch 8:[^;]*|^chain: .*"`,
-      out: capture("media/video/live/judge-rows.txt"), cps: 34, lineMs: 280, noteWait: 250, before: 200, think: 900 },
+      out: capture("media/video/live/judge-rows.txt"), cps: 70, lineMs: 220, noteWait: 250, before: 200, think: 600 },
   ], async (p) => {
-    await line(p, "chain: 6 PASS"); await sleep(300);
-    await p.cam('.ln:has-text("OUR watchtower")', 1.35, 1000, { fx: 0.5 });
+    // v2 (#231): the camera lands on the batch-8 line as soon as it is printed, so row 4's
+    // "(OUR watchtower)" is on screen for most of the shot
+    await line(p, "OUR watchtower"); await sleep(200);
+    await p.cam('.ln:has-text("OUR watchtower")', 1.12, 1000, { fx: 0.5 });
   }),
   "term-cosigner": term("co-signer probe · testnet, 2 Dec 2026", [
     { note: "evidence/cosigner-probe.json · Mallory's hybrid tx with Ana's stolen classical key as a second signer",
       cmd: "jq '{outcome, victimBalance}' evidence/cosigner-probe.json", out: capture("media/video/live/cosigner.txt"), cps: 34, lineMs: 160, noteWait: 300, before: 200, think: 300 },
   ], async (p) => {
     await line(p, "victimBalance"); await sleep(200);
-    await p.cam('.ln:has-text("code 21")', 1.45, 1000, { fx: 0.4 });
+    await p.cam('.ln:has-text("code 21")', 1.12, 1000, { fx: 0.5 });
   }),
 
   "web-bundle": (take) => record(take, WEB, async (p) => {
@@ -251,11 +257,11 @@ const RECIPES = {
     await at(6.3); await p.camOut(600); await r.scroll(await r.docTop("#checks", 131), 1300);
     await at(7.8); await r.glide('#checks tr:has-text("chain") td:nth-child(2)', 900, { fx: 0.25 });
     await p.cam('#checks tr:has-text("chain")', 1.45, 900, { fx: 0.35 });
-    await at(10.0); await p.camOut(700); await r.scroll(await r.docTop("#out", 34), 1200);
-    await at(11.3); await r.glide("#flip", 900);
-    await at(12.3); await p.mouse.down(); await p.mouse.up();
+    await at(9.3); await p.camOut(600); await r.scroll(await r.docTop("#out", 34), 1000);
+    await at(10.2); await r.glide("#flip", 700);
+    await at(10.9); await p.mouse.down(); await p.mouse.up();
     await p.waitForFunction(() => document.getElementById("verdict").textContent === "NOT VALID", null, { timeout: 60000 });
-    await at(12.9); await p.cam("#verdict", 1.6, 900);
+    await p.cam("#verdict", 1.6, 900);
   }),
 
   // ---- browser takes ----
@@ -325,7 +331,7 @@ const RECIPES = {
   }, async (p, at) => {
     const r = p.r;
     // batches 7, 6, 4, 3: submitted by the watcher, unanchored, finalized
-    const fin = (n) => `#batches tr:has(td:text-is("${n}")):has-text("finalized") td:nth-child(2)`;
+    const fin = (n) => `#batches tr:has(td:text-is("${n}")):has-text("final") td:nth-child(2)`;
     for (const [t, n] of [[0.2, 7], [1.0, 6], [1.8, 4], [2.6, 3]]) { await at(t); await r.glide(fin(n), 700, { fx: 0.45 }); }
     await at(3.6); await r.scroll("max", 1500);
     await at(5.0); await r.glide("#parties tr:has-text('watcher') td:last-child", 1200, { fx: 0.45 });
@@ -333,6 +339,7 @@ const RECIPES = {
   }),
 
   "web-ticket": (take) => record(take, WEB, async (p) => {
+    // the flip comes at the start of 06c: the re-check reads the chain again (~6 s), #231
     await p.goto(LIVE + "/verify.html", { waitUntil: "networkidle" });
     await p.evaluate(() => document.fonts.ready);
     p.r = rig(p); await p.r.park(1420, 640);
@@ -343,19 +350,17 @@ const RECIPES = {
     await at(1.8); await r.glide('button[data-file="ticket-bergwacht-1-23.json"]', 1300);
     await at(3.4); await p.mouse.down(); await p.mouse.up();
     await p.waitForFunction(() => document.getElementById("verdict").textContent === "VALID", null, { timeout: 30000 });
-    await at(4.6); await r.scroll(await r.docTop("#out", 34), 1500);
-    await at(6.2); await r.glide("#verdict", 1100); await p.cam("#verdict", 1.6, 900);
-    await at(7.6); await p.camOut(600);
-    await at(8.2); await r.scroll(await r.docTop("#checks", 131), 1500);
-    await at(9.9); await r.glide("#checks tr:nth-child(1) td:nth-child(2)", 700, { fx: 0.25 });
-    await at(10.7); await r.glide("#checks tr:nth-child(6) td:nth-child(2)", 2600, { fx: 0.25 });
-    await at(13.4); await r.scroll(await r.docTop("#disclosed", 56), 1300);
-    await at(15.2); await r.scroll(await r.docTop("#out", 34), 1500);
-    await at(16.8); await r.glide("#flip", 1000);
-    await at(18.0); await p.mouse.down(); await p.mouse.up();
+    await at(4.6); await r.scroll(await r.docTop("#out", 34), 1300);
+    await at(6.0); await r.glide("#verdict", 900); await p.cam("#verdict", 1.6, 900);
+    await at(7.4); await p.camOut(600);
+    await at(7.9); await r.scroll(await r.docTop("#checks", 131), 1300);
+    await at(9.3); await r.glide("#checks tr:nth-child(1) td:nth-child(2)", 600, { fx: 0.25 });
+    await at(10.0); await r.glide("#checks tr:nth-child(6) td:nth-child(2)", 1500, { fx: 0.25 });
+    await at(11.6); await r.scroll(await r.docTop("#out", 34), 1100);
+    await at(12.4); await r.glide("#flip", 700);
+    await at(13.2); await p.mouse.down(); await p.mouse.up();
     await p.waitForFunction(() => document.getElementById("verdict").textContent === "NOT VALID", null, { timeout: 30000 });
-    await at(18.6); await p.cam("#verdict", 1.6, 900);
-    await at(19.4); await r.glide("#fields", 1400, { fx: 0.6, fy: 0.45 });
+    await p.cam("#verdict", 1.6, 900);
   }),
 
   "web-receipt": (take) => record(take, WEB, async (p) => {
