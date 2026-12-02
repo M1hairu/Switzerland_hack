@@ -17,6 +17,9 @@ import { RestClient, verifySettlementReceipt, getNetwork } from "@qorechain/rdk"
 import { checkTicket } from "./disclose.mjs";
 import { checkDataReceiptOffline } from "./data-receipt.mjs";
 import { postsFromTx, depositsFromTx, checkedRange } from "./inbox-read.mjs";
+import { verifyProofBundle, checkBundleOnChain, PROOF_CHECKS, CHAIN_CHECKS, BUNDLE_TYPE } from "./proof-bundle.mjs";
+
+export { PROOF_CHECKS, CHAIN_CHECKS };
 
 export const DEFAULT_REST = getNetwork("testnet").endpoints.rest;
 export const DEFAULT_PROXY_REST = "/rpc/rest";
@@ -87,10 +90,11 @@ export function inclusionView(receipt, sealedPayload, nextPayload) {
   return { kind: "inclusion", included: r.included, final: r.checks.batchFinal, valid: r.valid, executed: "not-checked", checks: r.checks, rows };
 }
 
-/** "receipt", "ticket" or undefined. */
+/** "receipt", "ticket", "bundle" (a batch proof bundle, #216) or undefined. */
 export function kindOf(json) {
   if (!json || typeof json !== "object") return undefined;
   if (json.type === "bergwacht-disclosure-ticket") return "ticket";
+  if (json.type === BUNDLE_TYPE) return "bundle";
   if (typeof json.stateRoot === "string" && typeof json.pqcSignature === "string" && json.rollupId) return "receipt";
   return undefined;
 }
@@ -100,12 +104,25 @@ const FLIP_FIELD = { receipt: "stateRoot", ticket: "contentKey" };
 
 /** The same file with the lowest bit of the field's last hex digit flipped. */
 export function flipOneDigit(json) {
+  if (kindOf(json) === "bundle") return flipBundleHash(json);
   const field = FLIP_FIELD[kindOf(json)];
   if (!field) throw new Error("neither a settlement receipt nor a disclosure ticket");
   const h = String(json[field]);
   const i = h.length - 1;
   const after = (parseInt(h[i], 16) ^ 1).toString(16);
   return { file: { ...json, [field]: h.slice(0, i) + after }, field, index: i, before: h[i], after };
+}
+
+/** A bundle with one bit of its first part's manifest hash flipped; the field is named after the part. */
+function flipBundleHash(json) {
+  const file = JSON.parse(JSON.stringify(json));
+  const m = file.manifest?.[0];
+  if (!m || typeof m.sha256 !== "string") throw new Error("this proof bundle has no manifest to flip");
+  const h = m.sha256;
+  const i = h.length - 1;
+  const after = (parseInt(h[i], 16) ^ 1).toString(16);
+  m.sha256 = h.slice(0, i) + after;
+  return { file, field: `${m.path} sha256`, index: i, before: h[i], after };
 }
 
 /**
@@ -225,10 +242,44 @@ export async function verifyTicket(ticket, opts = {}) {
   };
 }
 
-/** Verify any of our evidence files. Throws only when the file is neither kind. */
+/**
+ * #216: a proof bundle. First offline (src/proof-bundle.mjs): part hashes, root chain, inbox-range
+ * hash, re-execution, anchor signature. The anchor signs only the new state root, so then two
+ * read-only chain reads: the chain's batch record must equal the claim and be final, and the
+ * creator's registered key must equal the bundled one. `verdict`: "valid" only when both chain
+ * checks passed; "offline-only" when the offline checks passed but the chain could not be read
+ * (shown as "offline checks passed, chain NOT CHECKED", never VALID); otherwise "not-valid".
+ */
+export async function verifyBundle(bundle, opts = {}) {
+  const v = verifyProofBundle(bundle);
+  const title = `${bundle?.rollupId} batch ${bundle?.batchIndex}`;
+  const rowsOf = (checks) => [...PROOF_CHECKS, ...CHAIN_CHECKS].map(([key, label]) => ({
+    key, label, status: checks[key] === true ? "valid" : checks[key] === false ? "not-valid" : "not-checked",
+  }));
+  if (!v.valid) {
+    return { kind: "bundle", valid: false, verdict: "not-valid", checks: v.checks, reason: v.reason, reads: [], reexec: v.reexec, rows: rowsOf(v.checks), title };
+  }
+  const { client, reads } = chainClient(opts);
+  const c = await checkBundleOnChain(bundle, client.rest, { chainId: client.network.chainId });
+  const checks = { ...v.checks, ...c.checks };
+  if (c.pruned) {
+    return { kind: "bundle", valid: false, verdict: "offline-only", checks, reads, reexec: v.reexec, rows: rowsOf(checks), title, reason: c.reason };
+  }
+  if (c.unreachable) {
+    return {
+      kind: "bundle", valid: false, verdict: "offline-only", checks, reads, reexec: v.reexec, rows: rowsOf(checks), title,
+      reason: `offline checks passed, chain NOT CHECKED: ${c.error}. The anchor signs only the new state root; the rest of the claim and the key are bound only by the chain's records.`,
+    };
+  }
+  const valid = c.checks.chainClaim === true && c.checks.chainKey === true;
+  return { kind: "bundle", valid, verdict: valid ? "valid" : "not-valid", checks, reason: c.reason, reads, reexec: v.reexec, rows: rowsOf(checks), title };
+}
+
+/** Verify any of our evidence files. Throws only when the file is none of the kinds. */
 export async function verifyFile(json, opts = {}) {
   const kind = kindOf(json);
+  if (kind === "bundle") return verifyBundle(json, opts);
   if (kind === "receipt") return verifyReceipt(json, opts);
   if (kind === "ticket") return verifyTicket(json, opts);
-  throw new Error("this file is neither a settlement receipt nor a disclosure ticket");
+  throw new Error("this file is neither a settlement receipt nor a disclosure ticket nor a proof bundle");
 }
