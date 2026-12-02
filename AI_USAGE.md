@@ -308,14 +308,14 @@ teammate's Cursor sessions. The agent's work shows in other places, each countab
 ```sh
 git log origin/main -i --grep='Co-Authored-By: Claude' --oneline | wc -l   # 0
 git log origin/main --grep='Co-authored-by: Cursor' --oneline | wc -l      # 23
-git log origin/main --oneline | grep -c ' — red'                           # 134 red-first test commits
+git log origin/main --oneline | grep -c ' — red'                           # 152 red-first test commits
 gh pr list --state merged --limit 500 --json comments \
   --jq '[.[] | select(any(.comments[]; .body | test("reviewer|verdict"; "i")))] | length'
-                    # 103 of 106 merged PRs carry a reviewer comment
+                    # 122 of 125 merged PRs carry a reviewer comment
 ls .claude/agents/*.md .claude/hooks/   # builder, reviewer, jury; check-issue.sh, check-tests.sh
 ```
 
-The numbers are from 2 Dec 2026, before the PR for #230, and grow with every merge. Of the three
+The numbers are from 2 Dec 2026 (`origin/main` at `926df6d`, `npm test`: 855 tests, 855 pass, 0 fail), and grow with every merge. Of the three
 merged PRs the `gh` count misses, #213 and #214 have the reviewer's verdict in the PR body and the
 comment on #169 opens with "Round 1: merge". The agent definitions in `.claude/agents/` and the hooks
 in `.claude/hooks/` are the rules those sessions ran under.
@@ -331,6 +331,11 @@ in `.claude/hooks/` are the rules those sessions ran under.
   pack, about 5,700 lines) was merged without a reviewer verdict. A reviewer looked at it after
   the merge, and its findings were fixed in #58 (PR #63). Every other merged PR after #13 has a
   verdict on it (`gh pr list --state merged` plus its comments).
+- Keep test-first without exception. One issue broke it: #260 (dashboard and verifier transitions).
+  The code (`dc758d1`, written by Codex) was pushed before any test, so there is no red commit; the
+  tests followed in `dd09d3d` and were checked by mutation instead (5 made, 1 survived at first, a
+  test was added and killed it). The PR (#269) says so and the reviewer recorded the gap. #260 and
+  #50 are the two exceptions we know of.
 - Make GitHub enforce the review. Branch protection requires a PR and green CI, but 0 approving
   reviews, so the reviewer agent's verdict is a PR comment we follow by rule, not a GitHub gate.
 - Pretend the first night was already test-first with protected `main` — it
