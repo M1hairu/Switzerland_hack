@@ -82,6 +82,10 @@
           {
             "location": "src/atomic-drill.mjs",
             "additionalContext": "#217: N-signer hybrid tx builder (ML-DSA-87 over the hybrid sign-bytes) for the atomic fraud drill and the co-signer probe"
+          },
+          {
+            "location": "src/proof-bundle.mjs",
+            "additionalContext": "src/proof-bundle.mjs: checks a proof bundle's anchor signature offline (pqcVerify over anchorSignBytes) under the bundled creator key (#216)"
           }
         ]
       },
@@ -461,6 +465,10 @@
           {
             "location": "src/atomic-drill.mjs",
             "additionalContext": "#217: qledger fraud proof for the atomic drill (RDK, SHA-256 trees)"
+          },
+          {
+            "location": "src/proof-bundle.mjs",
+            "additionalContext": "src/proof-bundle.mjs: SHA-256 of every proof-bundle part (manifest) and the inbox-range hash of its inputs (qledgerAccumulate, inboxRangeHash) (#216)"
           }
         ]
       },
@@ -528,6 +536,10 @@
           {
             "location": "src/atomic-drill.mjs",
             "additionalContext": "#217: qledger fraud proof for the atomic drill (RDK)"
+          },
+          {
+            "location": "src/proof-bundle.mjs",
+            "additionalContext": "src/proof-bundle.mjs: re-executes the bundled batch and compares its withdrawals root (withdrawalsRootMatches) (#216)"
           }
         ]
       },
