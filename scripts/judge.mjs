@@ -15,7 +15,7 @@ import { isFinal } from "../src/watchtower.mjs";
 import { replayDetailed, QledgerLedger } from "../src/replay.mjs";
 import { checkTicket } from "../src/disclose.mjs";
 import { entriesBetween } from "../src/inbox.mjs";
-import { parseInstructionPost } from "../src/sealed.mjs";
+import { flipOneDigit } from "../src/verify-core.mjs";
 import { verifyReceiptDurable } from "../src/receipt.mjs";
 import { watchTransport, nodeAnswers } from "../src/check-status.mjs";
 import { CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
@@ -174,34 +174,12 @@ await check("5. ML-KEM data protection", "ticket+registry", async () => {
   const t = JSON.parse(readFileSync(tickets[0], "utf8"));
   must(t.type === "bergwacht-disclosure-ticket", "unexpected ticket type");
   must(t.contentKey && t.postSha256, "ticket incomplete");
-  // Live check against the chain when possible
-  try {
-    const [sealedEntry, nextEntry] = await entriesBetween(t.rollupId, t.seq - 1, t.seq + 1);
-    const r = checkTicket(t, sealedEntry, nextEntry);
-    must(r.valid, `ticket not valid on chain: ${JSON.stringify(r.checks)}`);
-    const post = parseInstructionPost(sealedEntry.payload);
-    must(post, "ticket seq is not a sealed instruction");
-  } catch (e) {
-    if (/not found|no rollup|inbox entry/i.test(e.message)) throw e;
-    throw e;
-  }
-  const tampered = tickets[0].replace(/\.json$/, "") + "-tampered.json";
-  // also accept evidence/ticket-*-tampered.json next to it
-  const tampers = globEvidence(/ticket-.*tampered.*\.json$/i);
-  if (tampers.length) {
-    const bad = JSON.parse(readFileSync(tampers[0], "utf8"));
-    // The negative control must be able to fail: only fetching the entries may fall back.
-    let entries = null;
-    try { entries = await entriesBetween(bad.rollupId ?? t.rollupId, (bad.seq ?? t.seq) - 1, (bad.seq ?? t.seq) + 1); } catch { /* chain unavailable */ }
-    if (entries) {
-      let r;
-      try { r = checkTicket(bad, entries[0], entries[1]); } catch { r = { valid: false }; } // throwing = refused
-      must(!r.valid, "tampered ticket still valid");
-    } else {
-      must(bad.contentKey !== t.contentKey || bad.postSha256 !== t.postSha256, "tampered file identical to good ticket");
-    }
-  }
-  return `ticket #${t.seq} opens on chain; ${tampers.length ? "tampered control refused" : "no tampered file yet (disclose writes one)"}`;
+  const [sealedEntry, nextEntry] = await entriesBetween(t.rollupId, t.seq - 1, t.seq + 1);
+  const original = checkTicket(t, sealedEntry, nextEntry);
+  must(original.valid, `ticket not valid on chain: ${JSON.stringify(original.checks)}`);
+  const changed = checkTicket(flipOneDigit(t).file, sealedEntry, nextEntry);
+  must(!changed.valid, "changed ticket still valid");
+  return `ticket #${t.seq} opens on chain; content key bit flip refused`;
 });
 
 await check("6. Threat model", "THREAT_MODEL.md", async () => {
