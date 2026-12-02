@@ -14,7 +14,7 @@ off it unseen. Here the mountain is a rollup.
 **The live run on testnet `qorechain-diana`** (rollup `bergwacht-1`). We lied to the chain four times on
 purpose. Each line says what it shows and what it does not:
 
-- **Detection: three wrong roots, each rejected by another team's watchtower within 1–2 blocks.** We published three deliberate wrong state roots (batches 1, 2 and 5). The challengers `qor1ua2d…`, `qor1raty…` and `qor1v5np…` are watchtowers run by the Wicketgate team (Wicketgate 1, 6 and 2, listed in [their README](https://github.com/timix648/wicketgate#readme)), not by us. Each proved its batch wrong 1–2 blocks after submission, and the chain rejected it and slashed the operator bond 1,000 QOR each time ([`evidence/ONCHAIN.md`](evidence/ONCHAIN.md), rows 20:17, 20:57, 21:44). Our own replay reached the same verdict each time. That is cross-team proof that every Bergwacht batch is publicly checkable and that a wrong root does not survive; our own watchtower's upheld challenge is the next line. Qorva's public board agrees on the honest side: it re-executed `bergwacht-1` as **13/13 batches reproduced, 0 diverged, receipt for batch 12 valid** (batch 12 is a watchtower batch with no anchor of its own, but it changed no state: its root equals batch 11's, which the operator anchored with ML-DSA-87, so a settlement receipt for batch 12 verifies through that anchor, which is what Qorva's check shows) (fetched 2 Dec 2026, 20:29 UTC from [`qorva.dev/api/health-board`](https://qorva.dev/api/health-board); excerpt in [`evidence/qorva-board-bergwacht-1.json`](evidence/qorva-board-bergwacht-1.json)). The board is live, so it shows the current batch count, not necessarily this one.
+- **Detection: three wrong roots, each rejected by a watchtower we don't run within 1–2 blocks.** We published three deliberate wrong state roots (batches 1, 2 and 5). The challengers `qor1ua2d…`, `qor1raty…` and `qor1v5np…` are watchtowers on the testnet that are not ours: none of them is one of our addresses. Each proved its batch wrong 1–2 blocks after submission, and the chain rejected it and slashed the operator bond 1,000 QOR each time ([`evidence/ONCHAIN.md`](evidence/ONCHAIN.md), rows 20:17, 20:57, 21:44). Our own replay reached the same verdict each time. That is proof, from accounts that are not ours, that every Bergwacht batch is publicly checkable and that a wrong root does not survive; our own watchtower's upheld challenge is the next line. Qorva's public board agrees on the honest side: it re-executed `bergwacht-1` as **13/13 batches reproduced, 0 diverged, receipt for batch 12 valid** (batch 12 is a watchtower batch with no anchor of its own, but it changed no state: its root equals batch 11's, which the operator anchored with ML-DSA-87, so a settlement receipt for batch 12 verifies through that anchor, which is what Qorva's check shows) (fetched 2 Dec 2026, 20:29 UTC from [`qorva.dev/api/health-board`](https://qorva.dev/api/health-board); excerpt in [`evidence/qorva-board-bergwacht-1.json`](evidence/qorva-board-bergwacht-1.json)). The board is live, so it shows the current batch count, not necessarily this one.
 - **Proof: our own fraud proof upheld by the chain, once, in a drill we set up.** Racing outside watchtowers is a lottery, so for batch 8 the wrong root and our fraud proof went in **one transaction**: the operator granted the watchtower `MsgSubmitBatch` only (authz, 2 h, revoked right after), and the watchtower alone signed `[MsgExec{batch 8 with one bit of the state root flipped}, MsgChallengeBatch]`. The chain re-executed the batch inside that tx and emitted `rdk_fraud_upheld` with `challenger` = our watchtower: 1,000 QOR of operator bond slashed, 500 QOR to us, 500 burned. Then the honest batch 8 went in, anchored with ML-DSA-87. Tx [`4BEAC716…`](https://explore.qore.network/tx/4BEAC716B8C3DAF3C589EBBC52A4D582670DCC1B7655C89391706ADDE717E7DE?network=testnet), [`evidence/atomic-drill-bergwacht-1-batch8.json`](evidence/atomic-drill-bergwacht-1-batch8.json), rerun with `node scripts/atomic-drill.mjs` (simulate only without `--send`). The lie is ours, and authz is how we made sure nobody else could land in between.
 - **Liveness: the watchtower batched when the operator did not.** The watchtower account submitted batch 3 by hand, then batches 4, 6 and 7 on its own from its replay (and, on 2 Dec, batches 10 and 12 from the VPS service, [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md) section "Failover drill"), each after posts had waited at least 30 blocks (batch 4, `--takeover 30`) or 60 blocks (6, 7, 10 and 12, `--takeover 60`) with no operator batch (unanchored: it is not the rollup creator, THREAT_MODEL T18; [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md) rows 21:38, 21:40, 22:03, 22:19). The first four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415, 11114050). Check them yourself with `curl https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/3` (and /4, /6, /7).
 - **Every batch transaction is hybrid-signed.** All 17 transactions that submitted a batch to `bergwacht-1` as of 2 Dec 2026, 20:45 UTC (the four wrong roots, the honest ones and the watchtower's) carry a `PQCHybridSignature` extension: ML-DSA-87 next to secp256k1. `npm run judge` row 7 lists them from the chain by their `batch_submitted` event and checks each one (operator 11, watcher 6: the 11 include the wrong root of batch 8, the operator's batch submitted inside the watchtower's `MsgExec` of tx `4BEAC716…`). Count them yourself: for the operator `qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx` and the watcher `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x`, `curl -G https://api-testnet.qore.host/cosmos/tx/v1beta1/txs --data-urlencode "query=message.sender='<address>' AND message.action='/qorechain.rdk.v1.MsgSubmitBatch'"` returns 10 and 6 transactions, each with the extension in `body.extension_options`; the 17th is that `MsgExec`. Every Bergwacht account registers its ML-DSA-87 key before its first transaction, and the testnet runs `hybrid_signature_mode=required` (`curl https://api-testnet.qore.host/qorechain/pqc/v1/params`), which refuses a classical-only tx from such an account (THREAT_MODEL T12). "Unanchored" means a batch has no creator's multilayer anchor (so no settlement receipt of its own; a batch that keeps an already-anchored root, like batch 12, verifies through that earlier anchor), not that it is unsigned.
@@ -108,7 +108,7 @@ It is re-execution, not a succinct proof.
 What the live run showed:
 
 - **Wrong roots die in one or two blocks.** We published three batches with a deliberately wrong
-  state root (`bergwacht cheat`). Three watchtowers of the Wicketgate team on the testnet, not run by us,
+  state root (`bergwacht cheat`). Three testnet watchtowers not run by us
   proved them wrong one or two blocks later; the chain rejected each batch, rolled the inbox back and
   slashed our submitter bond (1,000 QOR each time). Our own watchtower re-executed every one and
   reached the same verdict with a fraud proof that checks locally. With `--subscribe` the event
@@ -125,6 +125,9 @@ What the live run showed:
   collected the full 0.3 QOR with
   [`8EFBFE2C…`](https://explore.qore.network/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532?network=testnet)
   at 21:17: it paid 0.2985 and collected 0.3, the 0.5% fee.
+- **Fast-exit pilot, OFFLINE campaign.** `npm run fastexit-pilot:offline` runs 120 distinct withdrawals through the exit relayer and the vault mirror
+  (restart after payout, duplicate inputs, a reserve/exposure circuit breaker, an empty reserve, late repayments) and reconciles the reserve to the unit:
+  [`docs/fastexit-pilot-offline.md`](docs/fastexit-pilot-offline.md). Fixtures only, no transaction; the Diana pilot (up to five withdrawals, payout latency, hashes) is pending #261.
 - **Bonded fast-exit pool (local EVM).** [A separate Diana vault](contracts/BergwachtBondedExitVault.sol)
   reserves the entire advance in two watchers' bonds, independently of LP liquidity. Each withdrawal
   has a dedicated CREATE2 repayment address. Repayment releases the reserve. At timeout the vault
@@ -283,6 +286,10 @@ bw qday                                    # a stolen secp256k1 key moves nothin
 
 bw board                                   # re-execute every based rollup the node still serves (read-only; the committed
                                            #   evidence/network-board.json lists other teams' rollups as net-NN)
+bw board --coverage --jobs 8               # dated count of independently replayed batches, no post cap (read-only, no key):
+                                           #   reproduced = inbox range hash AND state root match; see evidence/net-coverage.json
+bw board --only bergwacht-1 --batch 3      # reproduce one batch of that count (any rollup id, or sha256(id) for a net-NN row)
+                                           #   dated counts, reasons for every unchecked range: evidence/net-coverage.md
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 
@@ -307,6 +314,15 @@ Detection quality is measured two ways, kept apart: `node scripts/detect-bench.m
 through the observer and counts misses, false alarms and indeterminate outcomes separately
 (unavailable data is indeterminate, never a match); live latency from real batches is in
 `evidence/detect-latency-2026-12-02.md`.
+
+With `--subscribe`, the observer also runs a read-only fast path (`src/stream-observer.mjs`): on a
+batch event it fetches only that batch, checks the entries it consumed against the chain's inbox
+accumulator, replays them from a verified checkpoint and compares the state and withdrawals roots,
+printing `stream: batch N ... match (X ms, K RPC calls)`. A dropped or duplicate entry or event, a
+skipped block or batch index, a reused index or a restart makes it fall back to the canonical
+replay, which stays authoritative; data it cannot verify is reported as indeterminate, never as a
+match or mismatch. Entries are still read with a transaction search per event (not pushed over the
+WebSocket), and the before/after p50/p95 comes from #295.
 
 The network board scans three rollups concurrently by default. Set `bw board --jobs 1` for serial
 requests or choose up to eight workers.

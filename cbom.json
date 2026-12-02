@@ -76,6 +76,10 @@
             "additionalContext": "ML-DSA-87 exit claim attestations"
           },
           {
+            "location": "src/fastexit-pilot.mjs",
+            "additionalContext": "offline pilot: fresh ML-DSA-87 test keys sign exit claims; no key leaves the process"
+          },
+          {
             "location": "src/bonded-exit.mjs",
             "additionalContext": "ML-DSA-87 signature over the replay-checked bonded exit route"
           },
@@ -538,6 +542,10 @@
             "additionalContext": "withdrawalsRootMatches and fraud proofs compare SHAKE-256 roots"
           },
           {
+            "location": "src/stream-observer.mjs",
+            "additionalContext": "withdrawalsRootMatches compares the SHAKE-256 withdrawals root in the streaming observer"
+          },
+          {
             "location": "src/fraud-drill.mjs",
             "additionalContext": "offline fraud drill roots and proofs"
           },
@@ -836,6 +844,10 @@
       },
       "evidence": {
         "occurrences": [
+          {
+            "location": "src/fastexit-pilot.mjs",
+            "additionalContext": "offline pilot: fresh test keypairs"
+          },
           {
             "location": "src/evm.mjs",
             "additionalContext": "generateMnemonic for the settler account"

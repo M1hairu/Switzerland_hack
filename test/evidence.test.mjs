@@ -166,11 +166,11 @@ test("fetchChainTimes: rollups only for txs the chain returned; an error answer 
   assert.deepEqual(Object.keys(times), [H("a")]);
 });
 
-test("fraud-upheld rows name the challenger as the Wicketgate team's watchtower only for its known addresses (#263)", () => {
+test("fraud-upheld rows label every challenger as a watchtower not run by us, never by team (#263, #301)", () => {
   const row = (challenger) => evidenceRows([{ t: "2026-12-01T20:17:16Z", kind: "fraud-upheld", index: 1, submittedAt: 10, height: 12, hash: "AB".repeat(32), challenger }])[0];
-  assert.match(row("qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5"), /challenger qor1ua2d…7qczvdj5 \(Wicketgate's watchtower, not run by us\)/);
-  assert.match(row("qor1ratyegj6gxuvdaqjzh7f7x2ufs5f5rgmpu79vw"), /Wicketgate's watchtower/);
-  assert.match(row("qor1v5npuskzymj2xsjk7hc5ft3w5c7mtwhyzv8fwp"), /Wicketgate's watchtower/);
+  assert.match(row("qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5"), /challenger qor1ua2d…7qczvdj5 \(a watchtower not run by us\)/);
   assert.match(row("qor1unknownunknownunknownunknownunknownunk"), /\(a watchtower not run by us\)/);
-  assert.doesNotMatch(row("qor1unknownunknownunknownunknownunknownunk"), /Wicketgate|independent/);
+  for (const a of ["qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5", "qor1ratyegj6gxuvdaqjzh7f7x2ufs5f5rgmpu79vw", "qor1v5npuskzymj2xsjk7hc5ft3w5c7mtwhyzv8fwp"]) {
+    assert.doesNotMatch(row(a), /wicketgate|team/i);
+  }
 });

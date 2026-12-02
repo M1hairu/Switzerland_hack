@@ -47,7 +47,7 @@ This document lists what we protect, against whom, how, and what we do **not** p
   On restart it resumes from its saved final batch and re-checks batches after that checkpoint.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
 - **Live result:** we published three wrong roots on `bergwacht-1` (batches 1, 2 and 5). Three
-  testnet watchtowers of the Wicketgate team, not run by us, proved them wrong one or two blocks later (txs
+  testnet watchtowers not run by us proved them wrong one or two blocks later (txs
   `3F0EBF0B…`, `A07740C7…`, `198EA429…` in `evidence/ONCHAIN.md`); the chain rejected each,
   rolled the inbox back and slashed 1,000 QOR of bond each time. Our watchtower reached the same
   verdict with a locally checked proof; with `watch --subscribe` the event for batch 5 arrived in
@@ -64,6 +64,13 @@ This document lists what we protect, against whom, how, and what we do **not** p
   verdicts by `index@submission height`, so neither hides a batch from it.
 - **Residual:** safety needs at least one honest, live watchtower within the window. The testnet
   already runs several, and anyone can run ours.
+
+- **Streaming observer (read-only, `watch --observe --subscribe`, #296):** a faster verdict path that
+  never replaces the canonical replay. It emits a match or mismatch only for an inbox range that
+  passed the chain's accumulator check, replayed from a checkpoint the canonical replay (or its own
+  earlier verified match) produced; a dropped/duplicate entry or event, skipped block, reused batch
+  index or restart falls back to canonical replay, and unverifiable data is "indeterminate". It holds
+  no key and sends no transaction.
 
 ### T2. Operator reorders, censors or invents transactions
 

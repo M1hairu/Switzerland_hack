@@ -469,3 +469,38 @@ test("replayDetailed: which post took effect, and which withdrawal index each cr
   assert.equal(hex(r.stateRoot), hex(want.stateRoot));
   assert.equal(hex(r.withdrawalsRoot), hex(want.withdrawalsRoot));
 });
+
+// ---------------------------------------------------------------- commit check (#262)
+test("commitCheck: the replayer recomputes the inbox range hash; a wrong committed dataHash is reported", async () => {
+  const id = freshId();
+  const env = { chainId: CHAIN, rollupId: id };
+  const c = new FakeChain(id, [dep(ana, 3_000_000), pay(env, 0, 500_000), pay(env, 1, 200_000)]).install();
+  const b0 = c.batch({ index: 0, from: 0, to: 2, parent: new QledgerLedger(), status: FINAL, submittedAt: 10 });
+  const b1 = c.batch({ index: 1, from: 2, to: 3, parent: b0.ledger, status: FINAL, submittedAt: 20 });
+  b1.b.dataHash = "ab".repeat(32); // honest state root, wrong committed range hash
+  const rp = new Replayer(id, { resume: false, commitCheck: true, prepareProofs: false });
+  await rp.sync();
+  const v0 = rp.verdicts.get(key(b0.b)), v1 = rp.verdicts.get(key(b1.b));
+  assert.equal(v0.valid, true);
+  assert.equal(v0.commit.replayedDataHash, v0.commit.dataHash);
+  assert.equal(v1.valid, true, "the state root is right");
+  assert.notEqual(v1.commit.replayedDataHash, v1.commit.dataHash, "the committed range hash is not");
+  const { coverRollup } = await import("../src/net-coverage.mjs");
+  const based = { listBatches: (x) => rest.listBatches(x), getInbox: async (x) => ({ ...(await rest.getInbox(x)), sequencing: "based" }) };
+  const r = await coverRollup({ rollupId: id, executionVm: "qledger-v1" }, { rest: based, newReplayer: () => new Replayer(id, { resume: false, commitCheck: true, prepareProofs: false }) });
+  assert.deepEqual(r.batches.map((b) => b.state), ["reproduced", "divergent"]);
+  // without commitCheck no batch can be reproduced
+  const plain = await coverRollup({ rollupId: id, executionVm: "qledger-v1" }, { rest: based, newReplayer: () => new Replayer(id, { resume: false, prepareProofs: false }) });
+  assert.ok(plain.batches.every((b) => b.state === "unchecked" || b.state === "divergent"));
+});
+
+test("coverage: a matching state root with a wrong withdrawals root is divergent, never reproduced", async () => {
+  const id = freshId();
+  const env = { chainId: CHAIN, rollupId: id };
+  const c = new FakeChain(id, [dep(ana, 3_000_000), exit(env, 0, 100_000, ADDR_A)]).install();
+  c.batch({ index: 0, from: 0, to: 2, parent: new QledgerLedger(), status: FINAL, submittedAt: 10, tamper: { withdrawals: true } });
+  const { coverRollup } = await import("../src/net-coverage.mjs");
+  const based = { listBatches: (x) => rest.listBatches(x), getInbox: async (x) => ({ ...(await rest.getInbox(x)), sequencing: "based" }) };
+  const r = await coverRollup({ rollupId: id, executionVm: "qledger-v1" }, { rest: based, newReplayer: () => new Replayer(id, { resume: false, commitCheck: true, prepareProofs: false }) });
+  assert.deepEqual(r.batches.map((b) => b.state), ["divergent"]);
+});

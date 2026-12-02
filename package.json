@@ -22,6 +22,7 @@
     "evidence-check": "node scripts/evidence-check.mjs",
     "inbox-archive": "node scripts/inbox-archive.mjs",
     "bytecode-pin": "node scripts/bytecode-pin.mjs",
+    "fastexit-pilot:offline": "node scripts/fastexit-pilot-offline.mjs",
     "public-verify": "bash scripts/public-verify.sh",
     "demo:fraud": "node scripts/demo-fraud.mjs",
     "onchain-verify": "node scripts/onchain-verify.mjs"
