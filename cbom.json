@@ -317,7 +317,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-sha-256",
       "name": "SHA-256",
-      "description": "L2 transaction ids and instruction binding, key commitments and KEM key fingerprints, inbox accumulator and posted-data hashes, qledger account ids, the qledger-v1 account state tree and fraud-proof roots, and the Solidity state witness",
+      "description": "L2 transaction ids and instruction binding, key commitments and KEM key fingerprints, inbox accumulator and posted-data hashes, qledger account ids, the qledger-v1 account state tree and fraud-proof roots, the Solidity state witness, and the audit-layer hashlock preimage",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -385,6 +385,10 @@
           {
             "location": "src/fraud-drill.mjs",
             "additionalContext": "offline fraud drill roots and proofs"
+          },
+          {
+            "location": "src/hashlock.mjs",
+            "additionalContext": "audit-layer hashlock: SHA-256 of the preimage that releases a held payment. The chain still executed the transfer"
           },
           {
             "location": "src/inbox-hash.mjs",
