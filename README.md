@@ -243,6 +243,7 @@ bw audit                                   # what the auditor sees, reconciled, 
 bw audit --iso20022                        # + ISO 20022 camt.054 XML to evidence/camt054-<rollup>.xml (`-` = stdout)
 bw batch                                   # settle on QoreChain (anchor signed with ML-DSA-87)
 bw cheat                                   # a wrong root: watched, proved, rejected, bond slashed
+bw history                                 # keyless: every batch (submitter, anchored or not) and every rejection (challenger, reward, delay)
 bw watch --takeover 120                    # escape hatch: if posts wait 120 blocks, the watchtower bonds and batches itself
 bw watch --subscribe                       # react to batch_submitted events over the node's WebSocket, not to the next poll
 
