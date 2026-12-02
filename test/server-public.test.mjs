@@ -75,7 +75,7 @@ function req(rawPath, { method = "GET", body, headers = {}, port = base.port } =
   });
 }
 
-test("public mode: the auditor view is refused with 403 and the auditor key is never read", async () => {
+test("T20 public mode: the auditor view is refused with 403 and the auditor key is never read", async () => {
   const r = await req("/api/inbox?view=auditor");
   assert.equal(r.status, 403);
   assert.match(JSON.parse(r.body).error, /auditor view/i);

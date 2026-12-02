@@ -157,7 +157,7 @@ test("final state is saved: a new replayer resumes after the last final batch an
 });
 
 // ---------------------------------------------------------------- fraud
-test("fraud: a wrong state root is flagged with the honest root and a proof that checks", async () => {
+test("T1: a wrong state root is flagged with the honest root and a proof that checks", async () => {
   const id = freshId();
   const env = { chainId: CHAIN, rollupId: id };
   const c = new FakeChain(id, [dep(ana, 3_000_000), pay(env, 0, 500_000), pay(env, 1, 200_000)]).install();

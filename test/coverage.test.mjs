@@ -12,7 +12,7 @@ test("coverage complete when nothing bare/unbound/stale", () => {
   assert.equal(fingerprintCoverage(b).length, 64);
 });
 
-test("coverage missing-seal and retired-kem", () => {
+test("T7: a bare payment is coverage missing-seal; a retired key is retired-kem", () => {
   assert.equal(makeCoverageBody({
     chainId: "c", rollupId: "r", batchIndex: 0, batchStatus: "p", rootsMatch: true,
     sealed: 1, bare: 1, unbound: 0, toAuditor: 1, stale: 0, watcher: "w",
