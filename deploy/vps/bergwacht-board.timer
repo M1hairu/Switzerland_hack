@@ -1,0 +1,9 @@
+[Unit]
+Description=Bergwacht network board every 30 minutes
+
+[Timer]
+OnBootSec=10min
+OnCalendar=*:07/30
+
+[Install]
+WantedBy=timers.target
