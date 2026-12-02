@@ -20,12 +20,10 @@ if (typeof document !== "undefined") {
   const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   let last = "";
   const draw = (cards) => {
-    const max = innerWidth < 1100 ? 4 : 6;
-    const rej = cards.filter((c) => c.vivid).slice(-2), keep = new Set([...rej, ...cards.slice(-(max - rej.length))]);
-    const shown = cards.filter((c) => keep.has(c)), key = JSON.stringify(shown);
+    const shown = cards.slice(-(innerWidth < 1100 ? 8 : 14)), key = JSON.stringify(shown);
     if (key === last) return; last = key;
-    host.innerHTML = `<div class="bs-row">${shown.map((c, i) => `<div class="bs-card ${c.status}${c.vivid ? " vivid" : ""}" tabindex="0" style="--i:${i}" aria-label="Batch ${esc(c.index)}, ${c.status}">
-      <div class="bs-n">#${esc(c.index)}</div><div class="bs-s">${c.status.toUpperCase()}</div><div class="bs-r">${esc(c.short)}</div>
+    host.innerHTML = `<div class="bs-row">${shown.map((c, i) => `<div class="bs-card ${c.status}${c.vivid ? " vivid" : ""}${i === shown.length - 1 ? " focus" : ""}" tabindex="0" style="--i:${i}" aria-label="Batch ${esc(c.index)}, ${c.status}">
+      <div class="bs-n">#${esc(c.index)}<i class="bs-t">${c.status === "final" ? "✓" : c.status === "rejected" ? "✕" : "…"}</i></div><div class="bs-more"><div class="bs-s">${c.status.toUpperCase()}</div><div class="bs-r">${esc(c.short)}</div><div class="bs-i">${c.inbox ? `inbox ${esc(c.inbox)}` : ""}${c.height != null ? `<br>submitted #${esc(c.height)}` : ""}</div></div>
       <div class="bs-tip" role="tooltip">batch ${esc(c.index)} · ${c.posts ?? "?"} posts${c.inbox ? ` · inbox ${esc(c.inbox)}` : ""}${c.height != null ? ` · submitted #${esc(c.height)}` : ""}<br><span class="bs-mono">${esc(c.root)}</span></div></div>`).join("")}</div>`;
   };
   const tick = async () => {
