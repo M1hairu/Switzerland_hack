@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evidenceRows } from "../src/evidence.mjs";
+import { evidenceRows, txRollups, evidenceTables, onchainMarkdown } from "../src/evidence.mjs";
 
 // Shape of the real log: the EVM rows were logged live; the four window/funding rows were
 // back-filled later with placeholder times (:00.000Z) that lie after the deploy they enabled.
@@ -79,4 +79,65 @@ test("an EVM row prints the full hash and says there is no EVM explorer (no inve
     assert.ok(!md.includes(`](https://explore.qore.network/qorechain-diana/tx/${h}`), "no native-explorer link for an EVM hash");
   }
   assert.match(md, /no EVM explorer/i);
+});
+
+// #229: rows before createRollup sat under the "Rollup: bergwacht-1" line although the chain says
+// they posted to the shared rollup setoff-1. Which rollup a tx touched is read from its messages.
+
+test("txRollups: rollup ids named by a tx's messages, incl. inside MsgExec; none for a bank send", () => {
+  const tx = (messages) => ({ tx: { body: { messages } } });
+  assert.deepEqual(txRollups(tx([{ "@type": "/qorechain.rdk.v1.MsgDepositToRollup", rollup_id: "setoff-1" }])), ["setoff-1"]);
+  assert.deepEqual(txRollups(tx([
+    { "@type": "/cosmos.authz.v1beta1.MsgExec", msgs: [{ "@type": "/qorechain.rdk.v1.MsgSubmitBatch", rollup_id: "bergwacht-1" }] },
+    { "@type": "/qorechain.rdk.v1.MsgChallengeBatch", rollup_id: "bergwacht-1" },
+  ])), ["bergwacht-1"]);
+  assert.deepEqual(txRollups(tx([{ "@type": "/cosmos.bank.v1beta1.MsgSend", from_address: "a" }])), []);
+  assert.deepEqual(txRollups({}), []);
+});
+
+const H = (c) => c.repeat(64);
+const runEvs = [
+  { t: "2026-12-01T19:27:00Z", kind: "tx", what: "operator → ana 3 QOR (fees)", hash: H("1") },
+  { t: "2026-12-01T19:50:00Z", kind: "tx", what: "deposit 3 QOR for ana", hash: H("2") },
+  { t: "2026-12-01T20:07:00Z", kind: "tx", what: "LP pays fast exit 0.2985 QOR (withdrawal #114)", hash: H("3") },
+  { t: "2026-12-01T20:14:00Z", kind: "tx", what: "createRollup: optimistic, qledger-v1", hash: H("4") },
+  { t: "2026-12-01T20:15:00Z", kind: "tx", what: "deposit 5 QOR for ana", hash: H("5") },
+  { t: "2026-12-01T20:16:00Z", kind: "qday", results: [], balanceUntouched: true },
+];
+const runRollups = { [H("2")]: ["setoff-1"], [H("4")]: ["bergwacht-1"], [H("5")]: ["bergwacht-1"] };
+
+test("evidenceTables: rows before createRollup get their own heading naming the chain's rollups", () => {
+  const md = evidenceTables(runEvs, {}, runRollups, "bergwacht-1");
+  const before = md.indexOf("### Before `bergwacht-1` was created");
+  const own = md.indexOf("### `bergwacht-1`");
+  assert.ok(before >= 0 && own > before, md);
+  const pre = md.slice(before, own), post = md.slice(own);
+  assert.match(pre, /`setoff-1`/, "the intro names the rollup the chain says these txs posted to");
+  assert.ok(pre.includes("withdrawal #114") && pre.includes("deposit 3 QOR"));
+  assert.ok(!post.includes("withdrawal #114"));
+  assert.ok(post.includes("createRollup") && post.includes("deposit 5 QOR"));
+});
+
+test("evidenceTables: a Rollup column from the chain, – when the tx names none", () => {
+  const md = evidenceTables(runEvs, {}, runRollups, "bergwacht-1");
+  assert.equal((md.match(/^\| When \(UTC\) \| What \| Tx \| Rollup \(on chain\) \|$/gm) ?? []).length, 2);
+  const row = (s) => md.split("\n").find((l) => l.includes(s));
+  assert.match(row("deposit 3 QOR"), /\| `setoff-1` \|$/);
+  assert.match(row("withdrawal #114"), /\| – \|$/);
+  assert.match(row("deposit 5 QOR"), /\| `bergwacht-1` \|$/);
+  assert.match(row("Q-Day"), /\| – \| – \|$/);
+});
+
+test("evidenceTables: no createRollup in the log (shared host) → one table, no sub-heading", () => {
+  const md = evidenceTables(runEvs.filter((e) => !e.what?.startsWith("createRollup")), {}, runRollups, "setoff-1");
+  assert.ok(!md.includes("###"));
+  assert.equal((md.match(/^\| When/gm) ?? []).length, 1);
+});
+
+test("onchainMarkdown: 'Verify yourself' works with no keys (status, empty key dir), never watch", () => {
+  const md = onchainMarkdown({ rollupId: "bergwacht-1", accounts: ["| ana | `qor1x` |"], tables: "TABLES" });
+  const verify = md.slice(md.indexOf("## Verify yourself"));
+  assert.ok(!/\bwatch\b/.test(verify), verify);
+  assert.match(verify, /BERGWACHT_DIR=\$\(mktemp -d\) BERGWACHT_ROLLUP=bergwacht-1 node bin\/bergwacht\.mjs status/);
+  assert.ok(md.includes("TABLES") && md.includes("| ana | `qor1x` |"));
 });
