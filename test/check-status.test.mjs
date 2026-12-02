@@ -72,6 +72,15 @@ test("transport failure + node_info answers: our request was the problem, not th
   } finally { globalThis.fetch = orig; }
 });
 
+test("a node_info that answers 404 is still a node that is up", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url) => (String(url).endsWith(NODE_INFO) ? res(404) : res(500));
+  try {
+    const r = await trackTransport(async () => { await globalThis.fetch(`${BASE}/q`); }, { probe: `${BASE}${NODE_INFO}` });
+    assert.equal(r.transportFailed, false);
+  } finally { globalThis.fetch = orig; }
+});
+
 test("transport failure + node_info also fails: unreachable", async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () => { throw netErr("ENOTFOUND"); };
@@ -91,6 +100,8 @@ test("the inbox refuses a bad rollup id before any request", async () => {
   try {
     const { entriesBetween } = await import("../src/inbox.mjs");
     await assert.rejects(entriesBetween("x' AND", 22, 24), /rollup id/);
+    const { accAt } = await import("../src/inbox.mjs");
+    await assert.rejects(accAt("x' AND", 3), /rollup id/);
     assert.equal(calls, 0);
   } finally { globalThis.fetch = orig; }
 });

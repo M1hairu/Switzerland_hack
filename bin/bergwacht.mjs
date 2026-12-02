@@ -27,7 +27,7 @@ import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
-import { classifyCheck, statusExit, statusWord, trackTransport, queryRollupId } from "../src/check-status.mjs";
+import { classifyCheck, statusExit, statusWord, trackTransport } from "../src/check-status.mjs";
 const NODE_INFO = `${rdk.network.endpoints.rest}/cosmos/base/tendermint/v1beta1/node_info`;
 const statusColor = (st) => (st === "valid" ? c.g : st === "invalid" ? c.r : c.y);
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
@@ -680,7 +680,6 @@ const cmds = {
     const { readFileSync } = await import("node:fs");
     const t = JSON.parse(readFileSync(file, "utf8"));
     const { value: r, error, transportFailed } = await trackTransport(async () => {
-      if (!queryRollupId(t.rollupId)) throw new Error("the ticket's rollup id is not a valid rollup id");
       const [sealedEntry, nextEntry] = await entriesBetween(t.rollupId, t.seq - 1, t.seq + 1);
       return checkTicket(t, sealedEntry, nextEntry);
     }, { probe: NODE_INFO });
