@@ -24,7 +24,7 @@ import {
 import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash, sha256 } from "../src/sealed.mjs";
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
 import { wallet } from "../src/wallet.mjs";
-import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
+import { Replayer, isFinal, isRejected, batchKey, allBatches, watchAlerts } from "../src/watchtower.mjs";
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { classifyCheck, statusExit, statusWord, trackTransport } from "../src/check-status.mjs";
@@ -36,7 +36,6 @@ import { subscribeBatches } from "../src/subscribe.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 import { compareBoard, formatCompare, boardRoot, boardStatus } from "../src/board-compare.mjs";
 const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
-import { takeOverDecision } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
@@ -255,16 +254,17 @@ function writeCamt054(id, rows, out) {
   console.log(c.d(`  ISO 20022 camt.054: ${ok.length} reconciled payments, ${notifications.length} account notifications → ${file.startsWith(ROOT) ? path.relative(ROOT, file) : file}`));
 }
 
-// Solvency invariant (#21). `quiet`: the watch loop prints only when the line changes.
+// Solvency invariant (#21). The watch loop reports one alert per confirmed deficit.
 let lastSolvency = "";
-async function solvency(rp, id, quiet = false) {
+async function solvency(rp, id, alerts) {
   try {
     const s = await rollupSolvency(rest, rp, id, withdrawnIndices);
     const line = solvencyLine(s, qor);
-    if (quiet && line === lastSolvency) return;
+    const reportBreach = alerts?.reserve(s);
+    if (alerts && (s.ok ? line === lastSolvency : !reportBreach)) return;
     lastSolvency = line;
     console.log(`  ${s.unknown ? c.d(line) : s.ok ? c.g(line) : c.r(line)}`);
-    if (!s.ok) log({ kind: "solvency-breach", rollup: id, escrow: String(s.escrow), liabilities: String(s.liabilities) });
+    if (!alerts && !s.ok) log({ kind: "solvency-breach", rollup: id, escrow: String(s.escrow), liabilities: String(s.liabilities) });
   } catch (e) { console.log(c.d(`  (solvency check failed: ${e.message.slice(0, 100)})`)); }
 }
 
@@ -989,6 +989,7 @@ const cmds = {
     const auditorKey = hasAccount("auditor") ? await rest.getKemKey(addr("auditor")).catch(() => undefined) : undefined;
     const auditorFp = auditorKey ? bytesToHex(kemKeyFingerprint(auditorKey.publicKey)) : undefined;
     const quiet = Boolean(f.quiet);
+    const alerts = watchAlerts(id);
     console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
     log({ kind: "watch-start", watcher: tx.address, rollup: id });
     let before = 0n;
@@ -1011,10 +1012,12 @@ const cmds = {
       },
     });
     const eventAt = new Map(); // `${batchIndex}@${height}` → when the WebSocket event arrived (indices are reused)
+    const mismatchedRoots = (v) => [!v.stateOk && "state root", !v.withdrawalsOk && "withdrawals root"].filter(Boolean).join(" and ");
     const onBatch = async (b, v, fresh) => {
       const tag = `batch ${b.batchIndex}`;
       if (v.rejected) {
-        const why = v.valid === false ? `: our replay agrees, published root ${short(b.stateRoot)} ≠ honest ${short(v.honestRoot)}`
+        const stateRoots = v.stateOk === false ? `, published root ${short(b.stateRoot)} ≠ honest ${short(v.honestRoot)}` : "";
+        const why = v.valid === false ? `: our replay agrees, ${mismatchedRoots(v)} mismatch${stateRoots}`
           : v.valid === true ? c.y(": our replay found this batch HONEST") : "";
         console.log(`  ${tag}: ${c.r(b.status)}${c.d(why)}${v.valid === false ? c.d(" (another watchtower challenged first)") : ""}`);
         if (v.valid === false) console.log(c.d(`    our fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
@@ -1031,9 +1034,10 @@ const cmds = {
         if (!quiet || ours) console.log(`  ${tag}: ${v.entries.length} posts re-executed, root ${short(b.stateRoot)} ${c.g("matches")}${ours ? c.cy(`  (${ours} of ours)`) : ""}`);
         log({ kind: "verified", index: b.batchIndex, posts: v.entries.length, ours });
       } else {
-        console.log(`  ${tag}: published root ${c.r(short(b.stateRoot))}, honest root ${c.g(short(v.honestRoot))}  ${c.r("FRAUD")}`);
+        console.log(`  ${tag}: ${mismatchedRoots(v)} mismatch  ${c.r("FRAUD")}`);
+        if (!v.stateOk) console.log(`    published root ${c.r(short(b.stateRoot))}, replayed root ${c.g(short(v.honestRoot))}`);
         console.log(c.d(`    fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
-        log({ kind: "fraud-detected", index: b.batchIndex, root: b.stateRoot, honest: v.honestRoot });
+        alerts.roots(b, v, fresh);
         await challenger.handle(b, v);
         return;
       }
@@ -1057,16 +1061,7 @@ const cmds = {
     const stallBlocks = f.takeover === undefined ? undefined : Number(f.takeover === true ? 120 : f.takeover);
     if (stallBlocks !== undefined && !(Number.isInteger(stallBlocks) && stallBlocks > 0)) throw new Error("usage: --takeover <blocks>, a positive whole number");
     let lastReason = "";
-    const escape = async (tip) => {
-      const inbox = await rest.getInbox(id);
-      const head = Number(inbox.headSequence);
-      const unresolvedFraud = Boolean(tip.standingFraud);
-      let oldestPendingHeight;
-      if (head > tip.inboxEnd) {
-        const first = (await entriesBetween(id, tip.inboxEnd, tip.inboxEnd + 1).catch(() => []))[0];
-        if (first) oldestPendingHeight = Number(first.height);
-      }
-      const d = takeOverDecision({ head, consumed: tip.inboxEnd, oldestPendingHeight, tipHeight: await rest.getLatestHeight(), stallBlocks, unresolvedFraud });
+    const escape = async (tip, d) => {
       if (!d.takeOver) {
         const r = d.reason.replace(/\d+ more blocks/, "time left");
         if (r !== lastReason) console.log(c.d(`  escape hatch: ${d.reason}`));
@@ -1097,6 +1092,7 @@ const cmds = {
       syncing = (async () => {
         try {
           do { rerun = false; await rp.sync({ onBatch }); await challenger.retry(rp.verdicts); } while (rerun);
+          return true;
         } catch (e) {
           console.log(c.d(`  (sync error: ${e.message.slice(0, 160)})`));
         } finally { syncing = null; }
@@ -1114,9 +1110,14 @@ const cmds = {
     }
     for (;;) {
       try {
-        await runSync();
-        await solvency(rp, id, true);
-        if (stallBlocks !== undefined && rp.tip) await escape(rp.tip);
+        const synced = await runSync();
+        await solvency(rp, id, alerts);
+        if (synced) {
+          const tip = rp.tip;
+          const d = await alerts.delay(tip, stallBlocks ?? 120);
+          if (d.alert) console.log(c.y(`  batch delay: ${d.reason}`));
+          if (stallBlocks !== undefined) await escape(tip, d);
+        }
       } catch (e) {
         console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
       }
@@ -1174,7 +1175,8 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
                                  --iso20022 writes camt.054 XML (evidence/ or stdout with -)
     audit --invoice <RF> <payee> <QOR>  reconcile one invoice against final L2 transfers
   watchtower
-    watch [--once]               re-execute every batch, prove fraud, check sealed coverage
+    watch [--once]               resume replay, challenge wrong batches, report delay and reserve deficits
+    watch --takeover <blocks>    set the delay limit and enable takeover (default alert limit: 120 blocks)
     board [--max-posts N]        re-execute every based rollup on the testnet (evidence/network-board.json)
     board --compare <file>       same run, read-only: diff the live board against a saved snapshot
     cheat                        the operator publishes a batch with a wrong state root
