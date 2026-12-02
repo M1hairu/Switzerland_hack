@@ -8,7 +8,7 @@ Log of the run behind the net-16 row in [net-coverage.json](net-coverage.json) (
 2. **Index.** They were assembled into the `Inbox` cache file `inbox-<rollup>.json` (format of `src/inbox.mjs`)
    in a fresh `BERGWACHT_DIR`: 265/265 pages, 42,649 entries, sequences 1..42,649 contiguous,
    maxHeight 11174085. `Inbox.refresh` then fetched only the posts after that height.
-3. **Replay.** Code at commit 85f506d (branch `worktree-291-net16-scan`, PR #327; `--merge-prev` is
+3. **Replay.** Code at commit 85f506d (PR #327; `--merge-prev` is
    not on `main` yet):
    `BERGWACHT_DIR=<dir> node bin/bergwacht.mjs board --coverage --only 8d693857c1c02a82fcfc98a75f9278e3c5632be0e0289e88072aa1c122867a1b --merge-prev evidence/net-coverage.json`
    → `net-16  3965 batches  0 reproduced, 0 divergent, 3965 unchecked`
