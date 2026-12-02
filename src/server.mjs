@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { decodeQledgerTx, kemKeyFingerprint, qledgerAccountId } from "@qorechain/rdk";
 import {
-  CHAIN, DIR, EXPLORER, rdk, rest, ROLES, USERS, hasAccount, loadAccount, kemKeys, kemKeyring, l2Keys, l2Owner, state, rollupId,
+  CHAIN, DIR, EXPLORER, EXPLORER_SUFFIX, rdk, rest, ROLES, USERS, hasAccount, loadAccount, kemKeys, kemKeyring, l2Keys, l2Owner, state, rollupId,
   LOG_FILE, bytesToHex,
 } from "./lib.mjs";
 import { Replayer, isRejected } from "./watchtower.mjs";
@@ -205,7 +205,7 @@ async function overview({ publicMode = PUBLIC } = {}) {
 
   const events = readEvents();
   return {
-    chain: CHAIN, explorer: EXPLORER, rollupId: id, public: publicMode,
+    chain: CHAIN, explorer: EXPLORER, explorerSuffix: EXPLORER_SUFFIX, rollupId: id, public: publicMode,
     rollup: { status: r.status, settlement: r.settlementMode, creator: r.creator, stake: r.stakeAmount, escrow, stakePool: r.escrowBalance, window: r.challengeWindowSec ?? 3600 },
     params: { minStake: params.minStakeForRollup, minBond: params.minSubmitterBond },
     bond, inbox: { head: inbox.headSequence, consumed: inbox.consumedSequence },

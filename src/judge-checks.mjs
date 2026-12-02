@@ -134,7 +134,7 @@ export function parseOnchain(md) {
   for (const line of md.split("\n")) {
     const a = line.match(/^\|\s*([\w ()/,.-]+?)\s*\|\s*`(qor1[0-9a-z]+)`/);
     if (a && !(a[1] in accounts)) accounts[a[1]] = a[2];
-    const t = line.match(/^\|[^|]*\|\s*([^|]*?)\s*\|\s*\[[^\]]*\]\([^)]*\/tx\/([0-9A-Fa-f]{64})\)/);
+    const t = line.match(/^\|[^|]*\|\s*([^|]*?)\s*\|\s*\[[^\]]*\]\([^)]*\/tx\/([0-9A-Fa-f]{64})[?#)]/);
     const role = t && ROLE_NAMES.find((r) => new RegExp(`^${r}\\b`).test(t[1]));
     if (role) rows.push({ role, hash: t[2], text: t[1] });
   }
