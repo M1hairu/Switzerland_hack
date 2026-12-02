@@ -1,6 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { encodeQledgerDeposit, QLEDGER_DEPOSIT_POSTER_PREFIX } from "@qorechain/rdk";
+import {
+  encodeQledgerDeposit, QLEDGER_DEPOSIT_POSTER_PREFIX, qledgerKeypairFromSeed, signQledgerTx, encodeQledgerTx,
+} from "@qorechain/rdk";
+import { randomBytes } from "node:crypto";
 import { MAGIC } from "../src/sealed.mjs";
 import { LINK_MAGIC } from "../src/replay.mjs";
 import { classify } from "../src/app-tag.mjs";
@@ -82,4 +85,13 @@ test("a poster that merely contains the deposit prefix is foreign", () => {
 
 test("an empty payload from a normal poster is foreign", () => {
   assert.equal(classify(new Uint8Array(), "qor1other"), "foreign");
+});
+
+test("a signed bare qledger transfer (our payment, no BWSI prefix) is bergwacht", () => {
+  const ana = qledgerKeypairFromSeed(randomBytes(32));
+  const ben = qledgerKeypairFromSeed(randomBytes(32));
+  const tx = encodeQledgerTx(signQledgerTx({
+    chainId: "qorechain-diana", rollupId: "bergwacht-test", ...ana, nonce: 0, to: ben.accountId, amount: 1000,
+  }));
+  assert.equal(classify(tx, "qor1ana"), "bergwacht");
 });
