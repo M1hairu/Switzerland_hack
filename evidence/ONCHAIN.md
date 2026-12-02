@@ -94,6 +94,12 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 21:57 | ana pays ben 0.03 QOR  [sealed: RF18539007547034, Travel Rule Ana Alpenrose → Ben's Fromagerie GmbH] | [F9CAF0162F…](https://explore.qore.network/qorechain-diana/tx/F9CAF0162F75643EECFE58405122A88351EB1BE2AA6913B39C7DB0E70DA3F9D0) |
 | 2026-12-01 22:03 | watchtower submits batch 6: 2 posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18) | [894C0114E6…](https://explore.qore.network/qorechain-diana/tx/894C0114E651E35F7EC892ABD0A15D1E769F31B29ED19546A9BA8183D7C55C02) |
 | 2026-12-01 22:19 | watchtower submits batch 7: 5 posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18) | [AD8520E670…](https://explore.qore.network/qorechain-diana/tx/AD8520E67005F3E1BE020702BBE705006879C198BF3884759366A57535947832) |
+| 2026-12-02 09:44 | ana pays ben 0.05 QOR  [sealed: RF78INV217, Travel Rule Ana Alpenrose → Ben's Fromagerie GmbH] | [274917AB9B…](https://explore.qore.network/qorechain-diana/tx/274917AB9B52F2FAF0BEEEFEBDEC3FC2230EB3778030F901DA9051E1FEA02525) |
+| 2026-12-02 09:52 | #217 drill: the operator grants the watchtower MsgSubmitBatch only, for 2 h (authz, hybrid-signed) | [1D72B024D4…](https://explore.qore.network/qorechain-diana/tx/1D72B024D4E915D45560B9B3CDFD7BD05864A051BCF44A85D2CEB6ADCAC3F245) |
+| 2026-12-02 09:53 | #217 drill: ONE tx signed by our watchtower: the operator's batch 8 with a wrong state root (MsgExec) and our fraud proof (MsgChallengeBatch). Fraud upheld in the same tx: challenger = our watchtower, operator bond 1,000 QOR slashed, 500 QOR to us, 500 burned | [4BEAC716B8…](https://explore.qore.network/qorechain-diana/tx/4BEAC716B8C3DAF3C589EBBC52A4D582670DCC1B7655C89391706ADDE717E7DE) |
+| 2026-12-02 09:53 | #217 drill: grant revoked | [6E99DB5C54…](https://explore.qore.network/qorechain-diana/tx/6E99DB5C543BCF7744F82D233F327E87C83D03EDD977771A457EAF7B9AB62360) |
+| 2026-12-02 09:53 | bond +1,000 QOR (operator re-bonds after the slash) | [09B7B5BF4F…](https://explore.qore.network/qorechain-diana/tx/09B7B5BF4F2D5BF74B3153A0B552231A468DA300DB2B8DFA78516F4DB8F92823) |
+| 2026-12-02 09:54 | batch 8 resubmitted honestly: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [56A2FA34FF…](https://explore.qore.network/qorechain-diana/tx/56A2FA34FFBC5867DE23B44EE3220FF9B46C0D3B81E5352E7467637C0F2E25EC) |
 
 ## Verify yourself
 

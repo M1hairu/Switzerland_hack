@@ -11,7 +11,7 @@ import {
   qledgerKeypairFromSeed, signQledgerTx, encodeQledgerTx, encodeQledgerDeposit, QledgerLedger,
   EMPTY_INBOX_ACC, inboxAccumulate, postedDataHash, inboxRangeHash, executeQledger, createRdkRegistry,
 } from "@qorechain/rdk";
-import { planAtomicDrill, buildMultiSignerHybridTx, decodePqcExtension } from "../src/atomic-drill.mjs";
+import { planAtomicDrill, buildMultiSignerHybridTx, decodePqcExtension, grantSubmitMsg, revokeSubmitMsg } from "../src/atomic-drill.mjs";
 
 const env = { chainId: "qorechain-diana", rollupId: "bergwacht-atomic-test" };
 const OPERATOR = "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx";
@@ -38,35 +38,56 @@ function fixture() {
   return { parent, entries, input, inboxStart: 0n };
 }
 
-test("plan: [submit wrong root as operator, challenge as watcher], same batch, proof decides fraud", () => {
+const registry = createRdkRegistry();
+
+test("plan: watcher signs [MsgExec{operator's wrong-root MsgSubmitBatch}, MsgChallengeBatch], proof decides fraud", () => {
   const f = fixture();
-  const d = planAtomicDrill({ env, ...f, accFrom: EMPTY_INBOX_ACC, operator: OPERATOR, watcher: WATCHER });
+  const d = planAtomicDrill({ env, registry, ...f, accFrom: EMPTY_INBOX_ACC, operator: OPERATOR, watcher: WATCHER });
   assert.equal(d.messages.length, 2);
-  const [submit, challenge] = d.messages;
-  assert.equal(submit.typeUrl, "/qorechain.rdk.v1.MsgSubmitBatch");
-  assert.equal(submit.value.sequencer, OPERATOR);
+  const [exec, challenge] = d.messages;
+  assert.equal(exec.typeUrl, "/cosmos.authz.v1beta1.MsgExec");
+  assert.equal(exec.value.grantee, WATCHER);
+  assert.equal(exec.value.msgs.length, 1);
+  assert.equal(exec.value.msgs[0].typeUrl, "/qorechain.rdk.v1.MsgSubmitBatch");
+  const submit = registry.decode(exec.value.msgs[0]);
+  assert.equal(submit.sequencer, OPERATOR);
   assert.equal(challenge.typeUrl, "/qorechain.rdk.v1.MsgChallengeBatch");
   assert.equal(challenge.value.challenger, WATCHER);
   assert.equal(BigInt(challenge.value.batchIndex), 8n);
-  assert.equal(BigInt(submit.value.batchIndex), 8n);
+  assert.equal(BigInt(submit.batchIndex), 8n);
   // exactly one bit of the state root differs from the honest one; withdrawals root untouched
-  const a = submit.value.stateRoot, b = f.input.stateRoot;
+  const a = submit.stateRoot, b = f.input.stateRoot;
   let bits = 0;
   for (let i = 0; i < 32; i++) { let x = a[i] ^ b[i]; while (x) { bits += x & 1; x >>= 1; } }
   assert.equal(bits, 1);
-  assert.deepEqual(Uint8Array.from(submit.value.withdrawalsRoot), Uint8Array.from(f.input.withdrawalsRoot));
+  assert.deepEqual(Uint8Array.from(submit.withdrawalsRoot), Uint8Array.from(f.input.withdrawalsRoot));
   assert.equal(d.proofChecks, true);
+  // the whole tx body encodes with the RDK registry (authz types included)
+  assert.doesNotThrow(() => d.messages.map((m) => registry.encodeAsAny(m)));
+});
+
+test("grant is MsgSubmitBatch-only with an expiry; revoke names the same type", () => {
+  const exp = new Date("2026-12-02T14:00:00Z");
+  const g = grantSubmitMsg({ granter: OPERATOR, grantee: WATCHER, expiration: exp });
+  assert.equal(g.typeUrl, "/cosmos.authz.v1beta1.MsgGrant");
+  assert.equal(g.value.grant.authorization.typeUrl, "/cosmos.authz.v1beta1.GenericAuthorization");
+  assert.match(Buffer.from(g.value.grant.authorization.value).toString("latin1"), /\/qorechain\.rdk\.v1\.MsgSubmitBatch$/);
+  assert.equal(g.value.grant.expiration.seconds, BigInt(exp.getTime() / 1000));
+  assert.doesNotThrow(() => registry.encodeAsAny(g));
+  const r = revokeSubmitMsg({ granter: OPERATOR, grantee: WATCHER });
+  assert.equal(r.value.msgTypeUrl, "/qorechain.rdk.v1.MsgSubmitBatch");
 });
 
 test("plan refuses a plan whose root is not the honest one (nothing to prove against)", () => {
   const f = fixture();
   const bad = { ...f, input: { ...f.input, stateRoot: f.input.stateRoot.map((x, i) => (i === 0 ? x ^ 0x80 : x)) } };
-  assert.throws(() => planAtomicDrill({ env, ...bad, accFrom: EMPTY_INBOX_ACC, operator: OPERATOR, watcher: WATCHER }), /honest/);
+  assert.throws(() => planAtomicDrill({ env, registry, ...bad, accFrom: EMPTY_INBOX_ACC, operator: OPERATOR, watcher: WATCHER }), /honest/);
 });
 
-test("two-signer hybrid tx: both secp256k1 and both ML-DSA-87 signatures verify, fee paid by the operator", async () => {
+test("N-signer hybrid tx (probe form): both secp256k1 and both ML-DSA-87 signatures verify", async () => {
   const f = fixture();
-  const d = planAtomicDrill({ env, ...f, accFrom: EMPTY_INBOX_ACC, operator: OPERATOR, watcher: WATCHER });
+  const d = planAtomicDrill({ env, registry, ...f, accFrom: EMPTY_INBOX_ACC, operator: OPERATOR, watcher: WATCHER });
+  d.messages = [d.submit, d.messages[1]];
   const keys = [fromHex("11".repeat(32)), fromHex("22".repeat(32))];
   const signers = [];
   for (const [i, k] of keys.entries()) {
@@ -75,7 +96,7 @@ test("two-signer hybrid tx: both secp256k1 and both ML-DSA-87 signatures verify,
     signers.push({ signer, pqcKeypair: { publicKey: pqc.publicKey, secretKey: pqc.secretKey }, accountNumber: 100n + BigInt(i), sequence: 5n + BigInt(i) });
   }
   const fee = { amount: [{ denom: "uqor", amount: "300000" }], gas: "2000000" };
-  const built = await buildMultiSignerHybridTx({ registry: createRdkRegistry(), messages: d.messages, fee, chainId: env.chainId, signers, signBytesVersion: "v2" });
+  const built = await buildMultiSignerHybridTx({ registry, messages: d.messages, fee, chainId: env.chainId, signers, signBytesVersion: "v2" });
   const raw = TxRaw.decode(built.txRawBytes);
   assert.equal(raw.signatures.length, 2);
   const auth = AuthInfo.decode(raw.authInfoBytes);

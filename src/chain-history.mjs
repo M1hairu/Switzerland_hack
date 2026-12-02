@@ -10,6 +10,8 @@ import { isFinal, isRejected } from "./lifecycle.mjs";
 
 const attr = (ev, key) => ev.attributes?.find((a) => a.key === key)?.value;
 const b64hex = (s) => (s ? Buffer.from(s, "base64").toString("hex") : null);
+// The tx's messages with authz MsgExec unwrapped (#217: the drill's wrong root rides in a MsgExec).
+const flatMessages = (msgs) => msgs.flatMap((m) => (m["@type"] === "/cosmos.authz.v1beta1.MsgExec" ? flatMessages(m.msgs ?? []) : [m]));
 
 /**
  * One row per `batch_submitted` event of `rollupId`, in chain order.
@@ -24,7 +26,7 @@ export function parseSubmissions(txs, rollupId) {
     for (const ev of events) {
       if (ev.type !== "batch_submitted" || attr(ev, "rollup_id") !== rollupId) continue;
       const index = Number(attr(ev, "batch_index"));
-      const msg = (tx.tx?.body?.messages ?? []).find((m) => m.rollup_id === rollupId && Number(m.batch_index) === index) ?? {};
+      const msg = flatMessages(tx.tx?.body?.messages ?? []).find((m) => m["@type"] !== "/qorechain.rdk.v1.MsgChallengeBatch" && m.rollup_id === rollupId && Number(m.batch_index) === index) ?? {};
       const consumed = events.find((e) => e.type === "rdk_inbox_consumed" && attr(e, "rollup_id") === rollupId && Number(attr(e, "batch_index")) === index);
       const anchored = events.some((e) => e.type === "state_anchored" && attr(e, "layer_id") === rollupId
         && Number(attr(e, "layer_height")) === index && Number(attr(e, "main_chain_height")) === height);

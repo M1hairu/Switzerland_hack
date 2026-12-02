@@ -80,7 +80,7 @@ export async function checkRejections({ rest, rollupId, honestRoot }) {
     const resub = submissions.find((x) => x.index === r.index && x.submittedAt > r.height && x.inboxEnd === r.inboxEnd && x.stateRoot && accepted(x));
     if (!resub) throw new Error(`batch ${r.index}: no final, unrejected resubmission over the same inbox range (end ${r.inboxEnd}) after the rejection`);
     if (honest !== resub.stateRoot.toLowerCase()) throw new Error(`batch ${r.index}: our replay's root ${honest.slice(0, 12)}… does not equal the accepted resubmission's root ${resub.stateRoot.slice(0, 12)}…`);
-    out.push({ index: r.index, challengeTx: r.hash, chainRoot: r.stateRoot, honestRoot: honest, resubmissionTx: resub.hash });
+    out.push({ index: r.index, challengeTx: r.hash, challenger: r.challenger, chainRoot: r.stateRoot, honestRoot: honest, resubmissionTx: resub.hash });
   }
   return out;
 }

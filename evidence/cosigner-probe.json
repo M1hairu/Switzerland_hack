@@ -1,0 +1,24 @@
+{
+  "kind": "bergwacht-cosigner-probe",
+  "issue": 217,
+  "chainId": "qorechain-diana",
+  "at": "2026-12-02T09:56:32.836Z",
+  "question": "Does the chain enforce the hybrid (ML-DSA-87) signature on EVERY signer of a multi-signer tx?",
+  "setup": {
+    "signer0": "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx (hybrid, PQC extension)",
+    "signer1": "qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q (registered ML-DSA-87 key; signs secp256k1 only = the stolen classical key)",
+    "messages": [
+      "MsgSend signer0 → signer0 1 uqor",
+      "MsgSend ana → signer0 10000 uqor"
+    ]
+  },
+  "outcome": {
+    "accepted": false,
+    "log": "Broadcasting transaction failed with code 21 (codespace: pqc). Log: PQC signature verification failed for qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q: hybrid PQC signature verification failed"
+  },
+  "victimBalance": {
+    "before": "10589922",
+    "after": "10589922"
+  },
+  "alsoFound": "two PQC extensions in one tx are refused: 'a transaction carries at most one' (simulate), so two hybrid accounts cannot co-sign one tx; the #217 drill uses authz instead"
+}

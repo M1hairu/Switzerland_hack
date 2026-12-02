@@ -78,6 +78,10 @@
           {
             "location": "contracts/BergwachtExitVault.sol",
             "additionalContext": "PQC verify/key-status precompiles and keccak ids"
+          },
+          {
+            "location": "src/atomic-drill.mjs",
+            "additionalContext": "#217: N-signer hybrid tx builder (ML-DSA-87 over the hybrid sign-bytes) for the atomic fraud drill and the co-signer probe"
           }
         ]
       },
@@ -397,6 +401,10 @@
           {
             "location": "src/withdraw-passport.mjs",
             "additionalContext": "passport digest"
+          },
+          {
+            "location": "src/atomic-drill.mjs",
+            "additionalContext": "#217: qledger fraud proof for the atomic drill (RDK, SHA-256 trees)"
           }
         ]
       },
@@ -460,6 +468,10 @@
           {
             "location": "src/fraud-drill.mjs",
             "additionalContext": "offline fraud drill roots and proofs"
+          },
+          {
+            "location": "src/atomic-drill.mjs",
+            "additionalContext": "#217: qledger fraud proof for the atomic drill (RDK)"
           }
         ]
       },
