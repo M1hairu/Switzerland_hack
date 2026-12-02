@@ -107,9 +107,9 @@ Live on testnet as `bergwacht-1`:
 
 - **Watchtower: detection.** It re-executes every batch from the chain; anyone can run it without
   keys. Our operator published three wrong roots on purpose (batches 1, 2 and 5). Watchtowers not
-  run by us (the Wicketgate team's, listed in their README) got all three rejected 1–2 blocks after
+  run by us got all three rejected 1–2 blocks after
   submission and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`).
-  That is cross-team proof that every batch is publicly checkable; Qorva's board re-executed 13/13
+  That is independent proof that every batch is publicly checkable; Qorva's board re-executed 13/13
   batches of `bergwacht-1` on 2 Dec 2026, 20:29 UTC (`evidence/qorva-board-bergwacht-1.json`).
 - **Watchtower: proof.** Our own fraud proof was upheld once, for batch 8, in a drill we set up:
   the wrong root and our fraud proof went in one transaction (`4BEAC716…`; authz, signed by the
