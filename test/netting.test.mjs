@@ -146,3 +146,11 @@ test("fixed-seed random transfers: gross and plan leave the same signed balance 
     seen.add(key);
   }
 });
+
+test("a negative gross leg throws instead of reversing direction", () => {
+  assert.throws(() => plan([{ from: "ana", to: "ben", amountUqor: -1n }]), /positive/);
+});
+
+test("a zero gross leg throws", () => {
+  assert.throws(() => plan([{ from: "ana", to: "ben", amountUqor: 0n }]), /positive/);
+});
