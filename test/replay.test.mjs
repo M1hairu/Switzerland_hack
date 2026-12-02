@@ -178,21 +178,32 @@ const alertsFor = (id) => {
 
 test("watchtower alerts once when the oldest unbatched post reaches the delay limit", async () => {
   const id = freshId();
-  new FakeChain(id, [dep(ana, 3_000_000), dep(ana, 1)]).install();
+  const c = new FakeChain(id, [dep(ana, 3_000_000), dep(ana, 1), dep(ana, 1)]).install();
   let height = 129;
   let head = 1;
+  let consumed = 0;
   rest.getLatestHeight = async () => height;
-  rest.getInbox = async () => ({ headSequence: head });
+  rest.getInbox = async () => ({ headSequence: head, consumedSequence: consumed });
   const alerts = watchtower.watchAlerts(id);
-  const tip = await new Replayer(id).sync();
-  assert.equal((await alerts.delay(tip, 120)).alert, false);
+  const rp = new Replayer(id);
+  const staleTip = await rp.sync();
+  assert.equal((await alerts.delay(staleTip, 120)).alert, false);
+
+  c.batch({ index: 0, from: 0, to: 1, parent: new QledgerLedger(), status: PENDING, submittedAt: 130 });
   height = 130;
+  consumed = 1;
+  const moved = await alerts.delay(staleTip, 120);
+  assert.deepEqual([moved.alert, moved.takeOver], [false, false], "the chain batched the post after replay");
+
+  const tip = await rp.sync();
+  head = 2;
+  height = 140;
   assert.equal((await alerts.delay(tip, 120)).alert, true);
   height++;
   head++;
   assert.equal((await alerts.delay(tip, 120)).alert, false);
   assert.deepEqual(alertsFor(id).map(({ kind, firstSequence, waitedBlocks }) => [kind, firstSequence, waitedBlocks]), [
-    ["batch-delay", 1, 120],
+    ["batch-delay", 2, 120],
   ]);
 });
 
