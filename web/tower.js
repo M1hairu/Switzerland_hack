@@ -83,10 +83,10 @@ if (typeof document !== "undefined") {
       const txt = (k) => (facts[k] == null ? "–" : String(facts[k]));
       const kx = facts.all ? "all re-executed" : `${facts.ver ?? 0} of them re-executed by our replay`;
       const boxes = [];
-      if (nw) boxes.push({ g: nw, side: 1, big: txt("final"), lines: [`batches final · ${kx}`, `batch ${nw.index} newest${nw.height != null ? ` · #${nw.height}` : ""}`, `root ${nw.short}`], col: "#6fb8ff" });
-      if (rej) boxes.push({ g: rej, side: -1, big: txt("rejected"), lines: ["wrong roots caught · rejected on chain", `batch ${rej.index}`, `root ${rej.short}`], col: "#ff7ac8" });
+      if (nw) boxes.push({ g: nw, side: 1, big: txt("final"), lines: [`batches final · ${kx}`], col: "#6fb8ff" });
+      if (rej) boxes.push({ g: rej, side: -1, big: txt("rejected"), lines: ["wrong roots rejected on chain"], col: "#ff7ac8" });
       if (gen && gen !== nw) boxes.push({ g: gen, side: 1, lines: [`batch ${gen.index} · genesis`, gen.count ? `inbox ${gen.labels[0]}…${gen.labels[gen.labels.length - 1]}` : "", `root ${gen.short}`], col: "#ffffffaa" });
-      boxes.push({ g: { index: "base" }, base: true, side: -1, big: txt("escrow"), lines: ["QOR escrow on QoreChain", "held by the rollup"], col: "#ffffffcc" });
+      boxes.push({ g: { index: "base" }, base: true, side: -1, big: txt("escrow"), lines: ["QOR in escrow"], col: "#ffffffcc" });
       anchors.base = { x: cx, y: base + 22, r: 0 };
       ctx.lineWidth = 1;
       for (const b of boxes) {
