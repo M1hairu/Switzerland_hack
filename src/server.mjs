@@ -17,6 +17,9 @@ import {
   LOG_FILE, bytesToHex,
 } from "./lib.mjs";
 import { Replayer, isRejected } from "./watchtower.mjs";
+import { batchHistory, batchCounts } from "./chain-history.mjs";
+import { depositPool } from "./solvency.mjs";
+import { ledgerRows } from "./status-view.mjs";
 import { replayDetailed, isLinkPost, QledgerLedger } from "./replay.mjs";
 import { parseInstructionPost, openInstruction, pairInstructions, l2TxHash } from "./sealed.mjs";
 import { entriesBetween } from "./inbox.mjs";
@@ -29,9 +32,12 @@ const addr = (r) => (hasAccount(r) ? loadAccount(r).address : null);
 // Inbox bytes are immutable once posted: cache by sequence.
 const sinceSeq = () => Number(state.sinceSeq ?? 0);
 const replayers = new Map();
-const replayer = (id) => {
-  if (!replayers.has(id)) replayers.set(id, new Replayer(id, { ours: new Set(ROLES.filter(hasAccount).map((r) => loadAccount(r).address)) }));
-  return replayers.get(id);
+// The same replay `bergwacht status` runs (Replayer over allBatches, then preview). In public mode it
+// never resumes from a saved snapshot: every ✓ on the site is a re-execution by this process.
+const replayer = (id, publicMode = PUBLIC) => {
+  const k = `${id}:${publicMode}`;
+  if (!replayers.has(k)) replayers.set(k, new Replayer(id, { ours: new Set(ROLES.filter(hasAccount).map((r) => loadAccount(r).address)), resume: !publicMode }));
+  return replayers.get(k);
 };
 
 /**
@@ -49,7 +55,7 @@ export function verdictView(rep, { timeoutMs = 30000 } = {}) {
   return async () => {
     inflight ??= run().finally(() => { inflight = null; });
     const syncError = await inflight;
-    return { verdicts: rep.verdicts, final: rep.final, ready: Boolean(rep.tip), syncError };
+    return { verdicts: rep.verdicts, final: rep.final, ready: Boolean(rep.tip), batches: rep.batches ?? [], syncError };
   };
 }
 /**
@@ -59,12 +65,13 @@ export function verdictView(rep, { timeoutMs = 30000 } = {}) {
  */
 export function batchVerified(b, { verdicts, final }) {
   const v = verdicts.get(`${b.batchIndex}@${b.submittedAt}`);
-  if (v) return v.rejected || v.valid === undefined ? { verified: null, verifiedBy: null } : { verified: v.valid, verifiedBy: "replay" };
+  // a rejected batch: `verified: false` = our replay reached the chain's verdict (the root is wrong)
+  if (v) return v.valid === undefined || (v.rejected && v.valid) ? { verified: null, verifiedBy: null } : { verified: v.valid, verifiedBy: "replay" };
   if (!isRejected(b.status) && b.submittedAt <= final.lastSubmittedAt) return { verified: true, verifiedBy: "snapshot" };
   return { verified: null, verifiedBy: null };
 }
 const views = new Map();
-const viewOf = (id) => { if (!views.has(id)) views.set(id, verdictView(replayer(id))); return views.get(id); };
+const viewOf = (id, publicMode = PUBLIC) => { const k = `${id}:${publicMode}`; if (!views.has(k)) views.set(k, verdictView(replayer(id, publicMode))); return views.get(k); };
 
 /** Readable shape of a `qday` event: each attempt, refused or accepted, the chain's reason. */
 export function qdayView(e) {
@@ -105,43 +112,113 @@ function who(address) {
   return null;
 }
 
-async function overview() {
+/** Our replay's verdict on a rejected root the chain no longer serves (its index was reused). */
+const rejectedVerdicts = new Map();
+async function verdictOnRejected(id, r) {
+  const key = `${r.index}@${r.submittedAt}`;
+  if (r.stateRoot === null || r.inboxEnd === null) return null;
+  if (!rejectedVerdicts.has(key)) {
+    const p = (async () => {
+      // Every post up to the rejected batch's end, re-executed from genesis: the root an honest batch
+      // over that range has. Same replay as the watchtower's (replayDetailed), so the same verdict.
+      const entries = await entriesBetween(id, sinceSeq(), r.inboxEnd);
+      const honest = bytesToHex(replayDetailed({ chainId: CHAIN, rollupId: id }, new QledgerLedger(), entries).stateRoot);
+      return honest !== r.stateRoot.toLowerCase() ? "agree" : null; // equal roots: we make no claim
+    })();
+    p.catch(() => rejectedVerdicts.delete(key));
+    rejectedVerdicts.set(key, p);
+  }
+  return rejectedVerdicts.get(key).catch(() => null);
+}
+
+const keyOf = (b) => `${b.index}@${b.submittedAt}`;
+
+async function overview({ publicMode = PUBLIC } = {}) {
   const id = rollupId();
-  const [r, params, inbox, batches] = await Promise.all([rest.getRollup(id), rest.getParams(), rest.getInbox(id), rest.listBatches(id)]);
+  const [r, params, inbox, escrow, history] = await Promise.all([rest.getRollup(id), rest.getParams(), rest.getInbox(id), depositPool(rest, id), batchHistory(rest, id)]);
   const bond = await rest.getSubmitterBond(id, r.creator).catch(() => ({ amount: "0", pending: 0 }));
-  const view = await viewOf(id)();
+  const view = await viewOf(id, publicMode)();
   const { syncError } = view;
   // No state to build on and the sync failed or timed out: preview() would queue behind it. Answer now.
   if (!view.ready) throw Object.assign(new Error(`replay not ready: ${syncError ?? "no state yet"}`), { status: 503, syncError });
-  const pv = await replayer(id).preview();
-  const accounts = USERS.filter(hasAccount).map((u) => {
-    const k = l2Keys(u);
-    const a = pv.ledger.get(k.accountId);
-    return { owner: u, id: bytesToHex(k.accountId), balance: String(a.balance), nonce: String(a.nonce), linked: pv.links.get(bytesToHex(k.accountId)) === loadAccount(u).address };
-  });
-  const parties = [];
-  for (const role of ROLES) {
-    if (!hasAccount(role)) continue;
-    const a = loadAccount(role);
-    const kem = ["auditor", ...USERS].includes(role) ? await rest.getKemKey(a.address).catch(() => undefined) : undefined;
-    parties.push({
-      role, address: a.address,
-      balance: await rest.getBalance(a.address).catch(() => "0"),
-      kem: kem ? { height: kem.registeredHeight, fp: bytesToHex(kemKeyFingerprint(kem.publicKey)).slice(0, 16), matchesLocal: a.kemSeed ? kem.publicKey.toLowerCase() === bytesToHex(kemKeys(role).publicKey) : null } : null,
-      l2: a.l2Seed ? bytesToHex(l2Keys(role).accountId) : null,
-    });
+  const rp = replayer(id, publicMode);
+  const pv = await rp.preview();
+  const keys = !publicMode;
+  const locals = keys ? USERS.filter(hasAccount).map((u) => ({ role: u, accountId: bytesToHex(l2Keys(u).accountId), address: loadAccount(u).address })) : [];
+  const accounts = ledgerRows({ accounts: pv.ledger.accounts(), links: pv.links, locals })
+    .map((a) => ({ owner: a.owner, id: a.id, balance: String(a.balance), nonce: String(a.nonce), wallet: a.wallet, linked: a.linked }));
+
+  // The batch table: every batch the chain still serves (allBatches, the watchtower's listing, which
+  // includes a rejected one while it is the newest), plus every rejected root from the fraud events.
+  const sub = new Map(history.submissions.map((s) => [keyOf(s), s]));
+  const rows = new Map();
+  for (const b of view.batches) {
+    const row = { index: b.batchIndex, status: b.status, root: b.stateRoot, posts: b.txCount, submittedAt: b.submittedAt, finalizedAt: b.finalizedAt, inboxStart: b.inboxStart, inboxEnd: b.inboxEnd, ...batchVerified(b, view) };
+    const s = sub.get(keyOf(row));
+    rows.set(keyOf(row), { ...row, submitter: s?.sequencer ?? null, anchored: s ? s.anchored : null });
   }
+  for (const rj of history.rejections) {
+    if (rj.submittedAt === null) continue;
+    const k = keyOf(rj);
+    const seen = rows.get(k);
+    if (seen) { rows.set(k, { ...seen, status: "rejected" }); continue; }
+    const ours = await verdictOnRejected(id, rj);
+    rows.set(k, { index: rj.index, status: "rejected", root: rj.stateRoot, posts: rj.posts, submittedAt: rj.submittedAt, finalizedAt: null, inboxStart: rj.inboxStart, inboxEnd: rj.inboxEnd,
+      verified: ours === "agree" ? false : null, verifiedBy: ours === "agree" ? "replay" : null, submitter: rj.submitter, anchored: sub.get(k)?.anchored ?? false });
+  }
+  const batches = [...rows.values()].filter((b) => b.inboxEnd === null || b.inboxEnd > sinceSeq()).sort((x, y) => x.submittedAt - y.submittedAt);
+
+  let parties;
+  if (keys) {
+    parties = [];
+    for (const role of ROLES) {
+      if (!hasAccount(role)) continue;
+      const a = loadAccount(role);
+      const kem = ["auditor", ...USERS].includes(role) ? await rest.getKemKey(a.address).catch(() => undefined) : undefined;
+      parties.push({
+        role, address: a.address,
+        balance: await rest.getBalance(a.address).catch(() => "0"),
+        kem: kem ? { height: kem.registeredHeight, fp: bytesToHex(kemKeyFingerprint(kem.publicKey)).slice(0, 16), matchesLocal: a.kemSeed ? kem.publicKey.toLowerCase() === bytesToHex(kemKeys(role).publicKey) : null } : null,
+        l2: a.l2Seed ? bytesToHex(l2Keys(role).accountId) : null,
+      });
+    }
+  } else {
+    // No keys here: only what the chain says. The operator is the rollup's creator; any other account
+    // that submitted batches is the watcher's escape hatch (THREAT_MODEL T18).
+    const others = new Map();
+    for (const s of history.submissions) {
+      if (!s.sequencer || s.sequencer === r.creator) continue;
+      if (!others.has(s.sequencer)) others.set(s.sequencer, new Set());
+      others.get(s.sequencer).add(s.index);
+    }
+    parties = [{ role: "operator", address: r.creator, note: "rollup creator", batches: null },
+      ...[...others].map(([address, idx]) => ({ role: "watcher", address, note: "submitted batches without the creator's anchor", batches: [...idx].sort((x, y) => x - y) }))];
+    for (const p of parties) p.balance = await rest.getBalance(p.address).catch(() => "0");
+  }
+
+  const events = readEvents();
   return {
-    chain: CHAIN, explorer: EXPLORER, rollupId: id,
-    rollup: { status: r.status, settlement: r.settlementMode, creator: r.creator, stake: r.stakeAmount, escrow: r.escrowBalance, window: r.challengeWindowSec ?? 3600 },
+    chain: CHAIN, explorer: EXPLORER, rollupId: id, public: publicMode,
+    rollup: { status: r.status, settlement: r.settlementMode, creator: r.creator, stake: r.stakeAmount, escrow, stakePool: r.escrowBalance, window: r.challengeWindowSec ?? 3600 },
     params: { minStake: params.minStakeForRollup, minBond: params.minSubmitterBond },
     bond, inbox: { head: inbox.headSequence, consumed: inbox.consumedSequence },
     shared: Boolean(state.shared), sinceSeq: sinceSeq(),
-    batches: batches.filter((b) => b.inboxEnd > sinceSeq()).sort((x, y) => x.submittedAt - y.submittedAt).slice(-30).map((b) => {
-      return { index: b.batchIndex, status: b.status, root: b.stateRoot, posts: b.txCount, submittedAt: b.submittedAt, finalizedAt: b.finalizedAt, inboxStart: b.inboxStart, inboxEnd: b.inboxEnd, ...batchVerified(b, view) };
-    }),
-    syncError, accounts, parties, events: readEvents(),
+    batches: batches.slice(-30), counts: batchCounts(batches),
+    syncError, accounts, parties,
+    events: events.length ? events : await fraudEvents(id, history.rejections),
   };
+}
+
+/**
+ * The log when this host has no events.jsonl (the public site): the chain's own fraud verdicts.
+ * Never says our watchtower caused a rejection; `ours` says whether our replay reached the same verdict.
+ */
+async function fraudEvents(id, rejections) {
+  const out = [];
+  for (const rj of rejections) {
+    out.push({ t: rj.time, kind: "fraud-upheld", rollup: id, index: rj.index, submittedAt: rj.submittedAt, height: rj.height, hash: rj.hash, challenger: rj.challenger, ours: await verdictOnRejected(id, rj), source: "chain" });
+  }
+  return out.reverse();
 }
 
 async function inboxView(view, { publicMode = PUBLIC } = {}) {
@@ -373,7 +450,7 @@ export function createApp({ publicMode = PUBLIC, webDir = path.join(ROOT, "web")
   const limits = { bodyBytes: 64 * 1024, responseBytes: 8 * 1024 * 1024, perMinute: 600, concurrent: 32, timeoutMs: 20000, ...rpcLimits };
   const ctx = { upstreams, limits, allow: limiter(limits.perMinute), inflight: { n: 0 } };
   const cache = (fn, ms) => (publicMode ? memo(fn, ms) : fn);
-  const getOverview = cache(overview, 5000);
+  const getOverview = cache(() => overview({ publicMode }), 5000);
   const getInbox = cache(() => inboxView("public", { publicMode }), 10000);
   return async (req, res) => {
     const url = new URL(String(req.url).startsWith("/") ? `http://localhost${req.url}` : "http://localhost/");
