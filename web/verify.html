@@ -149,10 +149,13 @@
   <p class="lede">Drop a settlement receipt (<code>receipt-*.json</code>) or a disclosure ticket (<code>ticket-*.json</code>).
     Your browser reads QoreChain itself and runs the same checks as <code>bergwacht verify</code> and
     <code>bergwacht check-ticket</code>: nothing in the file is trusted, and nothing is asked of our server.</p>
-  <p class="note">A batch proof bundle (<code>proof-bundle-*.json</code>) is checked entirely in this browser, with no
+  <p class="note">A batch proof bundle (<code>proof-bundle-*.json</code>) is first checked in this browser with no
     chain read: the SHA-256 of each part, the root chain, the inbox-range hash, a re-execution of the batch on its
-    pre-state, and the anchor's ML-DSA-87 signature under the key in the bundle. Whether that key is the one
-    QoreChain registered for the rollup's creator is a chain read: check the matching <code>receipt-*.json</code>.</p>
+    pre-state, and the anchor's ML-DSA-87 signature under the key in the bundle. The anchor signs only the new
+    state root. The rest of the claim (prevStateRoot, inbox range, dataHash, withdrawalsRoot) is bound only by
+    comparing it with QoreChain's record of the batch, and the key only by comparing it with the creator's
+    registered key. The page makes these two reads next. If it cannot, it says
+    <em>offline checks passed, chain NOT CHECKED</em>, not VALID.</p>
 
   <section>
     <label class="drop" id="drop">
@@ -308,7 +311,7 @@ function showReads(reads) {
 }
 
 function showResult(r) {
-  const [word, cls] = r.valid ? ["VALID", "valid"] : ["NOT VALID", "bad"];
+  const [word, cls] = r.valid ? ["VALID", "valid"] : r.verdict === "offline-only" ? ["OFFLINE CHECKS PASSED · CHAIN NOT CHECKED", "skip"] : ["NOT VALID", "bad"];
   $("verdict").textContent = word;
   $("verdict").className = `big ${cls}`;
   $("title").textContent = `${{ receipt: "settlement receipt", ticket: "disclosure ticket", bundle: "batch proof bundle" }[r.kind]} · ${r.title}${flip ? ` · one bit of ${flip.field} flipped (${flip.before} → ${flip.after})` : ""}`;
@@ -327,7 +330,7 @@ function showResult(r) {
         .map(([k, v]) => `<span class="label">${esc(k)}</span><span>${esc(v)}</span>`).join("") + `</div>`;
     d.classList.remove("hidden");
   } else d.classList.add("hidden");
-  if (r.kind === "bundle") $("readsec").classList.add("hidden");
+  if (r.kind === "bundle" && !r.reads.length) $("readsec").classList.add("hidden");
   else showReads(r.reads);
 }
 
@@ -341,7 +344,7 @@ async function run(file) {
   $("checks").tBodies[0].innerHTML = "";
   $("reason").classList.add("hidden");
   $("disclosed").classList.add("hidden");
-  $("busy").textContent = kindOf(file) === "bundle" ? "re-executing the batch…" : "reading QoreChain…";
+  $("busy").textContent = kindOf(file) === "bundle" ? "re-executing the batch, then reading QoreChain…" : "reading QoreChain…";
   $("flip").disabled = true;
   try {
     const r = await verifyFile(file, {

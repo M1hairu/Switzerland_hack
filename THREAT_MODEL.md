@@ -97,11 +97,20 @@ This document lists what we protect, against whom, how, and what we do **not** p
   batch, roots or anchor, when the posts are not the batch's range or do not hash to its
   `dataHash`, when re-executing them (`replayDetailed`, the watchtower's code) does not give the
   claimed state and withdrawals roots, or when the anchor signature does not verify under the
-  bundled key. **Residual:** offline, nothing ties the bundled key to the chain's registered
-  creator key, and nothing shows that the chain holds this claim: a forger can build a
-  self-consistent bundle for a batch that never existed with a key of their own. Checking the
-  bundled `receipt` against QoreChain (`bergwacht verify`, or the receipt in `web/verify.html`)
-  closes that. A rewritten manifest is caught only by the later checks, not by the hashes
+  bundled key. The anchor signs only the new state root. Nothing signed binds `prevStateRoot`,
+  the inbox range, `dataHash` or `withdrawalsRoot`. With the genuine receipt and key, a
+  self-consistent bundle can rewrite the batch's history: pre-state set to the real post-state,
+  zero posts, `prevStateRoot = stateRoot`, no withdrawals. That bundle passes every offline check
+  (pinned in `test/proof-bundle.test.mjs` for the real batches 0 and 8), and verifying the bundled
+  receipt on its own passes as well, because the receipt is genuine. So the claim is bound only by
+  comparing it with the chain's batch record, and the key only by comparing it with the creator's
+  registered key. `src/verify-core.mjs` makes these two read-only reads after the offline checks
+  (`getBatch` must equal prevStateRoot, stateRoot, withdrawalsRoot, dataHash and the inbox range,
+  with status final; `getRollup` → `getPqcAccount` must equal the bundled key). If the chain cannot
+  be read, the result is "offline checks passed, chain NOT CHECKED", not VALID.
+  **Residual:** the comparison is only as honest as the node that answers it (see the endpoint
+  warnings above), and a batch whose record the chain has pruned can no longer be compared, so it
+  is refused. A rewritten manifest is caught only by the later checks, not by the hashes
   themselves; the manifest is not signed. The bundle is plain re-execution: the verifier redoes
   the batch's work, there is no succinct or zero-knowledge proof.
 

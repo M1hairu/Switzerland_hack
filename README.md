@@ -73,15 +73,18 @@ recorded chain responses and requires the same per-check result. If the endpoint
 browser, the page falls back to the dashboard's same-origin read-only proxy `/rpc/rest/…` and says
 so per read; through the proxy you trust our host to forward the chain's answers unchanged.
 
-**One batch, offline:** `evidence/proof-bundle-bergwacht-1-batch8.json` (and `-batch0`, which pays two
+**One batch, re-executed:** `evidence/proof-bundle-bergwacht-1-batch8.json` (and `-batch0`, which pays two
 withdrawals) is a portable proof bundle for a real batch, built read-only from the testnet by
 `node scripts/proof-bundle.mjs bergwacht-1 8` (#216). It carries the batch claim, every account
 before the batch, the inbox posts the batch consumed and the anchor's settlement receipt, each with
-its SHA-256 in a manifest. Drop it on `web/verify.html` (or pick it there) and the page checks it
+its SHA-256 in a manifest. Drop it on `web/verify.html` (or pick it there). The page first checks it
 with no chain read: part hashes, the root chain prevStateRoot → stateRoot → withdrawalsRoot → anchor,
 the posts against the batch's `dataHash`, a re-execution of the batch, and the anchor's ML-DSA-87
-signature under the key in the bundle. That the key is the creator's registered key is a chain
-read: verify the receipt inside it as above. It is re-execution, not a succinct proof.
+signature under the key in the bundle. The anchor signs only the new state root, so the rest of
+the claim is bound only by comparing it with the chain's batch record. The page then makes two reads:
+`getBatch` must equal the claim and be final, and the creator's registered key must equal the
+bundled one. Without the chain it says "offline checks passed, chain NOT CHECKED", never VALID.
+It is re-execution, not a succinct proof.
 
 ## Live on the testnet
 

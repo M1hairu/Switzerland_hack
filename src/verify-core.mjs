@@ -16,9 +16,9 @@
 import { RestClient, verifySettlementReceipt, getNetwork } from "@qorechain/rdk";
 import { checkTicket } from "./disclose.mjs";
 import { postsFromTx, depositsFromTx, checkedRange } from "./inbox-read.mjs";
-import { verifyProofBundle, PROOF_CHECKS, BUNDLE_TYPE } from "./proof-bundle.mjs";
+import { verifyProofBundle, checkBundleOnChain, PROOF_CHECKS, CHAIN_CHECKS, BUNDLE_TYPE } from "./proof-bundle.mjs";
 
-export { PROOF_CHECKS };
+export { PROOF_CHECKS, CHAIN_CHECKS };
 
 export const DEFAULT_REST = getNetwork("testnet").endpoints.rest;
 export const DEFAULT_PROXY_REST = "/rpc/rest";
@@ -217,23 +217,39 @@ export async function verifyTicket(ticket, opts = {}) {
 }
 
 /**
- * #216: a proof bundle is checked offline (no chain read): part hashes, root chain, inbox-range
- * hash, re-execution and the anchor signature, by src/proof-bundle.mjs. Its anchor.json receipt
- * is the file to check against the chain (verifyReceipt).
+ * #216: a proof bundle. First offline (src/proof-bundle.mjs): part hashes, root chain, inbox-range
+ * hash, re-execution, anchor signature. The anchor signs only the new state root, so then two
+ * read-only chain reads: the chain's batch record must equal the claim and be final, and the
+ * creator's registered key must equal the bundled one. `verdict`: "valid" only when both chain
+ * checks passed; "offline-only" when the offline checks passed but the chain could not be read
+ * (shown as "offline checks passed, chain NOT CHECKED", never VALID); otherwise "not-valid".
  */
-export async function verifyBundle(bundle) {
+export async function verifyBundle(bundle, opts = {}) {
   const v = verifyProofBundle(bundle);
-  return {
-    kind: "bundle", valid: v.valid, checks: v.checks, reason: v.reason, reads: [], reexec: v.reexec,
-    rows: rowsFor(PROOF_CHECKS, v.checks, () => true),
-    title: `${bundle?.rollupId} batch ${bundle?.batchIndex}`,
-  };
+  const title = `${bundle?.rollupId} batch ${bundle?.batchIndex}`;
+  const rowsOf = (checks) => [...PROOF_CHECKS, ...CHAIN_CHECKS].map(([key, label]) => ({
+    key, label, status: checks[key] === true ? "valid" : checks[key] === false ? "not-valid" : "not-checked",
+  }));
+  if (!v.valid) {
+    return { kind: "bundle", valid: false, verdict: "not-valid", checks: v.checks, reason: v.reason, reads: [], reexec: v.reexec, rows: rowsOf(v.checks), title };
+  }
+  const { client, reads } = chainClient(opts);
+  const c = await checkBundleOnChain(bundle, client.rest, { chainId: client.network.chainId });
+  const checks = { ...v.checks, ...c.checks };
+  if (c.unreachable) {
+    return {
+      kind: "bundle", valid: false, verdict: "offline-only", checks, reads, reexec: v.reexec, rows: rowsOf(checks), title,
+      reason: `offline checks passed, chain NOT CHECKED: ${c.error}. The anchor signs only the new state root; the rest of the claim and the key are bound only by the chain's records.`,
+    };
+  }
+  const valid = c.checks.chainClaim === true && c.checks.chainKey === true;
+  return { kind: "bundle", valid, verdict: valid ? "valid" : "not-valid", checks, reason: c.reason, reads, reexec: v.reexec, rows: rowsOf(checks), title };
 }
 
 /** Verify any of our evidence files. Throws only when the file is none of the kinds. */
 export async function verifyFile(json, opts = {}) {
   const kind = kindOf(json);
-  if (kind === "bundle") return verifyBundle(json);
+  if (kind === "bundle") return verifyBundle(json, opts);
   if (kind === "receipt") return verifyReceipt(json, opts);
   if (kind === "ticket") return verifyTicket(json, opts);
   throw new Error("this file is neither a settlement receipt nor a disclosure ticket nor a proof bundle");

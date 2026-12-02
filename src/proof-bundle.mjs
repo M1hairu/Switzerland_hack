@@ -21,14 +21,18 @@
 //                   gives exactly the claimed stateRoot and withdrawalsRoot
 //   anchorSignature the anchor's ML-DSA-87 signature over that stateRoot verifies under the key
 //
-// What it does not prove offline: that the bundled key is the key the chain has registered for the
-// rollup's creator, and that the chain holds this claim. Those are chain reads: the bundled
-// receipt is the same file `bergwacht verify` and web/verify.html check against QoreChain.
+// What it cannot prove offline: the anchor signs only the new state root. prevStateRoot, the inbox
+// range, dataHash and withdrawalsRoot are bound only by comparing the claim with the chain's
+// record of the batch, and the bundled key only by comparing it with the key the chain registered
+// for the rollup's creator. Without those two reads a self-consistent bundle can rewrite a batch's
+// history around the genuine anchor (e.g. zero posts, prevStateRoot = stateRoot, no withdrawals).
+// checkBundleOnChain does the two reads (CHAIN_CHECKS); src/verify-core.mjs runs it after the
+// offline checks and never shows a plain VALID without it.
 // This is re-execution, not a succinct proof: the verifier redoes the batch's work.
 
 import {
   QledgerLedger, qledgerAccumulate, inboxRangeHash, withdrawalsRootMatches, anchorSignBytes,
-  pqcVerify, bytesToHex, hexToBytes,
+  pqcVerify, bytesToHex, hexToBytes, isRestNotFound,
 } from "@qorechain/rdk";
 import { replayDetailed } from "./replay.mjs";
 import { sha256 } from "./sealed.mjs";
@@ -45,6 +49,12 @@ export const PROOF_CHECKS = [
   ["inputsCommit", "the inbox posts are the batch's range and hash to its dataHash"],
   ["reexec", "re-executing the posts on the pre-state gives the claimed state root and withdrawals root"],
   ["anchorSignature", "the anchor's ML-DSA-87 signature over the new state root verifies under the bundled key"],
+];
+
+/** Chain reads after the offline checks (read-only GETs). */
+export const CHAIN_CHECKS = [
+  ["chainClaim", "QoreChain's record of this batch equals the claim (prevStateRoot, stateRoot, withdrawalsRoot, dataHash, inbox range) and is final"],
+  ["chainKey", "the bundled anchor key is the ML-DSA-87 key QoreChain registered for the rollup's creator"],
 ];
 
 const enc = new TextEncoder();
@@ -232,4 +242,60 @@ export function verifyProofBundle(bundle) {
   }
   out.valid = true;
   return out;
+}
+
+const CLAIM_FIELDS = [
+  ["prevStateRoot", lowerHex], ["stateRoot", lowerHex], ["withdrawalsRoot", lowerHex], ["dataHash", lowerHex],
+  ["inboxStart", Number], ["inboxEnd", Number], ["withdrawalsRootReduced", Boolean],
+];
+
+/**
+ * Compare a bundle with QoreChain: the batch record must equal the bundle's claim and be final, and
+ * the rollup creator's registered ML-DSA-87 key must equal the bundled anchor key. Call it on a
+ * bundle that passed verifyProofBundle. `rest` is the RDK RestClient (getBatch, getRollup,
+ * getPqcAccount); `chainId` is the chain that client reads.
+ * @returns {Promise<{ checks: {chainClaim?: boolean, chainKey?: boolean}, reason?: string, unreachable?: true, error?: string }>}
+ * `unreachable`: a read failed for another reason than "not found"; nothing was decided.
+ */
+export async function checkBundleOnChain(bundle, rest, { chainId } = {}) {
+  const checks = {};
+  const reasons = [];
+  let claim, anchor;
+  try {
+    claim = JSON.parse(bundle.parts["batch.json"]);
+    anchor = JSON.parse(bundle.parts["anchor.json"]);
+  } catch {
+    return { checks: { chainClaim: false, chainKey: false }, reason: "the bundle's parts are unreadable" };
+  }
+  let batch, rollup, account;
+  try {
+    try {
+      batch = await rest.getBatch(bundle.rollupId, bundle.batchIndex);
+    } catch (err) {
+      if (!(isRestNotFound(err) || err?.status === 404)) throw err;
+      batch = null;
+    }
+    rollup = await rest.getRollup(bundle.rollupId);
+    account = await rest.getPqcAccount(rollup.creator);
+  } catch (err) {
+    return { checks: {}, unreachable: true, error: String(err?.message ?? err), reason: `could not read QoreChain: ${err?.message ?? err}` };
+  }
+
+  if (chainId !== bundle.chainId) {
+    checks.chainClaim = false;
+    reasons.push(`the bundle is for chain ${bundle.chainId}, the endpoint serves ${chainId}`);
+  } else if (!batch) {
+    checks.chainClaim = false;
+    reasons.push(`the chain has no batch ${bundle.batchIndex} of ${bundle.rollupId} (never submitted, or its record was pruned)`);
+  } else {
+    const off = CLAIM_FIELDS.filter(([k, norm]) => norm(batch[k]) !== norm(claim[k])).map(([k]) => k);
+    if (batch.status !== "finalized") off.push(`status (${batch.status})`);
+    checks.chainClaim = off.length === 0;
+    if (off.length) reasons.push(`the chain's batch ${bundle.batchIndex} differs from the claim in ${off.join(", ")}`);
+  }
+
+  const chainKey = lowerHex(account?.publicKey);
+  checks.chainKey = chainKey !== "" && chainKey === lowerHex(anchor.creatorPublicKey) && anchor.receipt?.creator === rollup.creator;
+  if (!checks.chainKey) reasons.push(`the bundled anchor key is not the ML-DSA-87 key the chain registered for the rollup's creator ${rollup.creator}`);
+  return reasons.length ? { checks, reason: reasons.join("; ") } : { checks };
 }
