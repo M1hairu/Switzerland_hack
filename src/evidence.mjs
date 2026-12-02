@@ -66,7 +66,7 @@ export function evidenceTables(evs, chainTimes = {}, rollups = {}, rollupId = "<
 
 /** The whole evidence/ONCHAIN.md. `accounts`: table rows; `tables`: from evidenceTables;
  *  `signedWith`: the hybrid signature's algorithms, named by the caller that signs (bin/bergwacht.mjs). */
-export function onchainMarkdown({ rollupId, shared = false, sinceSeq = 0, contract, deployTx, accounts = [], tables = "", signedWith = "classical + ML-DSA-87" }) {
+export function onchainMarkdown({ rollupId, shared = false, sinceSeq = 0, contract, deployTx, accounts = [], tables = "", signedWith = "classical + ML-DSA-87", extra = "" }) {
   const id = rollupId ?? "<rollup>";
   return `# On-chain evidence (testnet \`qorechain-diana\`)
 
@@ -85,7 +85,7 @@ ${accounts.join("\n")}
 
 ${tables}
 
-## Verify yourself
+${extra ? `${extra.trim()}\n\n` : ""}## Verify yourself
 
 No keys needed: an empty key directory is enough, nothing is signed or sent.
 
