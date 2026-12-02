@@ -68,3 +68,19 @@ test("a quiet index is omitted and every split index is reported", () => {
     { index: 3, heights: [20, 21], stateRoots: [A, C] },
   ]);
 });
+
+test("a rejected anchor and the honest resubmission at the same index are quiet", () => {
+  assert.deepEqual(equivocations([
+    { index: 1, height: 10, stateRoot: A, rejected: true },
+    { index: 1, height: 20, stateRoot: B },
+  ]), []);
+});
+
+test("two non-rejected roots at one index still alarm next to a rejected one", () => {
+  const found = equivocations([
+    { index: 1, height: 10, stateRoot: A, rejected: true },
+    { index: 1, height: 20, stateRoot: B },
+    { index: 1, height: 30, stateRoot: C },
+  ]);
+  assert.deepEqual(found, [{ index: 1, heights: [20, 30], stateRoots: [B, C] }]);
+});
