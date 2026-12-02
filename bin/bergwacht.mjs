@@ -31,7 +31,7 @@ import { classifyCheck, statusExit, statusWord, trackTransport } from "../src/ch
 const NODE_INFO = `${rdk.network.endpoints.rest}/cosmos/base/tendermint/v1beta1/node_info`;
 const statusColor = (st) => (st === "valid" ? c.g : st === "invalid" ? c.r : c.y);
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
-import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
+import { checkRef, checkMemo, rfMake, rfFormat, rfValid, rfCompact, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 import { compareBoard, formatCompare, boardRoot, boardStatus } from "../src/board-compare.mjs";
@@ -128,8 +128,8 @@ async function postPair(from, id, post, txBytes, what) {
   return res;
 }
 
-/** The auditor's reconciliation rows for inbox posts from+1..to (printed), and optional camt.054. */
-async function auditRows(fromArg, toArg, xmlOut) {
+/** Open audited payments for an inbox range and print the selected report. */
+async function auditRows(fromArg, toArg, xmlOut, invoice) {
   const id = rollupId();
   const inbox = await rest.getInbox(id);
   const from = Number(fromArg ?? sinceSeq());
@@ -142,14 +142,13 @@ async function auditRows(fromArg, toArg, xmlOut) {
   // lifecycle: posted → in batch → final → withdrawn. Withdrawal indices from our own replay are
   // exact only when it starts at the rollup's first post (our own rollup).
   const batches = await allBatches(id);
-  const paidOut = await withdrawnIndices(rest, id).catch((e) => {
+  const paidOut = invoice ? new Set() : await withdrawnIndices(rest, id).catch((e) => {
     console.log(c.d(`  (withdrawals query failed, paid-out exits show as final: ${e.message.slice(0, 80)})`));
     return new Set();
   });
   const fromStart = Math.min(from, sinceSeq()) === 0;
   const stage = (i) => paymentStage({ seq: all[i].seq, batches, withdrawal: fromStart ? ctx.withdrawalOf[i] : undefined, withdrawn: paidOut });
-  const stageOf = (i) => {
-    const s = stage(i);
+  const stageOf = (s) => {
     const label = s.stage === "in batch" ? `in batch ${s.batch}` : s.stage === "posted" ? "posted" : `${s.stage} (batch ${s.batch})`;
     const col = s.stage === "posted" ? c.d : s.stage === "in batch" ? c.y : c.g;
     return col(label.padEnd(20)) + (s.rejected.length ? c.d(` survived rejected batch ${s.rejected.join(", ")}`) : "");
@@ -158,8 +157,9 @@ async function auditRows(fromArg, toArg, xmlOut) {
   const pairs = ctxAll.pairs.filter(shown), unbound = ctxAll.unbound.filter(shown), bareTxs = ctxAll.bareTxs.filter(shown);
   const me = addr("auditor");
   const ring = kemKeyring("auditor");
-  console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));
+  if (!invoice) console.log(c.b(`auditor ${me}: inbox posts ${from + 1}..${to} of ${id}`));
   const rows = [];
+  let unreadable = 0;
   for (const p of pairs) {
     let line;
     try {
@@ -169,6 +169,13 @@ async function auditRows(fromArg, toArg, xmlOut) {
       }
       if (!r) throw lastErr;
       if (keyNo > 0) r.body.memo = `${r.body.memo ?? ""} [opened with rotated-out key #${keyNo}]`.trim();
+      const l2Seq = entries[p.i + 1].seq;
+      const l2Stage = stage(p.i + 1);
+      const row = { seq: entries[p.i].seq, ...r.body, valid: r.valid, stage: l2Stage.stage, l2Seq, batch: l2Stage.batch };
+      if (invoice) {
+        rows.push(row);
+        continue;
+      }
       const ok = r.valid ? c.g("reconciled") : c.r(`MISMATCH ${JSON.stringify(r.checks)}`);
       const payee = USERS.includes(r.body.payee) ? r.body.payee : short(r.body.payee);
       // Travel Rule: re-validated here (the payer's client may not be ours), and the sealed
@@ -183,12 +190,18 @@ async function auditRows(fromArg, toArg, xmlOut) {
           : `  ${c.d(`TR ${printable(partyName(tr.o))} → ${printable(partyName(tr.b))}`)}${tr.o.a === p.poster ? "" : c.r(" (TR originator wallet ≠ poster)")}`;
       }
       const rf = rfValid(r.body.ref) ? c.d(" RF✓") : "";
-      line = `  #${String(entries[p.i].seq).padStart(3)}  ${printable(r.body.payer).padEnd(4)} → ${printable(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(printable(r.body.ref).padEnd(14))}${rf} ${r.body.memo ? `"${printable(r.body.memo)}"` : ""}${trNote}  ${ok}  ${stageOf(p.i + 1)}`;
-      rows.push({ seq: entries[p.i].seq, ...r.body, valid: r.valid, stage: stage(p.i + 1).stage });
+      line = `  #${String(entries[p.i].seq).padStart(3)}  ${printable(r.body.payer).padEnd(4)} → ${printable(payee).padEnd(18)} ${qor(r.body.amount).padStart(12)}  ${c.cy(printable(r.body.ref).padEnd(14))}${rf} ${r.body.memo ? `"${printable(r.body.memo)}"` : ""}${trNote}  ${ok}  ${stageOf(l2Stage)}`;
+      rows.push(row);
     } catch (e) {
+      unreadable++;
       line = `  #${String(entries[p.i].seq).padStart(3)}  ${c.r("cannot open")}: ${e.message.slice(0, 80)}`;
     }
-    console.log(line);
+    if (!invoice) console.log(line);
+  }
+  if (invoice) {
+    printInvoice(id, invoice, rows, unbound, entries);
+    if (unreadable) console.log(`  ${unreadable} bound instructions could not be opened by this auditor`);
+    return;
   }
   for (const u of unbound) console.log(`  #${String(entries[u.i].seq).padStart(3)}  ${c.y("sealed post not bound")}: ${u.reason}`);
   for (const b of bareTxs) console.log(`  #${String(entries[b.i].seq).padStart(3)}  ${c.y("L2 tx with no sealed instruction")} from ${short(b.poster)}`);
@@ -196,6 +209,33 @@ async function auditRows(fromArg, toArg, xmlOut) {
   log({ kind: "audit", pairs: pairs.length, unbound: unbound.length, bare: bareTxs.length, reconciled: rows.filter((r) => r.valid).length });
   if (xmlOut) writeCamt054(id, rows, xmlOut);
   return rows;
+}
+
+/** Report final and pending transfers for one RF invoice, in exact uQOR. */
+function printInvoice(id, { ref, payee, amount }, rows, unbound, entries) {
+  console.log(`Invoice ${ref} for L2 account ${payee} on ${id}`);
+  const payments = new Map();
+  let final = 0n, pending = 0n;
+  for (const row of rows) {
+    if (!row.valid || row.kind !== "transfer" || rfCompact(row.ref) !== ref || row.to !== payee) continue;
+    const value = BigInt(row.amount);
+    payments.set(row.l2Tx, row.l2Seq);
+    if (row.stage === "final") final += value;
+    else pending += value;
+    const stage = row.stage === "in batch" ? `in batch ${row.batch} (pending)`
+      : row.stage === "final" ? `final (batch ${row.batch})` : "posted (pending)";
+    console.log(`  #${row.l2Seq} ${value} uQOR ${stage}`);
+  }
+  for (const { i, post, txDidNotExecute } of unbound) {
+    if (!txDidNotExecute) continue;
+    const original = payments.get(bytesToHex(post.txHash));
+    const seq = entries[i + 1].seq;
+    if (original !== undefined && original < seq) console.log(`  #${seq} duplicate of #${original}`);
+  }
+  const status = final >= amount ? "closed" : final > 0n ? "partial" : "open";
+  const due = final < amount ? amount - final : 0n;
+  const overpaid = final > amount ? `, ${final - amount} uQOR overpaid` : "";
+  console.log(`  ${status}: ${final} of ${amount} uQOR final, ${pending} uQOR pending, ${due} uQOR due${overpaid}`);
 }
 
 /** camt.054 for the reconciled rows: one notification per user account, written to evidence/ or stdout. */
@@ -610,6 +650,14 @@ const cmds = {
   // The auditor opens every sealed instruction in the inbox and reconciles it with its L2 tx.
   // --iso20022 [file|-]: the same rows as an ISO 20022 camt.054 notification per user account.
   async audit(...args) {
+    if (args[0] === "--invoice") {
+      const [, ref, who, qorDue] = args;
+      if (args.length !== 4) throw new Error("usage: bergwacht audit --invoice <RF> <payee> <QOR>");
+      if (!rfValid(ref)) throw new Error("invoice reference must be a valid ISO 11649 RF");
+      const payee = USERS.includes(who) ? bytesToHex(l2Keys(who).accountId) : who.toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(payee)) throw new Error("payee must be ana, ben, or a hex L2 account ID");
+      return auditRows(0, undefined, undefined, { ref: rfCompact(ref), payee, amount: parseQor(qorDue) });
+    }
     const { range: [fromArg, toArg], iso: xmlOut } = auditArgs(args);
     const say = console.log;
     if (xmlOut === "-") console.log = (...a) => console.error(...a); // stdout carries the XML only
@@ -1126,6 +1174,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     peek                         the inbox as the public sees it
     audit [--iso20022 [file|-]]  the auditor opens and reconciles every sealed instruction;
                                  --iso20022 writes camt.054 XML (evidence/ or stdout with -)
+    audit --invoice <RF> <payee> <QOR>  reconcile one invoice against final L2 transfers
   watchtower
     watch [--once]               re-execute every batch, prove fraud, check sealed coverage
     board [--max-posts N]        re-execute every based rollup on the testnet (evidence/network-board.json)

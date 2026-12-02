@@ -157,6 +157,10 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   `ownerChecked: false`.
 - **Replay:** Mallory re-posts Ana's already-paid transaction later with her own instruction. The
   copy does not execute (nonce used), so it binds to nothing and is not counted as a payment.
+  Invoice reconciliation reports the duplicate when it can match the L2 hash to a known
+  payment for that RF and recipient. It credits only verified transfers that executed in the
+  full replay and whose L2 inbox entries are covered by final batches. A posted transfer or one
+  in an open challenge window remains pending.
 - **Front-running:** Mallory copies Ana's L2 transaction from the mempool and lands it first with
   her own instruction. Her pair fails rule 7; Ana's later pair fails rule 6. The money moves exactly
   as Ana signed, nobody's annotation is accepted, and the watchtower reports a payment with no valid

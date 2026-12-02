@@ -46,7 +46,7 @@ function mod97(s) {
 }
 
 const RF_SHAPE = /^RF[0-9]{2}[A-Z0-9]{1,21}$/;
-const rfCompact = (ref) => String(ref ?? "").replace(/\s+/g, "").toUpperCase();
+export const rfCompact = (ref) => String(ref ?? "").replace(/\s+/g, "").toUpperCase();
 
 /**
  * ISO 11649: "RF" + 2 check digits (02–98) + 1–21 letters/digits; body + "RF" + check digits ≡ 1
