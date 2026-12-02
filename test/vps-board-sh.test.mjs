@@ -14,7 +14,7 @@ const sh = (cmd, cwd) => spawnSync("bash", ["-c", cmd], { cwd, encoding: "utf8" 
 
 test("#228 board.sh: exit 0, snapshot published, the clone's committed board restored", () => {
   const home = mkdtempSync(path.join(os.tmpdir(), "bw-board-"));
-  const app = path.join(home, "app");
+  const app = path.join(home, "it's app"); // a quote in the path must not break the trap
   mkdirSync(path.join(app, "evidence"), { recursive: true });
   mkdirSync(path.join(app, "bin"));
   writeFileSync(path.join(app, "evidence/network-board.json"), '{"committed":true}\n');
@@ -23,7 +23,7 @@ test("#228 board.sh: exit 0, snapshot published, the clone's committed board res
     'import { writeFileSync } from "node:fs";\nwriteFileSync("evidence/network-board.json", JSON.stringify({ fresh: true }) + "\\n");\n');
   assert.equal(sh("git init -q && git add -A && git -c user.email=t@t -c user.name=t commit -qm init", app).status, 0);
   const r = spawnSync("bash", [path.join(ROOT, "deploy/vps/board.sh")], {
-    encoding: "utf8", env: { ...process.env, HOME: home, BERGWACHT_APP: app },
+    encoding: "utf8", env: { PATH: process.env.PATH, HOME: home, BERGWACHT_APP: app },
   });
   assert.equal(r.status, 0, r.stderr);
   assert.doesNotMatch(r.stderr, /unbound variable/);
