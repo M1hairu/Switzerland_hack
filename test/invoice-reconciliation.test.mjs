@@ -41,7 +41,7 @@ function setup(t, pairs) {
   const entries = [
     { poster, payload: encodeLink({ ...network, poster, ...ana }) },
     { poster: "deposit:qor1anafixture", payload: encodeQledgerDeposit(ana.accountId, 20_000_000_000_000_000n) },
-    ...pairs.flatMap(([post, payload], i) => [post, payload].map((p) => ({ poster, payload: p, txHash: String(i + 1).padStart(64, "0") }))),
+    ...pairs.flatMap((payloads, i) => payloads.map((payload) => ({ poster, payload, txHash: String(i + 1).padStart(64, "0") }))),
   ].map((e, i) => ({ ...e, height: 1n, seq: i + 1 }));
   const head = entries.length;
   const acc = bytesToHex(qledgerAccumulate({ ...network, from: 0n, accFrom: EMPTY_INBOX_ACC, entries }));
@@ -51,7 +51,7 @@ function setup(t, pairs) {
   writeFileSync(path.join(dir, "auditor.json"), JSON.stringify({ address: auditor, kemSeed }));
   writeFileSync(path.join(dir, "ben.json"), JSON.stringify({ l2Seed: benSeed, kemSeed }));
 
-  return (batches, amount, ref = rf) => {
+  return (batches, amount, ref = rf, payee = "ben") => {
     const file = path.join(dir, "chain.json.gz");
     const api = "/qorechain/rdk/v1";
     save(file, {
@@ -61,7 +61,7 @@ function setup(t, pairs) {
       [`${api}/batch/${rollupId}/${batches.length}`]: { status: 404, body: { code: 5, message: "batch not found" } },
     });
     const run = spawnSync(process.execPath, [
-      "--import", "./test/fixtures/web-verify/fetch-fixture.mjs", "bin/bergwacht.mjs", "audit", "--invoice", ref, "ben", amount,
+      "--import", "./test/fixtures/web-verify/fetch-fixture.mjs", "bin/bergwacht.mjs", "audit", "--invoice", ref, payee, amount,
     ], {
       cwd: ROOT, encoding: "utf8", timeout: 15000,
       env: { ...process.env, NO_COLOR: "1", FIXTURE_FILE: file, FIXTURE_RECORD: "", BERGWACHT_DIR: dir, BERGWACHT_ROLLUP: rollupId },
@@ -83,14 +83,18 @@ test("audit credits a partial invoice in exact uQOR for the matching RF and L2 p
   ]);
   assert.match(run([batch(0, 0, 8)], "9007199254.740995", "rf73 inv2 0260 042"),
     /partial: 9007199254740993 of 9007199254740995 uQOR final, 0 uQOR pending, 2 uQOR due/);
+  const runSelfTransfer = setup(t, [pair(0, 3n, ana.accountId)]);
+  assert.match(runSelfTransfer([batch(0, 0, 4)], "0.000003", rf, bytesToHex(ana.accountId)),
+    /open: 0 of 3 uQOR final, 0 uQOR pending, 3 uQOR due/);
 });
 
 test("audit reports a replayed transaction as a duplicate and credits it once", (t) => {
   const payment = pair(0, 3n);
-  const run = setup(t, [payment, payment]);
-  const out = run([batch(0, 0, 6)], "0.000006");
+  const run = setup(t, [payment, payment, [payment[1]]]);
+  const out = run([batch(0, 0, 7)], "0.000006");
   assert.match(out, /partial: 3 of 6 uQOR final, 0 uQOR pending, 3 uQOR due/);
   assert.match(out, /#6 duplicate of #4/);
+  assert.match(out, /#7 duplicate of #4/);
 });
 
 test("audit closes after both equal installments reach final covering batches", (t) => {
