@@ -538,6 +538,10 @@
             "additionalContext": "withdrawalsRootMatches and fraud proofs compare SHAKE-256 roots"
           },
           {
+            "location": "src/stream-observer.mjs",
+            "additionalContext": "withdrawalsRootMatches compares the SHAKE-256 withdrawals root in the streaming observer"
+          },
+          {
             "location": "src/fraud-drill.mjs",
             "additionalContext": "offline fraud drill roots and proofs"
           },
