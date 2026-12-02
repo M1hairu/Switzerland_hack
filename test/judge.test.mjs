@@ -77,3 +77,27 @@ test("exit code: 0 clean, 1 on FAIL, 3 when a chain check was skipped offline", 
   assert.match(summarize([{ kind: "chain", pass: true, skipped: true }]), /NOT VERIFIED/);
   assert.doesNotMatch(summarize([ok]), /NOT VERIFIED/);
 });
+
+test("summary prints the exit code the process will really use", () => {
+  const skip = { kind: "chain", pass: true, skipped: true };
+  const clean = summarize([skip, { kind: "file", pass: true }]);
+  assert.match(clean, /\(exit 3\)/);
+  const failing = [skip, { kind: "chain", pass: false }];
+  const s = summarize(failing);
+  assert.equal(exitCode(failing), 1);
+  assert.doesNotMatch(s, /exit 3/);
+  assert.match(s, /\(exit 1\)/);
+  assert.doesNotMatch(summarize([{ kind: "chain", pass: true }]), /exit 3/);
+});
+
+test("a chain check that failed only because the transport failed counts as skipped, not FAIL", async () => {
+  const { transportSkip } = await import("../src/judge-checks.mjs");
+  const failed = { kind: "chain", pass: false, detail: "fetch failed" };
+  const s = transportSkip(failed, true);
+  assert.equal(s.pass, true);
+  assert.equal(s.skipped, true);
+  assert.deepEqual(transportSkip(failed, false), failed);
+  const file = { kind: "file", pass: false, detail: "x" };
+  assert.deepEqual(transportSkip(file, true), file);
+  assert.equal(exitCode([s]), 3);
+});

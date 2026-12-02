@@ -10,6 +10,7 @@ import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import { bytesToHex, hexToBytes } from "@qorechain/rdk";
 import { CHAIN, DIR, rest, ensureDir } from "./lib.mjs";
+import { queryRollupId } from "./check-status.mjs";
 import { postsFromTx, depositsFromTx, txHeight, checkedRange, accAt as accAtOn } from "./inbox-read.mjs";
 
 class InboxIndex {
@@ -71,12 +72,14 @@ class InboxIndex {
 
 const indexes = new Map();
 const index = (id) => {
+  if (!queryRollupId(id)) throw new Error(`bad rollup id: ${JSON.stringify(id)}`);
   if (!indexes.has(id)) indexes.set(id, new InboxIndex(id));
   return indexes.get(id);
 };
 
 /** The inbox accumulator right after post `seq` (0 = before any post). */
 export async function accAt(rollupId, seq) {
+  if (!queryRollupId(rollupId)) throw new Error(`bad rollup id: ${JSON.stringify(rollupId)}`);
   return accAtOn(rest, rollupId, seq);
 }
 

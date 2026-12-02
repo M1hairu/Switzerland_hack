@@ -83,3 +83,24 @@ export function batchCounts(rows) {
   }
   return { final, pending, rejected };
 }
+
+/**
+ * `batchHistory` memoised by a signature the caller derives from state it has already fetched (the
+ * batch listing and the inbox's consumed sequence). The history only grows when a batch is
+ * submitted or rejected, and either changes that signature, so an unchanged one reuses the answer.
+ * A failed fetch is never kept.
+ */
+export function cachedHistory(rest, rollupId) {
+  let sig, pending;
+  return (signature) => {
+    if (pending && sig === signature) return pending;
+    sig = signature;
+    const p = (pending = batchHistory(rest, rollupId));
+    p.catch(() => { if (pending === p) { pending = null; sig = undefined; } });
+    return p;
+  };
+}
+
+/** What invalidates the cached history: the inbox's consumed sequence and every listed batch's index, submission height and status. */
+export const historySignature = (consumedSequence, batches) =>
+  `${consumedSequence}|${batches.map((b) => `${b.batchIndex}@${b.submittedAt}:${b.status}`).join(",")}`;
