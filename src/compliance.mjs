@@ -11,6 +11,9 @@
 // below is in *sealed* bytes, i.e. after JSON escaping, so the worst case is known and tested:
 // memo 280 + ref 35 + Travel Rule at its limits still fits (test/compliance.test.mjs).
 
+import { decodeQledgerTx } from "@qorechain/rdk";
+import { senderOf } from "./replay.mjs";
+
 export const MEMO_MAX = 280;
 export const REF_MAX = 35; // ISO 20022 EndToEndId is Max35Text
 export const NAME_MAX = 35; // each name part of a natural person
@@ -46,7 +49,7 @@ function mod97(s) {
 }
 
 const RF_SHAPE = /^RF[0-9]{2}[A-Z0-9]{1,21}$/;
-const rfCompact = (ref) => String(ref ?? "").replace(/\s+/g, "").toUpperCase();
+export const rfCompact = (ref) => String(ref ?? "").replace(/\s+/g, "").toUpperCase();
 
 /**
  * ISO 11649: "RF" + 2 check digits (02–98) + 1–21 letters/digits; body + "RF" + check digits ≡ 1
@@ -59,6 +62,12 @@ export function rfValid(ref) {
   const cd = Number(r.slice(2, 4));
   if (cd < 2 || cd > 98) return false;
   return mod97(r.slice(4) + r.slice(0, 4)) === 1;
+}
+
+/** Match a verified transfer from another L2 account to the invoice's RF and recipient. */
+export function matchesInvoice(row, { ref, payee }, txBytes) {
+  return row.valid && row.kind === "transfer" && rfCompact(row.ref) === ref &&
+    row.to === payee && senderOf(decodeQledgerTx(txBytes)) !== payee;
 }
 
 /** An RF creditor reference for an invoice number: its letters and digits, upper-cased, checked. */
