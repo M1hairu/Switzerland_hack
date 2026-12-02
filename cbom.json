@@ -146,6 +146,10 @@
           {
             "location": "src/verdict-sign.mjs",
             "additionalContext": "ml_dsa44.sign/verify on a watchtower verdict file (domain bergwacht-verdict-v1)"
+          },
+          {
+            "location": "src/l2-session.mjs",
+            "additionalContext": "account key signs a session grant; verify checks the signature until expiry"
           }
         ]
       },
@@ -425,6 +429,10 @@
           {
             "location": "src/evidence-manifest.mjs",
             "additionalContext": "sha256 of each file in a directory, so a changed byte fails the manifest check"
+          },
+          {
+            "location": "src/l2-session.mjs",
+            "additionalContext": "SHA-256 of the session-grant payload; qledgerAccountId binds the account key"
           }
         ]
       },
