@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One command for judges: the six Protocol Builders requirements, each labelled chain or file.
+// One command for judges: the six Protocol Builders requirements plus row 7 (hybrid-signed batches), each labelled chain or file.
 // No key required for the chain reads; local evidence files and THREAT_MODEL.md are cross-checked.
 // Each check is tagged "chain" (read from the chain) or "file" (local files only). File checks print
 // "file present", never PASS (rows 4 and 6 read the chain since #207). Exit 0 clean, 1 if a check FAILs,
@@ -18,7 +18,7 @@ import { entriesBetween } from "../src/inbox.mjs";
 import { flipOneDigit } from "../src/verify-core.mjs";
 import { verifyReceiptDurable } from "../src/receipt.mjs";
 import { watchTransport, nodeAnswers } from "../src/check-status.mjs";
-import { checkFinalAnchors, CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
+import { checkFinalAnchors, CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx, checkRejections, parseOnchain, pickRows, checkTxRows, checkHybridSigned } from "../src/judge-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -187,6 +187,14 @@ await check("6. Threat model", "THREAT_MODEL.md", async () => {
   const r = await checkTxRows({ rows: picked, accounts, base: rdk.network.endpoints.rest });
   if (r.skipped) return { skipped: true, detail: "ONCHAIN.md txs not read" };
   return `THREAT_MODEL.md names the required terms; ${r.checked} ONCHAIN.md txs: code 0 and signed by the named account (${picked.map((p) => `${p.role} ${p.hash.slice(0, 6)}`).join(", ")})`;
+});
+
+await check("7. Hybrid-signed batches", "chain: every MsgSubmitBatch tx", async () => {
+  must(id, "no rollup id to read batch submissions for");
+  const onchainMd = path.join(EVIDENCE, "ONCHAIN.md");
+  const accounts = existsSync(onchainMd) ? parseOnchain(readFileSync(onchainMd, "utf8")).accounts : {};
+  const roles = Object.fromEntries(["operator", "watcher"].filter((r) => accounts[r]).map((r) => [accounts[r], r]));
+  return checkHybridSigned({ rest, rollupId: id, roles });
 });
 
 const failed = results.filter((r) => !r.pass);
