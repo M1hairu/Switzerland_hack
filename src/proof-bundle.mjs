@@ -27,7 +27,9 @@
 // for the rollup's creator. Without those two reads a self-consistent bundle can rewrite a batch's
 // history around the genuine anchor (e.g. zero posts, prevStateRoot = stateRoot, no withdrawals).
 // checkBundleOnChain does the two reads (CHAIN_CHECKS); src/verify-core.mjs runs it after the
-// offline checks and never shows a plain VALID without it.
+// offline checks and never shows a plain VALID without it. A pruned batch record (404, but the
+// anchor at that height still carries the state root) leaves the claim NOT CHECKED. Offline,
+// batch 0 must start from genesis (empty-ledger prevStateRoot, inbox start 0).
 // This is re-execution, not a succinct proof: the verifier redoes the batch's work.
 
 import {
@@ -58,6 +60,7 @@ export const CHAIN_CHECKS = [
 ];
 
 const enc = new TextEncoder();
+const EMPTY_ROOT = bytesToHex(new QledgerLedger().root());
 const hashHex = (s) => bytesToHex(sha256(enc.encode(s)));
 const HEX64 = /^[0-9a-f]{64}$/;
 const lowerHex = (h) => (h instanceof Uint8Array ? bytesToHex(h) : String(h ?? "")).replace(/^0x/i, "").toLowerCase();
@@ -190,6 +193,9 @@ export function verifyProofBundle(bundle) {
       if (lowerHex(claim[k]) !== lowerHex(bundle.roots[k])) return fail("rootChain", `the header's ${k} is not the batch claim's`);
     }
     if (!HEX64.test(lowerHex(claim.prevStateRoot)) || !HEX64.test(lowerHex(claim.stateRoot))) return fail("rootChain", "prevStateRoot and stateRoot must be 32-byte hex");
+    if (bundle.batchIndex === 0 && (lowerHex(claim.prevStateRoot) !== EMPTY_ROOT || Number(claim.inboxStart) !== 0)) {
+      return fail("rootChain", "batch 0 starts from genesis: its prevStateRoot must be the empty-ledger root and its inbox must start at 0");
+    }
     const pre = ledgerOf(p["pre-state.json"].accounts);
     if (bytesToHex(pre.root()) !== lowerHex(claim.prevStateRoot)) {
       return fail("rootChain", `the pre-state hashes to ${bytesToHex(pre.root())}, not to the claim's prevStateRoot ${claim.prevStateRoot}`);
@@ -254,8 +260,10 @@ const CLAIM_FIELDS = [
  * the rollup creator's registered ML-DSA-87 key must equal the bundled anchor key. Call it on a
  * bundle that passed verifyProofBundle. `rest` is the RDK RestClient (getBatch, getRollup,
  * getPqcAccount); `chainId` is the chain that client reads.
- * @returns {Promise<{ checks: {chainClaim?: boolean, chainKey?: boolean}, reason?: string, unreachable?: true, error?: string }>}
+ * @returns {Promise<{ checks: {chainClaim?: boolean, chainKey?: boolean}, reason?: string, unreachable?: true, pruned?: true, error?: string }>}
  * `unreachable`: a read failed for another reason than "not found"; nothing was decided.
+ * `pruned`: getBatch is 404 but an anchor at layer height = batchIndex carries the claimed state
+ * root, so the record was pruned after finalization; chainClaim is left unset (not checked).
  */
 export async function checkBundleOnChain(bundle, rest, { chainId } = {}) {
   const checks = {};
@@ -267,7 +275,7 @@ export async function checkBundleOnChain(bundle, rest, { chainId } = {}) {
   } catch {
     return { checks: { chainClaim: false, chainKey: false }, reason: "the bundle's parts are unreadable" };
   }
-  let batch, rollup, account;
+  let batch, rollup, account, anchors;
   try {
     try {
       batch = await rest.getBatch(bundle.rollupId, bundle.batchIndex);
@@ -277,16 +285,26 @@ export async function checkBundleOnChain(bundle, rest, { chainId } = {}) {
     }
     rollup = await rest.getRollup(bundle.rollupId);
     account = await rest.getPqcAccount(rollup.creator);
+    // 404: never submitted, or pruned after finalized_batch_retention_blocks. Anchors are kept.
+    if (!batch) anchors = await rest.getAnchors(anchor.receipt?.layerId ?? bundle.rollupId);
   } catch (err) {
     return { checks: {}, unreachable: true, error: String(err?.message ?? err), reason: `could not read QoreChain: ${err?.message ?? err}` };
   }
 
+  let pruned = false;
   if (chainId !== bundle.chainId) {
     checks.chainClaim = false;
     reasons.push(`the bundle is for chain ${bundle.chainId}, the endpoint serves ${chainId}`);
   } else if (!batch) {
-    checks.chainClaim = false;
-    reasons.push(`the chain has no batch ${bundle.batchIndex} of ${bundle.rollupId} (never submitted, or its record was pruned)`);
+    const a = (anchors ?? []).find((x) => Number(x.layerHeight) === Number(bundle.batchIndex));
+    if (a && lowerHex(a.stateRoot) === lowerHex(claim.stateRoot)) {
+      // pruned: the chain still anchors this stateRoot, but prevStateRoot, range, dataHash and
+      // withdrawalsRoot can no longer be compared. chainClaim stays unset (NOT CHECKED), never VALID.
+      pruned = true;
+    } else {
+      checks.chainClaim = false;
+      reasons.push(`the chain has no batch ${bundle.batchIndex} of ${bundle.rollupId} and no anchor of this state root at that height`);
+    }
   } else {
     const off = CLAIM_FIELDS.filter(([k, norm]) => norm(batch[k]) !== norm(claim[k])).map(([k]) => k);
     if (batch.status !== "finalized") off.push(`status (${batch.status})`);
@@ -297,5 +315,8 @@ export async function checkBundleOnChain(bundle, rest, { chainId } = {}) {
   const chainKey = lowerHex(account?.publicKey);
   checks.chainKey = chainKey !== "" && chainKey === lowerHex(anchor.creatorPublicKey) && anchor.receipt?.creator === rollup.creator;
   if (!checks.chainKey) reasons.push(`the bundled anchor key is not the ML-DSA-87 key the chain registered for the rollup's creator ${rollup.creator}`);
-  return reasons.length ? { checks, reason: reasons.join("; ") } : { checks };
+  if (reasons.length) return { checks, reason: reasons.join("; ") };
+  return pruned
+    ? { checks, pruned: true, reason: `chain claim NOT CHECKED: batch ${bundle.batchIndex}'s record was pruned; the chain's anchor still has its state root, but prevStateRoot, inbox range, dataHash and withdrawalsRoot can no longer be compared` }
+    : { checks };
 }

@@ -109,8 +109,11 @@ This document lists what we protect, against whom, how, and what we do **not** p
   with status final; `getRollup` → `getPqcAccount` must equal the bundled key). If the chain cannot
   be read, the result is "offline checks passed, chain NOT CHECKED", not VALID.
   **Residual:** the comparison is only as honest as the node that answers it (see the endpoint
-  warnings above), and a batch whose record the chain has pruned can no longer be compared, so it
-  is refused. A rewritten manifest is caught only by the later checks, not by the hashes
+  warnings above). A batch whose record the chain has pruned (404, but the chain still anchors
+  its state root at that height) is shown as chain claim NOT CHECKED, never VALID; a 404 with no
+  such anchor is refused. Offline, batch 0 must start from genesis (empty-ledger `prevStateRoot`,
+  inbox start 0), so the empty-history forgery of batch 0 fails even after its record is pruned.
+  A rewritten manifest is caught only by the later checks, not by the hashes
   themselves; the manifest is not signed. The bundle is plain re-execution: the verifier redoes
   the batch's work, there is no succinct or zero-knowledge proof.
 

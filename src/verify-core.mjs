@@ -262,6 +262,9 @@ export async function verifyBundle(bundle, opts = {}) {
   const { client, reads } = chainClient(opts);
   const c = await checkBundleOnChain(bundle, client.rest, { chainId: client.network.chainId });
   const checks = { ...v.checks, ...c.checks };
+  if (c.pruned) {
+    return { kind: "bundle", valid: false, verdict: "offline-only", checks, reads, reexec: v.reexec, rows: rowsOf(checks), title, reason: c.reason };
+  }
   if (c.unreachable) {
     return {
       kind: "bundle", valid: false, verdict: "offline-only", checks, reads, reexec: v.reexec, rows: rowsOf(checks), title,
