@@ -1,0 +1,345 @@
+{
+  "at": "2026-12-02T21:49:59.530Z",
+  "height": 11169487,
+  "rollupsListed": 26,
+  "rollupsCovered": 16,
+  "total": 4861,
+  "reproduced": 616,
+  "divergent": 0,
+  "unchecked": 4245,
+  "reasons": {
+    "not qledger-v1 (unknown)": 20,
+    "history pruned by the node: cannot re-execute from genesis": 282,
+    "run budget exhausted: the replay of this rollup did not complete": 3943
+  },
+  "rollups": [
+    {
+      "rollup": "net-01",
+      "idHash": "17c5d1d49c01f523ab7d395f12e8ab132f892d50dcde67614631e0fb7854d9ae",
+      "total": 4,
+      "reproduced": 4,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167247
+    },
+    {
+      "rollup": "net-02",
+      "idHash": "62a494505c095b0be85e303be878af24844f65f3117e4d60a8bdb2e385b01048",
+      "total": 0,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167246
+    },
+    {
+      "rollup": "bergwacht-1",
+      "idHash": "60e57914d0f68c8a8a922ec6ab63ae60d7f183e6922042bf4a9f8712c3f376db",
+      "total": 13,
+      "reproduced": 13,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167253
+    },
+    {
+      "rollup": "net-03",
+      "idHash": "6059dc12c9bc60e67f8ac3c1527018331362490930ce34ff33177aef7d788e53",
+      "total": 85,
+      "reproduced": 85,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167318
+    },
+    {
+      "rollup": "net-04",
+      "idHash": "69a8c6c42a121ce2042f3c69192ba2bf127def7c6d6094920db6fe74edd5abfc",
+      "total": 12,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 12,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 11,
+          "reason": "not qledger-v1 (unknown)"
+        }
+      ],
+      "replayedAtHeight": 11167246
+    },
+    {
+      "rollup": "net-05",
+      "idHash": "d7309912b4d253db05685d1590b8c5ae6a1ddef520a214561c6f65f1ae20aa04",
+      "total": 8,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 8,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 7,
+          "reason": "not qledger-v1 (unknown)"
+        }
+      ],
+      "replayedAtHeight": 11167246
+    },
+    {
+      "rollup": "net-06",
+      "idHash": "d41f70640d1432c098f61b378df80db19104423533dabd0622b48622648ad51e",
+      "total": 6,
+      "reproduced": 6,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167248
+    },
+    {
+      "rollup": "net-07",
+      "idHash": "2f66cb69d3c134c409235b3bb704f6bfcc54a96d504903b18d693d0f9df263f1",
+      "total": 2,
+      "reproduced": 2,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167247
+    },
+    {
+      "rollup": "net-08",
+      "idHash": "7f133add57b4b9f33cc96ae070e581896a8e50677342197fc5ce5fbf8ce7d02e",
+      "total": 3,
+      "reproduced": 3,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167248,
+      "rejected": 1
+    },
+    {
+      "rollup": "net-09",
+      "idHash": "0a2260813a9120b29b2c9086ee2d7f02cc50f083f41321f75266a3650c569291",
+      "total": 143,
+      "reproduced": 143,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167375
+    },
+    {
+      "rollup": "net-10",
+      "idHash": "036ca9090522c4b3b33afe3a25dfd4af675265be70435cd797dc5e16b18c0a54",
+      "total": 5,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 5,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 4,
+          "reason": "history pruned by the node: cannot re-execute from genesis"
+        }
+      ],
+      "replayedAtHeight": 11167247
+    },
+    {
+      "rollup": "net-11",
+      "idHash": "b5a22f4f847aab23f4810ff8279a05940f3364c0ffb1b8572f0d2f593f6a8b4f",
+      "total": 1,
+      "reproduced": 1,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167248,
+      "rejected": 1
+    },
+    {
+      "rollup": "net-12",
+      "idHash": "7b25d9cd9c8f0a592603f2f27d6315c495ebcb6caa64cff394ecbf8487198cd5",
+      "total": 1,
+      "reproduced": 1,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167248,
+      "rejected": 1
+    },
+    {
+      "rollup": "net-13",
+      "idHash": "806a10bffc714cfb16ff02e21e5e8e750d5a8d3d7d93702935889ae99bab5af2",
+      "total": 4,
+      "reproduced": 4,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167251,
+      "rejected": 1
+    },
+    {
+      "rollup": "net-14",
+      "idHash": "6f46c64e23a15535b36f4999dff0dff681ffc96f79dedbe0691eaaa0a8703203",
+      "total": 7,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 7,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 6,
+          "reason": "history pruned by the node: cannot re-execute from genesis"
+        }
+      ],
+      "replayedAtHeight": 11167249
+    },
+    {
+      "rollup": "net-15",
+      "idHash": "0fe555aa7b4dbd10ff88501dfb00f4c86259d0933a8b9db36a91ecf8d296e421",
+      "total": 23,
+      "reproduced": 23,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167267
+    },
+    {
+      "rollup": "net-16",
+      "idHash": "8d693857c1c02a82fcfc98a75f9278e3c5632be0e0289e88072aa1c122867a1b",
+      "total": 3943,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 3943,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 3942,
+          "reason": "run budget exhausted: the replay of this rollup did not complete"
+        }
+      ],
+      "replayedAtHeight": 11169494
+    },
+    {
+      "rollup": "setoff-1",
+      "idHash": "f0f3b5a8da13a1263183afa0a28405b3ca9b122a552488220e4214aedbf485a1",
+      "total": 161,
+      "reproduced": 161,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167384
+    },
+    {
+      "rollup": "net-17",
+      "idHash": "a180852481967f3cad4ab75c051c12ebb14ce764cd18204958327adb74d06a22",
+      "total": 41,
+      "reproduced": 41,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167296
+    },
+    {
+      "rollup": "net-18",
+      "idHash": "b031fa93f8e7f3d959a74784e4ba913def7bc6119e2ba4b4b6fb2a2033d0c88e",
+      "total": 14,
+      "reproduced": 14,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167262
+    },
+    {
+      "rollup": "net-19",
+      "idHash": "f66e3b57da7be46d0d4782a53fe5af923983147756d2074c6bc07c772013a524",
+      "total": 113,
+      "reproduced": 113,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167353
+    },
+    {
+      "rollup": "net-20",
+      "idHash": "6b175dfa82cd8d9762046e29474bada4a9eff032ea1a415e6e9d149e367e0f18",
+      "total": 8,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 8,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 7,
+          "reason": "history pruned by the node: cannot re-execute from genesis"
+        }
+      ],
+      "replayedAtHeight": 11167265
+    },
+    {
+      "rollup": "net-21",
+      "idHash": "6778ed7d0fa333a0625dcca2f3166249f7893c7aea3d93f94d10aa1537c6e008",
+      "total": 2,
+      "reproduced": 2,
+      "divergent": 0,
+      "unchecked": 0,
+      "ranges": [],
+      "replayedAtHeight": 11167268
+    },
+    {
+      "rollup": "net-22",
+      "idHash": "1e41d8a1645f7a57c1955933adbf50454bb4db4b36b6cc701bdd06b6c3c60813",
+      "total": 37,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 37,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 36,
+          "reason": "history pruned by the node: cannot re-execute from genesis"
+        }
+      ],
+      "replayedAtHeight": 11167270
+    },
+    {
+      "rollup": "net-23",
+      "idHash": "1c9ec6e0c1bee4be9eeff51fcd065b17102ffe340091c4f1f9931b969614a001",
+      "total": 65,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 65,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 64,
+          "reason": "history pruned by the node: cannot re-execute from genesis"
+        }
+      ],
+      "replayedAtHeight": 11167271
+    },
+    {
+      "rollup": "net-24",
+      "idHash": "bdd9f536de8ceebfd2821c377fcd41cd0f1255b5a3a850dc016cce37078ca5f8",
+      "total": 160,
+      "reproduced": 0,
+      "divergent": 0,
+      "unchecked": 160,
+      "ranges": [
+        {
+          "from": 0,
+          "to": 159,
+          "reason": "history pruned by the node: cannot re-execute from genesis"
+        }
+      ],
+      "replayedAtHeight": 11167272
+    }
+  ],
+  "reconciled": true,
+  "scope": "active rollups on the testnet; total counts non-rejected batches (rejected ones are listed per rollup); reproduced = inbox range hash and state root both match",
+  "command": "node bin/bergwacht.mjs board --coverage --jobs 8 --cache <dir>, then the same command with --minutes -1 (budget already spent: rollups without a finished replay are listed unchecked with reason \"run budget exhausted\")",
+  "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch",
+  "sample": {
+    "rollup": "bergwacht-1",
+    "batch": 12,
+    "command": "node bin/bergwacht.mjs board --only bergwacht-1 --batch 12"
+  },
+  "runNote": "net-16 (3,943 batches) did not finish: two full replay attempts (~16 and ~39 min) ended without a result before the deadline, so all its batches are unchecked and none counted as reproduced. The other rollups were replayed in full by the same command; a re-run with a working net-16 replay fills it in."
+}
