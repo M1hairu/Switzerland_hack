@@ -1,0 +1,8 @@
+[Unit]
+Description=Bergwacht site: follow origin/<branch> (default main), npm ci on lockfile change, restart
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash %h/apps/bergwacht/deploy/vps/update.sh
+# A hung git fetch or npm ci must not hold the lock for ever.
+TimeoutStartSec=15min

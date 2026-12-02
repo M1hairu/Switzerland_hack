@@ -40,6 +40,17 @@ export function solvencyLine(s, fmt = String) {
 }
 
 const ROLLUP_PATH = (id) => `/qorechain/rdk/v1/rollup/${encodeURIComponent(id)}`;
+/**
+ * The rollup's escrow of user deposits: the chain's `deposit_pool`, in uqor, read raw. Not
+ * `escrow_balance`, which is the stake-side pool. Null when the node does not report it.
+ */
+export async function depositPool(rest, rollupId) {
+  const body = await rest.get(ROLLUP_PATH(rollupId));
+  const raw = body.rollup ?? body;
+  const v = raw.deposit_pool ?? raw.depositPool;
+  return v === undefined || v === null || v === "" ? null : String(v);
+}
+
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -58,10 +69,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function rollupSolvency(rest, replayer, rollupId, paidOut, { waitMs = 4000, wait = sleep } = {}) {
   const once = async (fresh) => {
     const tip = fresh || !replayer.tip ? await replayer.sync() : replayer.tip;
-    const [body, pv, paid] = await Promise.all([rest.get(ROLLUP_PATH(rollupId)), replayer.preview(), paidOut(rest, rollupId)]);
-    const raw = body.rollup ?? body;
-    const escrow = raw.deposit_pool ?? raw.depositPool;
-    if (escrow === undefined || escrow === null || escrow === "") return { unknown: true, ok: true };
+    const [escrow, pv, paid] = await Promise.all([depositPool(rest, rollupId), replayer.preview(), paidOut(rest, rollupId)]);
+    if (escrow === null) return { unknown: true, ok: true };
     const withdrawals = [...Object.values(tip.withdrawals).flat(), ...pv.withdrawals];
     return checkSolvency({ escrow, accounts: pv.ledger.accounts(), withdrawals, paid });
   };
