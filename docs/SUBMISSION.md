@@ -54,17 +54,17 @@ qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e
 
 | Address | Role | Proof (explorer) |
 |---|---|---|
-| `qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx` | operator: created `bergwacht-1`, submits anchored batches | [00EDCAED65…](https://explore.qore.network/qorechain-diana/tx/00EDCAED6514C77F6C7A1967F1B93EA558E84A46557D75E184A0BBC7E5602AD8) (MsgSend) |
-| `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x` | watcher: watchtower, escape-hatch batches, LP | [1031FDA907…](https://explore.qore.network/qorechain-diana/tx/1031FDA90703C581D0110E7383C5107F01C49E3DDA3AB7CCD2DD1F4250BAC498) (MsgSubmitBatch, batch 3) |
-| `qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4` | auditor: ML-KEM-1024 key, rotation drill | [1E37FFB9DF…](https://explore.qore.network/qorechain-diana/tx/1E37FFB9DFA1BE8C9052C23E3E2C4860C94AAE97F8708124C7C250951B7E96DB) (MsgRegisterKEMKey) |
-| `qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q` | ana: payer | [375D7F19E3…](https://explore.qore.network/qorechain-diana/tx/375D7F19E3CB67ACE15878A70EEF27931E3897E3FAD07CBFF0BEB04E1FF9F719) (MsgRegisterKEMKey) |
-| `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` | ben: payee | [00844077E8…](https://explore.qore.network/qorechain-diana/tx/00844077E8F3565A70F1829356B3A1F599F952D27F05BA10D06C8FF68FF02A16) (MsgRegisterKEMKey) |
-| `qor1gxqtj9am0xkzyjuvcweaecrdyhnjp6muwm7c6h` | EVM settler (unified with `0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C`) | [FDE04B6B8C…](https://explore.qore.network/qorechain-diana/tx/FDE04B6B8C2E1F6F8F3DE9689F81BE1B4E33E23C72B11275811C583C64F7EAA6) (MsgRegisterPQCKeyV2) |
-| `qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh` | teammate (to confirm): posts on `bergwacht-1` (shared mode) | [4E48826386…](https://explore.qore.network/qorechain-diana/tx/4E488263868EACEC504C907FE7600E463B78C591A5E6C56727D172A771EE5F6C) (MsgPostRollupData) |
-| `qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp` | teammate (to confirm): posts on `bergwacht-1` | [11E9AB4974…](https://explore.qore.network/qorechain-diana/tx/11E9AB49748E2A4F17942984C93E9FF09DBF24F4AC7F8D858375B42E84AC1D03) (MsgPostRollupData) |
-| `qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh` | teammate (to confirm): deposit into `bergwacht-1` | [ABA4A629C0…](https://explore.qore.network/qorechain-diana/tx/ABA4A629C05370B7B94078FE50CE677B5591F1E32687D66F7EC377289DEED55E) (MsgDepositToRollup) |
-| `qor1tnl4tx0tgvnr8grk8g09vs5el79jycwm3u7pcp` | teammate (to confirm): funded by `qor1ky88…` | [DD85C3EF2B…](https://explore.qore.network/qorechain-diana/tx/DD85C3EF2B15588876CDFD087FB172E91D25514977546B8C95FBE7CC07734FF5) (MsgRegisterPQCKeyV2) |
-| `qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e` | teammate (to confirm): funded by `qor1ky88…` | [A222A35203…](https://explore.qore.network/qorechain-diana/tx/A222A35203AE6ACF1B1EA9DB06B3132C250958FB40281920DD687BD671AA759C) (MsgRegisterPQCKeyV2) |
+| `qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx` | operator: created `bergwacht-1`, submits anchored batches | [00EDCAED65…](https://explore.qore.network/tx/00EDCAED6514C77F6C7A1967F1B93EA558E84A46557D75E184A0BBC7E5602AD8?network=testnet) (MsgSend) |
+| `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x` | watcher: watchtower, escape-hatch batches, LP | [1031FDA907…](https://explore.qore.network/tx/1031FDA90703C581D0110E7383C5107F01C49E3DDA3AB7CCD2DD1F4250BAC498?network=testnet) (MsgSubmitBatch, batch 3) |
+| `qor1dc5hpum3874xecpm0ueqvjttxddvakwu0wl3y4` | auditor: ML-KEM-1024 key, rotation drill | [1E37FFB9DF…](https://explore.qore.network/tx/1E37FFB9DFA1BE8C9052C23E3E2C4860C94AAE97F8708124C7C250951B7E96DB?network=testnet) (MsgRegisterKEMKey) |
+| `qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q` | ana: payer | [375D7F19E3…](https://explore.qore.network/tx/375D7F19E3CB67ACE15878A70EEF27931E3897E3FAD07CBFF0BEB04E1FF9F719?network=testnet) (MsgRegisterKEMKey) |
+| `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` | ben: payee | [00844077E8…](https://explore.qore.network/tx/00844077E8F3565A70F1829356B3A1F599F952D27F05BA10D06C8FF68FF02A16?network=testnet) (MsgRegisterKEMKey) |
+| `qor1gxqtj9am0xkzyjuvcweaecrdyhnjp6muwm7c6h` | EVM settler (unified with `0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C`) | [FDE04B6B8C…](https://explore.qore.network/tx/FDE04B6B8C2E1F6F8F3DE9689F81BE1B4E33E23C72B11275811C583C64F7EAA6?network=testnet) (MsgRegisterPQCKeyV2) |
+| `qor1axjetj549r9m490fpa0jvxfzn7jf3s64umsemh` | teammate (to confirm): posts on `bergwacht-1` (shared mode) | [4E48826386…](https://explore.qore.network/tx/4E488263868EACEC504C907FE7600E463B78C591A5E6C56727D172A771EE5F6C?network=testnet) (MsgPostRollupData) |
+| `qor12ezw6h7uha7wg7c6eec8eqfkx08lqrxlau7ucp` | teammate (to confirm): posts on `bergwacht-1` | [11E9AB4974…](https://explore.qore.network/tx/11E9AB49748E2A4F17942984C93E9FF09DBF24F4AC7F8D858375B42E84AC1D03?network=testnet) (MsgPostRollupData) |
+| `qor1ky88acuxx8sdw88ytqaahyznp6ujg0ttz29yyh` | teammate (to confirm): deposit into `bergwacht-1` | [ABA4A629C0…](https://explore.qore.network/tx/ABA4A629C05370B7B94078FE50CE677B5591F1E32687D66F7EC377289DEED55E?network=testnet) (MsgDepositToRollup) |
+| `qor1tnl4tx0tgvnr8grk8g09vs5el79jycwm3u7pcp` | teammate (to confirm): funded by `qor1ky88…` | [DD85C3EF2B…](https://explore.qore.network/tx/DD85C3EF2B15588876CDFD087FB172E91D25514977546B8C95FBE7CC07734FF5?network=testnet) (MsgRegisterPQCKeyV2) |
+| `qor1hy72nkr0f75fcy5x8tc2mnrw04k82yeefsxt6e` | teammate (to confirm): funded by `qor1ky88…` | [A222A35203…](https://explore.qore.network/tx/A222A35203AE6ACF1B1EA9DB06B3132C250958FB40281920DD687BD671AA759C?network=testnet) (MsgRegisterPQCKeyV2) |
 
 The teammate addresses come from the `bergwacht-1` inbox (posts #25–#29, heights
 11111522–11111537) and from the two transfers out of `qor1ky88…` (heights 11111481 and 11111484).

@@ -24,6 +24,6 @@ test("no published file links the 404 explorer path", () => {
 
 test("the evidence generator emits the new link form", () => {
   const h = "A".repeat(64);
-  const md = evidenceRows([{ kind: "tx", what: "x", hash: h, ts: 1 }], {}).join("\n");
+  const md = evidenceRows([{ kind: "tx", what: "x", hash: h, t: "2026-12-01T20:00:00.000Z" }], {}).join("\n");
   assert.ok(md.includes(`(https://explore.qore.network/tx/${h}?network=testnet)`), md);
 });

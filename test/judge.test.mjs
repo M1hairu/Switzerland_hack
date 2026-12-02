@@ -16,8 +16,8 @@ const txBody = ({ code = 0, messages = [{ "@type": WD, rollup_id: "bergwacht-1",
   ({ tx: { body: { messages } }, tx_response: { height: "12345", txhash: H, code } });
 const opts = (body) => ({ fetch: async () => ({ ok: true, status: 200, json: async () => body }), base: "http://x", rollupId: "bergwacht-1", index: 0 });
 
-const md = `| 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup | [1506DF0148…](https://explore.qore.network/qorechain-diana/tx/${H}) |\n` +
-  `| x | watcher withdraws #1: 0.3 QOR | [8EFB…](https://explore.qore.network/qorechain-diana/tx/${"B".repeat(64)}) |`;
+const md = `| 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup | [1506DF0148…](https://explore.qore.network/tx/${H}?network=testnet) |\n` +
+  `| x | watcher withdraws #1: 0.3 QOR | [8EFB…](https://explore.qore.network/tx/${"B".repeat(64)}?network=testnet) |`;
 
 test("every check has a kind of chain or file; 4 and 6 read the chain (#207)", () => {
   for (let i = 1; i <= 6; i++) assert.match(CHECK_KINDS[i], /^(chain|file)$/);
@@ -276,7 +276,7 @@ const ADDR = { operator: "qor1op", ana: "qor1ana", ben: "qor1ben", watcher: "qor
 const hx = (c, n) => c.repeat(64).slice(0, 64).replace(/.$/, String(n));
 const onchainMd = `| Role | Address |\n|---|---|\n${Object.entries(ADDR).map(([r, a]) => `| ${r} | \`${a}\` |`).join("\n")}\n| settler (EVM, unified) | \`qor1set\` / \`0x41\` |\n\n## Transactions\n\n| When | What | Tx |\n|---|---|---|\n` +
   [["operator → auditor 3 QOR", "A", 1], ["auditor: register key", "B", 2], ["ana pays ben 0.75 QOR", "C", 3], ["ben withdraws #0: 0.25", "D", 4], ["watcher: register key", "E", 5], ["ana links wallet", "F", 6], ["LP pays fast exit", "9", 7], ["Q-Day drill: x", "-", 0]]
-    .map(([w, c, n]) => `| 2026-12-01 | ${w} | ${n ? `[${c}…](https://explore.qore.network/qorechain-diana/tx/${hx(c, n)})` : "–"} |`).join("\n");
+    .map(([w, c, n]) => `| 2026-12-01 | ${w} | ${n ? `[${c}…](https://explore.qore.network/tx/${hx(c, n)}?network=testnet)` : "–"} |`).join("\n");
 
 test("parseOnchain maps role names to addresses and keeps rows that start with a role and carry a tx", () => {
   const p = parseOnchain(onchainMd);

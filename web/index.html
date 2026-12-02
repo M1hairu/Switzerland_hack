@@ -341,10 +341,10 @@ const nice = (s) => String(s).replace(/^(BATCH_STATUS_|ROLLUP_STATUS_|SETTLEMENT
 const CK = '<span class="ck">✓</span>', X = '<span class="x">✗</span>';
 const mono = (s) => `<span class="mono">${esc(s)}</span>`;
 const n = (k, one, many = `${one}s`) => `${esc(k)} ${Number(k) === 1 ? one : many}`;
-let explorer = "";
+let explorer = "", explorerSuffix = "";
 // A value in the generic "kind · key=value" line: long tokens shortened, no nested JSON.
 const kv = (v) => (Array.isArray(v) ? `[${v.length}]` : v && typeof v === "object" ? `(${Object.keys(v).length} fields)` : typeof v === "string" && v.length > 24 && !/\s/.test(v) ? short(v) : String(v));
-const txLink = (hash, text) => `<a href="${explorer}${esc(hash)}" target="_blank" rel="noopener">${text}</a>`;
+const txLink = (hash, text) => `<a href="${explorer}${esc(hash)}${explorerSuffix}" target="_blank" rel="noopener">${text}</a>`;
 
 function evText(e) {
   switch (e.kind) {
@@ -413,7 +413,7 @@ function batchNumber(rollupId, batch) {
 async function loadOverview() {
   const o = await (await fetch("/api/overview")).json();
   if (o.error) throw new Error(o.error);
-  explorer = o.explorer;
+  explorer = o.explorer; explorerSuffix = o.explorerSuffix || "";
   $("status").innerHTML = `<b>${esc(o.shared ? `${o.rollupId} (shared host)` : o.rollupId)}</b> on ${esc(o.chain)}, ${esc(nice(o.rollup.status))}, ${esc(nice(o.rollup.settlement))} settlement with a ${Math.round(o.rollup.window / 60)}-minute challenge window`;
   paint("s-escrow", o.rollup.escrow == null ? "unknown" : `${q(o.rollup.escrow)}<small>QOR</small>`);
   $("s-stake").textContent = `${q(o.rollup.stakePool)} QOR`;
