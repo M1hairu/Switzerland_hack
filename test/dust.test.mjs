@@ -52,3 +52,8 @@ test("a negative minimum throws before the amount is judged", () => {
   assert.throws(() => checkDust({ amountUqor: 5n, minUqor: -1n }), /negative/);
   assert.throws(() => checkDust({ amountUqor: -10n, minUqor: -1n }), /negative/);
 });
+
+test("a missing or non-bigint amount throws instead of passing", () => {
+  assert.throws(() => checkDust({}), /bigint/);
+  assert.throws(() => checkDust({ amountUqor: 1000 }), /bigint/);
+});
