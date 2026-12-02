@@ -67,7 +67,7 @@ test("SUBMISSION opens with the pitch and states the network board snapshot it q
   assert.ok(flat.includes(`${fraud} fraud`), `${fraud} fraud found`);
 });
 
-test("the Qorva board excerpt is dated and README quotes it; README credits Wicketgate's challengers", () => {
+test("the Qorva board excerpt is dated and README quotes it", () => {
   const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
   assert.match(ev.fetched_at_utc, /^2026-12-02T/);
   assert.equal(ev.rollup.rollupId, "bergwacht-1");
@@ -76,7 +76,6 @@ test("the Qorva board excerpt is dated and README quotes it; README credits Wick
   const readme = read("README.md");
   assert.ok(readme.includes(`${ev.rollup.matched}/${ev.rollup.batchCount} batches reproduced`));
   assert.ok(readme.includes("evidence/qorva-board-bergwacht-1.json"));
-  assert.match(readme, /Wicketgate/);
   assert.doesNotMatch(readme, /3 of 3/);
   const submission = read("docs/SUBMISSION.md").replace(/\s+/g, " ");
   assert.ok(submission.includes(`${ev.rollup.matched}/${ev.rollup.batchCount}`), "SUBMISSION quotes the same Qorva figure");
@@ -123,4 +122,10 @@ test("README: an unanchored batch that kept an anchored root has a valid receipt
     assert.doesNotMatch(readme, /issues no settlement receipt for it/);
   }
   assert.doesNotMatch(readme, /\(\d{3,4} tests on /, "no test count that goes stale every PR");
+});
+
+test("no other team is named anywhere: the challengers are watchtowers not run by us (#301)", () => {
+  for (const f of ["README.md", "THREAT_MODEL.md", "docs/SUBMISSION.md", "evidence/ONCHAIN.md", "src/evidence.mjs", "docs/VIDEO.md"]) {
+    assert.doesNotMatch(read(f), /wicketgate|timix648/i, f);
+  }
 });
