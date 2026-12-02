@@ -212,7 +212,7 @@ that lifecycle and adds:
 | Binding rules: atomic [instruction, tx] pair + wallet↔L2 **link posts** (ML-DSA-44) + executed-only; replay and front-running tested | — |
 | Watchtower with its **own replay** (persisted, incremental), both roots checked, proof checked locally before challenging; runs on any based rollup | one manual replay of one batch |
 | Inbox index that reads each post once and checks every range against the chain's accumulator (minutes → seconds on busy rollups) | `fetchQledgerEntries` re-downloads the whole inbox per call |
-| **Disclosure ticket**: open ONE payment for a regulator, verified against the chain, no key handed over | — |
+| **Disclosure ticket**: carries the content key for ONE payment, which a regulator can verify against the chain. Recipients keep their private ML-KEM keys | — |
 | **Crypto-agility drill**: rotate the auditor's ML-KEM key; watchtower flags payments sealed to the retired key | — |
 | **Stolen-key probe** (`bw qday`): a stolen secp256k1 key gets nothing (chain refuses classical-only txs) | — |
 | Runs on our own rollup **or as an app layer on any based qledger-v1 rollup** (`bw use <id>`) | own rollup |
