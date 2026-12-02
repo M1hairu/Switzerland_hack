@@ -4,6 +4,11 @@
 // plaintext body, plus sha256(ciphertext). open() checks that hash and that the body JSON
 // canonicalizes to the stored body hash. It does not decrypt.
 //
+// Both hashes sit in the same file as the data they hash, so whoever edits the file can
+// recompute them: open() catches accidental corruption, not tampering. Against tampering,
+// compare ciphertextHash with the post hash on chain, or decrypt with the stored content key
+// (src/disclose.mjs checkTicket) and compare the body.
+//
 // The file must stay in the auditor's 0600 directory, never in evidence/. The T9 residual
 // update waits until the THREAT_MODEL editors finish: a lost archive is still a lost archive.
 
@@ -35,6 +40,7 @@ function assertAuditorDir(dir) {
  * @param {string} dir auditor directory, mode 0700. Writes `<seq>.json` at mode 0600.
  */
 export function pack({ seq, ciphertext, contentKey, body }, dir) {
+  if (!Number.isSafeInteger(seq) || seq < 0) throw new Error("seq must be a safe non-negative integer");
   assertAuditorDir(dir);
   const record = {
     type: "bergwacht-auditor-archive",
