@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdtempSync } from "node:fs";
+import os from "node:os";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { classifyCheck, statusExit, statusWord, watchTransport, trackTransport } from "../src/check-status.mjs";
+import { classifyCheck, statusExit, statusWord, watchTransport, trackTransport, queryRollupId } from "../src/check-status.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FX = path.join(ROOT, "test/fixtures/forged-186");
@@ -53,18 +55,74 @@ test("trackTransport installs the wrapper on globalThis.fetch and restores it", 
   globalThis.fetch = orig;
 });
 
-// Forgeries whose fields spell out network words. They need the chain to answer, so skip when it does not.
-import { rdk } from "../src/lib.mjs";
-const live = await fetch(`${rdk.network.endpoints.rest}/cosmos/base/tendermint/v1beta1/node_info`, { signal: AbortSignal.timeout(8000) }).then((r) => r.status < 500, () => false);
-const cli = (...a) => spawnSync(process.execPath, [path.join(ROOT, "bin/bergwacht.mjs"), ...a], { encoding: "utf8", timeout: 120000 });
-for (const [cmd, file] of [
+const BASE = "http://node.invalid";
+const NODE_INFO = "/cosmos/base/tendermint/v1beta1/node_info";
+
+test("queryRollupId: only plain ids may enter a tx-search query", () => {
+  for (const ok of ["bergwacht-1", "setoff-1", "a.b_c-2"]) assert.equal(queryRollupId(ok), true, ok);
+  for (const bad of ["x' AND", "a b", 'a"b', "a\\b", "", "timeout'--", undefined, 5]) assert.equal(queryRollupId(bad), false, String(bad));
+});
+
+test("transport failure + node_info answers: our request was the problem, not the network", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url) => (String(url).endsWith(NODE_INFO) ? res(200) : res(500));
+  try {
+    const r = await trackTransport(async () => { await globalThis.fetch(`${BASE}/cosmos/tx/v1beta1/txs?q=1`); }, { probe: `${BASE}${NODE_INFO}` });
+    assert.equal(r.transportFailed, false);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("transport failure + node_info also fails: unreachable", async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () => { throw netErr("ENOTFOUND"); };
+  try {
+    const r = await trackTransport(async () => { await globalThis.fetch(`${BASE}/x`); }, { probe: `${BASE}${NODE_INFO}` });
+    assert.equal(r.transportFailed, true);
+    globalThis.fetch = async () => res(503);
+    const r2 = await trackTransport(async () => { await globalThis.fetch(`${BASE}/x`); }, { probe: `${BASE}${NODE_INFO}` });
+    assert.equal(r2.transportFailed, true);
+  } finally { globalThis.fetch = orig; }
+});
+
+test("the inbox refuses a bad rollup id before any request", async () => {
+  const orig = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls++; return res(500); };
+  try {
+    const { entriesBetween } = await import("../src/inbox.mjs");
+    await assert.rejects(entriesBetween("x' AND", 22, 24), /rollup id/);
+    assert.equal(calls, 0);
+  } finally { globalThis.fetch = orig; }
+});
+
+// The CLI end to end with a fake fetch preloaded: no network, a temp BERGWACHT_DIR.
+const cli = (mode, ...a) => spawnSync(process.execPath, ["--import", path.join(FX, "../fake-fetch.mjs"), path.join(ROOT, "bin/bergwacht.mjs"), ...a], {
+  encoding: "utf8", timeout: 60000,
+  env: { ...process.env, FAKE_FETCH: mode, BERGWACHT_DIR: mkdtempSync(path.join(os.tmpdir(), "bw186-")) },
+});
+const CASES = [
   ["verify", "receipt-layerId-fetch-failed.json"], ["verify", "receipt-rollupId-timeout.json"],
-  ["check-ticket", "ticket-rollupId-timeout.json"], ["check-ticket", "ticket-seq-999999.json"],
-]) {
-  test(`forgery ${file} is NOT VALID, exit 2, never NOT CHECKED`, { skip: !live && "chain unreachable" }, () => {
-    const r = cli(cmd, path.join(FX, file));
+  ["check-ticket", "ticket-rollupId-timeout.json"], ["check-ticket", "ticket-seq-999999.json"], ["check-ticket", "ticket-rollupId-inject.json"],
+];
+for (const [cmd, file] of CASES) {
+  test(`${file}: node answers 404 -> NOT VALID, exit 2`, () => {
+    const r = cli("notfound", cmd, path.join(FX, file));
     assert.equal(r.status, 2, r.stdout + r.stderr);
     assert.match(r.stdout, /NOT VALID/);
-    assert.doesNotMatch(r.stdout, /NOT CHECKED/);
+  });
+  test(`${file}: node down -> NOT CHECKED, exit 3 (except ids refused before any request)`, () => {
+    const r = cli("down", cmd, path.join(FX, file));
+    if (file === "ticket-rollupId-inject.json") { assert.equal(r.status, 2); return; }
+    assert.equal(r.status, 3, r.stdout + r.stderr);
+    assert.match(r.stdout, /NOT CHECKED/);
   });
 }
+test("ticket-rollupId-inject: node answers 500 to the query but node_info is fine -> NOT VALID, exit 2", () => {
+  const r = cli("query500", "check-ticket", path.join(FX, "ticket-rollupId-inject.json"));
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+  assert.match(r.stdout, /NOT VALID/);
+});
+test("a 5xx on a legitimate-looking id while node_info is fine is also NOT VALID", () => {
+  const r = cli("query500", "check-ticket", path.join(FX, "ticket-seq-999999.json"));
+  assert.equal(r.status, 2, r.stdout + r.stderr);
+});
