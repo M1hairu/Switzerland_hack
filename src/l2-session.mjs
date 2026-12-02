@@ -1,6 +1,7 @@
 // L2 session grants. The account key (ML-DSA-44) signs under bergwacht-l2-session-v1.
 // The payload names the session public key and an expiry height. verify accepts the
-// grant only while height < expiry. A signature under any other domain is not a session.
+// grant only while height < expiry and only on the chain and rollup it names.
+// A signature under any other domain is not a session.
 // A session key cannot mint another session: authorize throws, and a signature by the
 // session key over a grant for the account key does not verify.
 // src/replay.mjs does not consume this post.
@@ -70,12 +71,15 @@ export function signSession({ chainId, rollupId, account, sessionPublicKey, expi
 }
 
 /**
- * Account-key signature over DOMAIN, and height < expiry.
+ * Account-key signature over DOMAIN, height < expiry, and the grant names this chain and rollup.
+ * @param {{chainId: string, rollupId: string}} where  the chain and rollup doing the verifying
  * @returns {boolean}
  */
-export function verify(session, height) {
+export function verify(session, height, { chainId, rollupId } = {}) {
   try {
     if (!session || session.domain !== DOMAIN) return false;
+    if (chainId === undefined || rollupId === undefined) return false;
+    if (String(session.chainId) !== String(chainId) || String(session.rollupId) !== String(rollupId)) return false;
     const expiry = BigInt(session.expiry);
     const h = BigInt(height);
     if (h < 0n) return false;
