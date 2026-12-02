@@ -24,6 +24,15 @@ function canonicalKeyHex(key) {
   return hex.toLowerCase();
 }
 
+const ML_DSA_44_PUBLIC_KEY_HEX = /^[0-9a-f]{2624}$/;
+
+/** Refuse anything but a 1312-byte ML-DSA-44 public key: a malformed key would lock the account. */
+function checkedKeyHex(key) {
+  const hex = canonicalKeyHex(key ?? "");
+  if (!ML_DSA_44_PUBLIC_KEY_HEX.test(hex)) throw new Error("new public key refused: not a 1312-byte ML-DSA-44 public key");
+  return hex;
+}
+
 function heightDecimal(height) {
   return BigInt(height);
 }
@@ -46,7 +55,7 @@ export function rotationMessage({ chainId, rollupId, accountId, newPublicKeyHex,
  * @param {Uint8Array} p.secretKey  ML-DSA-44 secret key of the current public key
  */
 export function signRotation({ chainId, rollupId, accountId, newPublicKey, height, secretKey }) {
-  const newPublicKeyHex = canonicalKeyHex(newPublicKey);
+  const newPublicKeyHex = checkedKeyHex(newPublicKey);
   const id = canonicalId(accountId);
   const h = heightDecimal(height).toString();
   const signature = ml_dsa44.sign(
@@ -79,13 +88,14 @@ export function verifyRotation(account, rotation) {
  * @param {{newPublicKeyHex: string, height: number|bigint|string, signature: Uint8Array}} rotation
  */
 export function apply(account, rotation) {
+  const newKeyHex = checkedKeyHex(rotation.newPublicKeyHex);
   const height = heightDecimal(rotation.height);
   const current = heightDecimal(account.rotationHeight);
   if (height <= current) throw new Error("rotation height refused");
   if (!verifyRotation(account, rotation)) throw new Error("rotation signature refused");
   return {
     ...account,
-    publicKey: hexToBytes(canonicalKeyHex(rotation.newPublicKeyHex)),
+    publicKey: hexToBytes(newKeyHex),
     rotationHeight: Number(height),
   };
 }
