@@ -1,0 +1,83 @@
+{
+  "what": "automated fast exit on qorechain-diana: BergwachtExitVault fronts a withdrawal before batch finality, the normal withdrawal lands after finality, one sweep repays the LP advance (#261)",
+  "rollup": "bergwacht-1",
+  "vault": "0x8049a4d8d44221b4f38dc20109fe723f479a6a15",
+  "quorum": [
+    "0x6E2970f3713faA6ce03b7F3206496B335aced9DC",
+    "0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C"
+  ],
+  "threshold": 2,
+  "lp": "0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C",
+  "feeBps": 50,
+  "payout": "0xD2D0b0a768b366e906424a0ef731B4A7FD0f6f44",
+  "exitAddress": "0xd0eAf833fd397e95F2f442f53798C1B61beA144F",
+  "exitAddressQor": "qor16r40svla89lftuh5gt6n0xxpkcd759z0l75qxs",
+  "amountUqor": "210000",
+  "batch": {
+    "index": 13,
+    "withdrawalIndex": 4,
+    "stateRoot": "d1ab8ccf0adae69a9bdf321ad813e8cfd48504428d307f6d7376b0ac6227bf48",
+    "status": "finalized",
+    "submittedTimeUnix": 1796246646,
+    "submittedAtUtc": "2026-12-02T21:24:06.000Z",
+    "finalizedAtHeight": 11170894
+  },
+  "statusWhenFronted": "submitted",
+  "times": {
+    "requested": "2026-12-02T21:23:56.701Z",
+    "attested": "2026-12-02T21:24:24.760Z",
+    "fronted": "2026-12-02T21:24:58.539Z",
+    "withdrawn": "2026-12-02T22:24:26.049Z",
+    "swept": "2026-12-02T22:25:05.140Z"
+  },
+  "txs": {
+    "vaultDeploy": "0x7401cf9a8368095fbcc800c44517724e239840998d96aa6a7ef16a77888f4f2b",
+    "reserveFund": "https://explore.qore.network/tx/9474C62F37CF5BA468A2B143A02A65212616C4B7A72BBA6EBB470D977C6A3ADC?network=testnet",
+    "l2WithdrawalRequest": "https://explore.qore.network/tx/B35140DC17D1BB720A1182FBBF5F0D190EA26A25A1A135490BC7582467A6C2FD?network=testnet",
+    "attestations": "https://explore.qore.network/tx/5595A0898EA9477F8675176E78805738A24FB00C089A409EFD312A7FC5C404D3?network=testnet",
+    "front": "0xa56a0a34cde1eb76cbf0793046b0dc4cbc5f946f32ef4eb540f9c7cba97fba1f",
+    "withdrawalExecuted": "https://explore.qore.network/tx/B8F35FCDAF989DE7A2A03E1D46C2D33559C266ED04F1CFAE681C7ADECCF4A828?network=testnet",
+    "sweep": "0xdd51f1c0c226cc8269912f3227a08b9bfbbbbc343b835a18fdf7bc0b8eecaa69"
+  },
+  "gas": {
+    "front": "3000000",
+    "sweep": "1500000"
+  },
+  "payoutPaidAtFrontWei": "208950000000000000",
+  "final": {
+    "vaultBalanceWei": "1002550000000000000",
+    "totalOwedWei": "0",
+    "owedPayoutWei": "0",
+    "exitAddressBalanceWei": "0"
+  },
+  "replay": {
+    "at": "2026-12-02T22:26:16.842Z",
+    "relayerRestartAfterFinal": {
+      "action": "batch-final",
+      "batchStatus": "finalized",
+      "payoutBalanceDeltaWei": "0"
+    },
+    "sweeperRestart": {
+      "action": "nothing-to-sweep"
+    },
+    "daemonKilledAndRestartedAfterFront": {
+      "at": "2026-12-02T21:25:54.447Z",
+      "note": "daemon killed (SIGTERM) and restarted after the front"
+    },
+    "note": "fresh processes; no transaction sent by either after the cycle"
+  },
+  "runTrace": [
+    {
+      "at": "2026-12-02T22:24:18.874Z",
+      "step": "pay"
+    },
+    {
+      "at": "2026-12-02T22:24:52.275Z",
+      "step": "sweep"
+    },
+    {
+      "at": "2026-12-02T22:25:26.189Z",
+      "step": "done"
+    }
+  ]
+}

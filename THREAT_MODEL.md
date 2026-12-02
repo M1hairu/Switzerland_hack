@@ -276,14 +276,25 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Risk to the user:** none beyond waiting: if the LP does not pay, the withdrawal still goes to
   the LP's address and the user has a sealed, on-chain record of the agreed payout to claim.
 - **Residual:** the LP's liquidity and honesty about paying; the fee is visible to the auditor.
-- **Vault variant (offline only, #215):** `BergwachtExitVault` fronts an exit signed by a quorum
+- **Vault variant (deployed on Diana, #215, #261):** `BergwachtExitVault`
+  (`0x8049a4d8d44221b4f38dc20109fe723f479a6a15`, quorum 2 of 2) fronts an exit signed by a quorum
   of watchtowers (ML-DSA-87), each of which replays the batch and signs only a withdrawal that
   executed under the root it reproduces. A data receipt proves inclusion (the sealed post and its
   L2 payment in one batch), not execution: a payment that failed on replay is included and never
   fronted. A repeat front is refused (`AlreadyFronted`); a front refused for lack of reserve is not
   recorded. Without the quorum or the reserve the user still gets the full amount from the exit
-  address after finality. Checked against `ExitVaultMirror` in tests, not on chain; the contract
-  is not deployed.
+  address after finality. Shown live (`evidence/exit-vault-live-diana*.json`): the vault paid
+  before the batch was final, the withdrawal was executed to the CREATE2 exit address after
+  finality, one `sweep` repaid the vault, and a restarted relayer and sweeper sent nothing.
+- **What the live run does not show:** (1) the two quorum keys are both ours (auditor and the EVM
+  settler), not independent third parties; the VPS watchtower's own key was not in the quorum.
+  The vault is as honest as that quorum: if a quorum signs a root that is later proved wrong, the
+  vault has already paid and loses the advance (the LP's risk above, now the vault's); the
+  mitigation is that members sign only a root their own replay reproduces. (2) The relayer is a
+  script (`scripts/fastexit-live.mjs run`), not a service on the VPS. (3) One exit per run; the
+  reserve was 1 QOR. (4) The vault trusts `pqcKeyStatus` for member keys: a member who rotates or
+  loses its key makes `front` revert `KeyNotUsable` until the quorum is redeployed (no owner by
+  design).
 
 - **Bonded vault variant (#280, local EVM):** Deploy the matching `contracts/out` vault artifact.
   Fund LP liquidity by sending QOR to the vault. Each of the two watchers funds its own bond with

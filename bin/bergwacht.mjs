@@ -1065,6 +1065,7 @@ const cmds = {
     const md = onchainMarkdown({
       rollupId: state.rollupId, shared: state.shared, sinceSeq: sinceSeq(), contract: acc?.contract, deployTx: acc?.file?.deployTx,
       accounts, tables: evidenceTables(evs, times, rollups, state.rollupId), signedWith: "secp256k1 + ML-DSA-87",
+      extra: existsSync(path.join(EVIDENCE, "ONCHAIN-fast-exits.md")) ? readFileSync(path.join(EVIDENCE, "ONCHAIN-fast-exits.md"), "utf8") : "",
     });
     mkdirSync(EVIDENCE, { recursive: true });
     writeFileSync(path.join(EVIDENCE, "ONCHAIN.md"), md);
