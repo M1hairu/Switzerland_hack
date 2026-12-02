@@ -60,7 +60,12 @@ export function watchAlerts(rollup) {
 
     async delay(tip, stallBlocks) {
       const consumed = tip.inboxEnd;
-      const head = Number((await rest.getInbox(rollup)).headSequence);
+      const inbox = await rest.getInbox(rollup);
+      const liveConsumed = Number(inbox.consumedSequence);
+      if (liveConsumed !== consumed) {
+        return { takeOver: false, reason: `the chain moved (consumed #${liveConsumed}, our tip #${consumed}); re-sync first`, alert: false };
+      }
+      const head = Number(inbox.headSequence);
       const firstSequence = consumed + 1;
       const first = head > consumed ? (await entriesBetween(rollup, consumed, firstSequence).catch(() => []))[0] : undefined;
       const oldestPendingHeight = first && Number(first.height);

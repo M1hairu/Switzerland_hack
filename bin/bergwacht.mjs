@@ -966,10 +966,12 @@ const cmds = {
       },
     });
     const eventAt = new Map(); // `${batchIndex}@${height}` → when the WebSocket event arrived (indices are reused)
+    const mismatchedRoots = (v) => [!v.stateOk && "state root", !v.withdrawalsOk && "withdrawals root"].filter(Boolean).join(" and ");
     const onBatch = async (b, v, fresh) => {
       const tag = `batch ${b.batchIndex}`;
       if (v.rejected) {
-        const why = v.valid === false ? `: our replay agrees, published root ${short(b.stateRoot)} ≠ honest ${short(v.honestRoot)}`
+        const stateRoots = v.stateOk === false ? `, published root ${short(b.stateRoot)} ≠ honest ${short(v.honestRoot)}` : "";
+        const why = v.valid === false ? `: our replay agrees, ${mismatchedRoots(v)} mismatch${stateRoots}`
           : v.valid === true ? c.y(": our replay found this batch HONEST") : "";
         console.log(`  ${tag}: ${c.r(b.status)}${c.d(why)}${v.valid === false ? c.d(" (another watchtower challenged first)") : ""}`);
         if (v.valid === false) console.log(c.d(`    our fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
@@ -986,8 +988,7 @@ const cmds = {
         if (!quiet || ours) console.log(`  ${tag}: ${v.entries.length} posts re-executed, root ${short(b.stateRoot)} ${c.g("matches")}${ours ? c.cy(`  (${ours} of ours)`) : ""}`);
         log({ kind: "verified", index: b.batchIndex, posts: v.entries.length, ours });
       } else {
-        const mismatches = [!v.stateOk && "state root", !v.withdrawalsOk && "withdrawals root"].filter(Boolean);
-        console.log(`  ${tag}: ${mismatches.join(" and ")} mismatch  ${c.r("FRAUD")}`);
+        console.log(`  ${tag}: ${mismatchedRoots(v)} mismatch  ${c.r("FRAUD")}`);
         if (!v.stateOk) console.log(`    published root ${c.r(short(b.stateRoot))}, replayed root ${c.g(short(v.honestRoot))}`);
         console.log(c.d(`    fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
         alerts.roots(b, v, fresh);
