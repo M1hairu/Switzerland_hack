@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Bergwacht: a post-quantum payment rollup on QoreChain.
-// Public settlement, sealed payment instructions (ML-KEM-1024), an always-on watchtower.
+// Public settlement, sealed payment instructions (ML-KEM-1024), a watchtower that re-executes every batch.
 //
 //   bergwacht help
 //
