@@ -25,13 +25,13 @@ import { sealInstruction, parseInstructionPost, openInstruction, pairInstruction
 import { batchEntries, entriesBetween } from "../src/inbox.mjs";
 import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
-import { encodeLink, replayDetailed, isLinkPost, senderOf } from "../src/replay.mjs";
+import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { classifyCheck, statusExit, statusWord, trackTransport } from "../src/check-status.mjs";
 const NODE_INFO = `${rdk.network.endpoints.rest}/cosmos/base/tendermint/v1beta1/node_info`;
 const statusColor = (st) => (st === "valid" ? c.g : st === "invalid" ? c.r : c.y);
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
-import { checkRef, checkMemo, rfMake, rfFormat, rfValid, rfCompact, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
+import { checkRef, checkMemo, rfMake, rfFormat, rfValid, rfCompact, matchesInvoice, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 import { compareBoard, formatCompare, boardRoot, boardStatus } from "../src/board-compare.mjs";
@@ -173,10 +173,7 @@ async function auditRows(fromArg, toArg, xmlOut, invoice) {
       const l2Stage = stage(p.i + 1);
       const row = { seq: entries[p.i].seq, ...r.body, valid: r.valid, stage: l2Stage.stage, l2Seq, batch: l2Stage.batch };
       if (invoice) {
-        if (row.valid && row.kind === "transfer" && rfCompact(row.ref) === invoice.ref &&
-          row.to === invoice.payee && senderOf(decodeQledgerTx(p.txBytes)) !== invoice.payee) {
-          rows.push(row);
-        }
+        if (matchesInvoice(row, invoice, p.txBytes)) rows.push(row);
         continue;
       }
       const ok = r.valid ? c.g("reconciled") : c.r(`MISMATCH ${JSON.stringify(r.checks)}`);
