@@ -197,3 +197,23 @@ test("ids and names have ISO lengths; the tree must be the pain.001 shape", () =
   assert.throws(() => parsePain001(123), /string/);
   assert.throws(() => parsePain001(`${doc()}<!--`), /comment/);
 });
+
+test("review FIX: only the pain.001.001.09 namespace, amounts up to 2^64-1, EndToEndId up to 35 UTF-8 bytes", () => {
+  const ns09 = 'xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"';
+  assert.throws(() => parsePain001(doc().replace(ns09, 'xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.03"')), /namespace/);
+  assert.throws(() => parsePain001(doc().replace(ns09, 'xmlns="urn:iso:std:iso:20022:tech:xsd:pacs.008.001.08"')), /namespace/);
+  assert.throws(() => parsePain001(doc().replace(` ${ns09}`, "")), /namespace/);
+  assert.throws(() => parsePain001(doc().replace(ns09, 'xmlns:x="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"')), /namespace/);
+
+  const max = 0xFFFFFFFFFFFFFFFFn;
+  const maxQor = `${max / 1_000_000n}.${String(max % 1_000_000n).padStart(6, "0")}`;
+  assert.equal(parsePain001(doc({ txs: tx("E2E-78", maxQor) })).amountUqor, max);
+  const overQor = `${(max + 1n) / 1_000_000n}.${String((max + 1n) % 1_000_000n).padStart(6, "0")}`;
+  assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", overQor) })), /amount/);
+  assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", "9".repeat(26)) })), /amount/);
+
+  assert.equal(parsePain001(doc({ txs: tx("a".repeat(35)) })).endToEndId, "a".repeat(35));
+  assert.equal(parsePain001(doc({ txs: tx("ü".repeat(17)) })).endToEndId, "ü".repeat(17));
+  assert.throws(() => parsePain001(doc({ txs: tx("ü".repeat(18)) })), /EndToEndId/);
+  assert.throws(() => parsePain001(doc({ txs: tx("ü".repeat(35)) })), /EndToEndId/);
+});
