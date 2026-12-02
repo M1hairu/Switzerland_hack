@@ -335,8 +335,8 @@ const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 
 function showResult(r) {
   const [word, cls] = r.valid ? ["VALID", "valid"] : r.verdict === "offline-only" ? ["OFFLINE CHECKS PASSED · CHAIN NOT CHECKED", "skip"] : ["NOT VALID", "bad"];
-  $("verdict").textContent = word;
-  $("verdict").className = `big ${cls}`;
+  $("verdict").textContent = r.headline ?? word;
+  $("verdict").className = `big ${r.headline && r.headline !== "VALID" && r.valid ? "skip" : cls}`;
   if (motion.matches) {
     $("verdict").animate([
       { opacity: 0.65, transform: "translateY(6px)" },
