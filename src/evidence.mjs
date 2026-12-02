@@ -14,12 +14,16 @@ function sortedEvents(evs, chainTimes) {
 
 // One table row for an event, or null for events that are not evidence (watch-start, verified, …).
 // `extra`: further cells appended after the Tx cell.
+// The three challengers that proved our wrong roots wrong; Wicketgate's README lists them (#263).
+const WICKETGATE = new Set(["qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5", "qor1ratyegj6gxuvdaqjzh7f7x2ufs5f5rgmpu79vw", "qor1v5npuskzymj2xsjk7hc5ft3w5c7mtwhyzv8fwp"]);
+const challengerLabel = (a) => (WICKETGATE.has(a) ? "Wicketgate's watchtower, not run by us" : "a watchtower not run by us");
+
 function rowOf({ e, iso, logged }, extra = "") {
   const when = iso.slice(0, 16).replace("T", " ") + (logged ? " (logged)" : "");
   if (e.kind === "tx" && e.hash) return `| ${when} | ${e.what} | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |${extra}`;
   if (e.kind === "evm" && e.hash) return `| ${when} | EVM: ${e.what}${e.gas ? ` (gas ${e.gas})` : ""} | \`${e.hash}\` (no EVM explorer) |${extra}`;
   if (e.kind === "qday") return `| ${when} | Q-Day drill: ${e.results.map((r) => `${r.what}: ${r.refused ? "refused" : "ACCEPTED"}`).join("; ")}; balance untouched: ${e.balanceUntouched} | – |${extra}`;
-  if (e.kind === "fraud-upheld") return `| ${when} | **chain rejects wrong root of batch ${e.index}** ${e.height - e.submittedAt} block(s) after submission; challenger ${short(e.challenger)} (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |${extra}`;
+  if (e.kind === "fraud-upheld") return `| ${when} | **chain rejects wrong root of batch ${e.index}** ${e.height - e.submittedAt} block(s) after submission; challenger ${short(e.challenger)} (${challengerLabel(e.challenger)}); operator bond slashed 1,000 QOR; our replay agreed | [${e.hash.slice(0, 10)}…](${EXPLORER}${e.hash}) |${extra}`;
   if (e.kind === "challenge") return (e.by ? `| ${when} | our challenge on batch ${e.index} not sent: ${e.by} had already proved it wrong | – |` : `| ${when} | watchtower challenge on batch ${e.index} (reward ${qor(e.reward)}) | – |`) + extra;
   return null;
 }
