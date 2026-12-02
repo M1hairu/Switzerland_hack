@@ -78,11 +78,11 @@ From its createRollup transaction on.
 | 2026-12-01 20:16 | ana pays ben 0.1 QOR  [sealed: INV-2026-0043] | [AFA2C19BAC…](https://explore.qore.network/tx/AFA2C19BAC5BB856A77A3E2965AE9767C7DF9367E112F062E13B7DAAE0B4E17C?network=testnet) | `bergwacht-1` |
 | 2026-12-01 20:17 | ana pays ben 0.05 QOR  [sealed: INV-2026-0051] | [ED9E01AB35…](https://explore.qore.network/tx/ED9E01AB357E44C670D7019F77097CA478C64F1F79FCD83FCF08BD87DD11C124?network=testnet) | `bergwacht-1` |
 | 2026-12-01 20:17 | batch 1: published with a WRONG state root | [F1318CD4B6…](https://explore.qore.network/tx/F1318CD4B659D2FA64346B6A02513BB3D800893632DFFBBA0C45FA79587F7632?network=testnet) | `bergwacht-1` |
-| 2026-12-01 20:17 | **chain rejects wrong root of batch 1** 2 block(s) after submission; challenger qor1ua2d…7qczvdj5 (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [3F0EBF0B12…](https://explore.qore.network/tx/3F0EBF0B127CC399A740B61927BACE09B50CFEDFDEDE2A58999A5F145B5A98C9?network=testnet) | `bergwacht-1` |
+| 2026-12-01 20:17 | **chain rejects wrong root of batch 1** 2 block(s) after submission; challenger qor1ua2d…7qczvdj5 (Wicketgate's watchtower, not run by us); operator bond slashed 1,000 QOR; our replay agreed | [3F0EBF0B12…](https://explore.qore.network/tx/3F0EBF0B127CC399A740B61927BACE09B50CFEDFDEDE2A58999A5F145B5A98C9?network=testnet) | `bergwacht-1` |
 | 2026-12-01 20:55 | batch 1: 4 posts (2 L2 txs, 2 sealed instructions), anchor signed with ML-DSA-87 | [5C58697F98…](https://explore.qore.network/tx/5C58697F9854C40833394BB4C2F7A27DB63B5CF81C544C5BCF89DD0280D929B3?network=testnet) | `bergwacht-1` |
 | 2026-12-01 20:57 | ana pays ben 0.1 QOR  [sealed: INV-2026-0044] | [C6C512018C…](https://explore.qore.network/tx/C6C512018CC4D4640100D20DCA44D457EBEF3FF826E67E6C0C3212CD3A58617D?network=testnet) | `bergwacht-1` |
 | 2026-12-01 20:57 | batch 2: published with a WRONG state root | [0F56E1A268…](https://explore.qore.network/tx/0F56E1A2681EAE32D04AD70E28A963CD9F24CB2AAF2EBA64FB203F212CF2F3BB?network=testnet) | `bergwacht-1` |
-| 2026-12-01 20:57 | **chain rejects wrong root of batch 2** 1 block(s) after submission; challenger qor1raty…gmpu79vw (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [A07740C72B…](https://explore.qore.network/tx/A07740C72BE7687A070F5B94B1FDA10AE667BB32F05C48823D82DFA56C7DAC24?network=testnet) | `bergwacht-1` |
+| 2026-12-01 20:57 | **chain rejects wrong root of batch 2** 1 block(s) after submission; challenger qor1raty…gmpu79vw (Wicketgate's watchtower, not run by us); operator bond slashed 1,000 QOR; our replay agreed | [A07740C72B…](https://explore.qore.network/tx/A07740C72BE7687A070F5B94B1FDA10AE667BB32F05C48823D82DFA56C7DAC24?network=testnet) | `bergwacht-1` |
 | 2026-12-01 20:58 | bond +1,000 QOR | [8BB0B2B0C6…](https://explore.qore.network/tx/8BB0B2B0C6F9ADB4DE2330A89F92935083DD9C18A14496AC3CE4718E0AB13F30?network=testnet) | `bergwacht-1` |
 | 2026-12-01 20:58 | batch 2: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [52224D4079…](https://explore.qore.network/tx/52224D4079A46A614EDE9D611E0BD05ED260F0846D09A3245F835A1FB92A1884?network=testnet) | `bergwacht-1` |
 | 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup to qor1l9f6…rk8q5lq4 | [1506DF0148…](https://explore.qore.network/tx/1506DF0148D2C5FAC76F9ABE0F74C06034B590AC732B3229A5E09DE074C3945D?network=testnet) | `bergwacht-1` |
@@ -98,7 +98,7 @@ From its createRollup transaction on.
 | 2026-12-01 21:40 | watchtower submits batch 4: 2 posts from its own replay, unanchored: not the creator, see THREAT_MODEL T18 | [24269A4E07…](https://explore.qore.network/tx/24269A4E0724250D45F03F40F67AADC0EC5806D0F802B55E5F39DD0EBFDBC517?network=testnet) | `bergwacht-1` |
 | 2026-12-01 21:44 | ana pays ben 0.01 QOR  [sealed: INV-2026-0047] | [9F7D3974F3…](https://explore.qore.network/tx/9F7D3974F35319E368DABB36B78EE4C4B23A7ACD2E6BB8D8A94EDC965067A30D?network=testnet) | `bergwacht-1` |
 | 2026-12-01 21:44 | batch 5: published with a WRONG state root | [8E9C734573…](https://explore.qore.network/tx/8E9C734573D5C10D43F078D3478441170F574B3FB0F3966BE456F7ECD07E33D5?network=testnet) | `bergwacht-1` |
-| 2026-12-01 21:44 | **chain rejects wrong root of batch 5** 1 block(s) after submission; challenger qor1v5np…hyzv8fwp (an independent testnet watchtower); operator bond slashed 1,000 QOR; our replay agreed | [198EA429A8…](https://explore.qore.network/tx/198EA429A8AF251CDBB7E09496025207C9C231A0FFEC11B2DE12DB9B06FFE1A9?network=testnet) | `bergwacht-1` |
+| 2026-12-01 21:44 | **chain rejects wrong root of batch 5** 1 block(s) after submission; challenger qor1v5np…hyzv8fwp (Wicketgate's watchtower, not run by us); operator bond slashed 1,000 QOR; our replay agreed | [198EA429A8…](https://explore.qore.network/tx/198EA429A8AF251CDBB7E09496025207C9C231A0FFEC11B2DE12DB9B06FFE1A9?network=testnet) | `bergwacht-1` |
 | 2026-12-01 21:44 | our challenge on batch 5 not sent: another watchtower had already proved it wrong | – | – |
 | 2026-12-01 21:53 | bond +1,000 QOR | [63113A92FF…](https://explore.qore.network/tx/63113A92FF91E18E87B41818EA0A97B6BE8ED6642683E80DA2B10185390E13F8?network=testnet) | `bergwacht-1` |
 | 2026-12-01 21:53 | batch 5: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [48E9AB089C…](https://explore.qore.network/tx/48E9AB089C5D8D3F66094147F35B9F7BEB377C1A67A728B874700F01DBDB349E?network=testnet) | `bergwacht-1` |
@@ -113,6 +113,46 @@ From its createRollup transaction on.
 | 2026-12-02 09:54 | batch 8 resubmitted honestly: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [56A2FA34FF…](https://explore.qore.network/tx/56A2FA34FFBC5867DE23B44EE3220FF9B46C0D3B81E5352E7467637C0F2E25EC?network=testnet) | `bergwacht-1` |
 | 2026-12-02 18:15 | ana pays ben 0.02 QOR, RF69EVE20261202 (sealed instruction + L2 tx) | [320FFEA0E8…](https://explore.qore.network/tx/320FFEA0E82826B179272B46E3D132CFDD621CBC2E92C37BA74BC9FB61A8879A?network=testnet) | `bergwacht-1` |
 | 2026-12-02 18:15 | batch 9: 2 posts (1 L2 tx, 1 sealed instruction), anchor signed with ML-DSA-87; re-executed by the VPS watchtower 1 s later (`evidence/vps-watch-2026-12-02.txt`) | [F71A281DA8…](https://explore.qore.network/tx/F71A281DA8258BF5B06BD58FD4DF80ACB4FDD6710D1C31788A6A04DFD71AE8AD?network=testnet) | `bergwacht-1` |
+
+## Failover drill (#263): a withdrawal paid out of a takeover batch
+
+A user withdrew while the operator was not batching, the standby watchtower batched instead, and after
+the one-hour challenge window the withdrawal was paid on QoreChain from the standby's batch. All
+times UTC, 2 Dec 2026, rollup `bergwacht-1`. Hand-written section (the log generator does not know it);
+every hash below is fetched by `node scripts/onchain-verify.mjs`.
+
+**What "the primary was stopped" means here.** The operator (the rollup creator, the only account that
+can anchor) is a command we run (`bergwacht batch`), not a service. It last batched at 18:15 (batch 9).
+On the drill day it batched once more, batch 11 at 20:20:23, for another test on the same rollup (the
+exit vault, posts #36/#37); after that no operator batch exists until the withdrawal below was paid
+(`bergwacht history`, keyless, lists every batch with its submitter). So the outage is the stretch before
+each takeover, and what the drill shows is that the payout needed no operator batch.
+
+| When (UTC) | What | Tx |
+|---|---|---|
+| 20:17:24 (block 11165698) | **Pending withdrawal.** ben withdraws 0.1 QOR on L2 to its wallet (posts #34 sealed instruction, #35 L2 tx; sealed ref W-FAILOVER-263) | [D0B3A1A0BA…](https://explore.qore.network/tx/D0B3A1A0BA4401F793AB1E1CEE7333EEB211A2C50F658B45A2C02E2C9D02A854?network=testnet) |
+| 20:18:58 (block 11165762) | **Takeover.** The standby, the watcher `qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x`, running on the VPS as `watch --subscribe --takeover 60`, logged "posts #34..#35 unbatched for 60 blocks (limit 60)" and submitted batch 10: 64 blocks / 94 s after the post, no operator batch in between. Unanchored (no `state_anchored` event: the watcher is not the creator, THREAT_MODEL T18). Batch 10's withdrawals root is `95fa16aa…0411f2` and holds ben's withdrawal #2. Journal: `evidence/vps-failover-2026-12-02.txt` | [5B63E1B908…](https://explore.qore.network/tx/5B63E1B908C435313D5B2AD1FB218A7BA1D898394AF643F34A62439025B88589?network=testnet) |
+| 20:20:04 (block 11165807) | ana withdraws 0.3 QOR on L2 to the exit vault's address (posts #36 sealed instruction, #37 L2 tx; another issue's test) | [D24C5AA806…](https://explore.qore.network/tx/D24C5AA80612E059DC37A264C1D063EA69D4754BA95C16B8334CFD3BB6E89A11?network=testnet) |
+| 20:20:23 (block 11165820) | batch 11, submitted by the operator and anchored (ML-DSA-87): posts #36..#37 (inbox range 35→37), root `2a11ec27…a43168b7`; the last operator batch before the payout | [E1261AFB2D…](https://explore.qore.network/tx/E1261AFB2DD4931DDAD2A2E1104B12F3DBA2CC2776278322C9D8A77EEB18B446?network=testnet) |
+| 20:20:34 (block 11165827) | the auditor posts an exit-batch attestation quorum: posts #38 and #39 (4,785 B each, not L2 transactions) | [FE5C5408A9…](https://explore.qore.network/tx/FE5C5408A9482C5A35D759793BDB79D601075D651FD3F6126180633656A5BC92?network=testnet) |
+| 20:22:14 (block 11165894) | **Second takeover.** The standby batches posts #38..#39 as batch 12 after 64 blocks. Unanchored; its root `2a11ec27…a43168b7` equals batch 11's, because both posts are data that execution ignores, so the state did not change | [A235D0D3DA…](https://explore.qore.network/tx/A235D0D3DA588FD8C471AC68DA96EACE9B05D191B3F586DB63BA93A46BE71BF9?network=testnet) |
+| 21:19:54 (block 11168256) | **Payout.** Batch 10 was `finalized` at block 11168218 (challenge window 3600 s). ben executes withdrawal #2 with its Merkle proof against batch 10's withdrawals root: **0.1 QOR (100000 uqor)** to `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` (event `rdk_withdrawal_executed`, batch_index 10, withdrawal_index 2). | [B943BCF260…](https://explore.qore.network/tx/B943BCF260A879E26839F5FAE31516B82FE64F949E4507D1B40593802538A06E?network=testnet) |
+
+**Creator anchor:** batch 10 has none (submitted by the watcher; its tx carries no `state_anchored` event,
+and `bergwacht history` prints `unanchored`). Its settlement is the challenge window plus the chain's
+own check of the withdrawal proof, not an ML-DSA-87 anchor. Batches 11 and 12 share the root
+`2a11ec27…a43168b7` because batch 12 holds only the auditor's posts #38/#39, which are not
+transactions; batch 12 has no anchor of its own, and the root it keeps is the one batch 11's anchor commits.
+
+**Reproduce without keys** (an empty key directory; nothing is signed):
+
+```sh
+export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
+node bin/bergwacht.mjs history | grep -E '^batch (9|10|11|12) '     # submitter, anchored/unanchored, inbox range, tx; no operator batch between 11 and the payout (block 11168256)
+node bin/bergwacht.mjs status                                         # re-executes every batch itself; "our withdrawals" is empty for a keyless reader, batch 10 shows ✓ re-executed
+curl -s https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/10   # finalized, submitted_at 11165762, finalized_at 11168218, withdrawals_root 95fa16aa…
+curl -s https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/B943BCF260A879E26839F5FAE31516B82FE64F949E4507D1B40593802538A06E | grep -o 'rdk_withdrawal_executed.\{0,260\}'
+```
 
 ## Verify yourself
 
