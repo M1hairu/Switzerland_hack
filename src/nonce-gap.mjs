@@ -13,6 +13,7 @@ export function scan(txs) {
   /** @type {Map<string, Map<bigint, number[]>>} */
   const groups = new Map();
   for (const tx of txs) {
+    if (typeof tx.nonce !== "bigint" || tx.nonce < 0n) throw new TypeError("nonce must be a non-negative bigint");
     let nonces = groups.get(tx.account);
     if (!nonces) {
       nonces = new Map();
@@ -28,6 +29,7 @@ export function scan(txs) {
   for (const [account, nonces] of groups) {
     let max = 0n;
     for (const nonce of nonces.keys()) if (nonce > max) max = nonce;
+    if (max - BigInt(nonces.size) > 4096n) throw new RangeError(`nonce gap too large to list for ${account}`);
     for (let n = 0n; n <= max; n++) {
       const seqs = nonces.get(n);
       if (!seqs) gaps.push({ account, nonce: n });
