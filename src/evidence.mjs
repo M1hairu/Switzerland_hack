@@ -14,9 +14,7 @@ function sortedEvents(evs, chainTimes) {
 
 // One table row for an event, or null for events that are not evidence (watch-start, verified, …).
 // `extra`: further cells appended after the Tx cell.
-// The three challengers that proved our wrong roots wrong; Wicketgate's README lists them (#263).
-const WICKETGATE = new Set(["qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5", "qor1ratyegj6gxuvdaqjzh7f7x2ufs5f5rgmpu79vw", "qor1v5npuskzymj2xsjk7hc5ft3w5c7mtwhyzv8fwp"]);
-const challengerLabel = (a) => (WICKETGATE.has(a) ? "Wicketgate's watchtower, not run by us" : "a watchtower not run by us");
+const challengerLabel = () => "a watchtower not run by us";
 
 function rowOf({ e, iso, logged }, extra = "") {
   const when = iso.slice(0, 16).replace("T", " ") + (logged ? " (logged)" : "");
