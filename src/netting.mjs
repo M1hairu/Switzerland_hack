@@ -12,6 +12,7 @@ export function plan(transfers) {
   for (const t of transfers) {
     if (t.from === t.to) throw new Error("self-transfer");
     const amount = BigInt(t.amountUqor);
+    if (amount <= 0n) throw new Error("amount must be positive");
     const loFirst = t.from < t.to;
     const lo = loFirst ? t.from : t.to;
     const hi = loFirst ? t.to : t.from;
