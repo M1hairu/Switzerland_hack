@@ -279,6 +279,8 @@ bw board --only bergwacht-1 --batch 3      # reproduce one batch of that count (
                                            #   dated counts, reasons for every unchecked range: evidence/net-coverage.md
 bw board --coverage --only <id> --cache <dir> --concurrency 8 --minutes M  # long history: validated per-rollup checkpoint in <dir>,
                                            #   bounded RPC read-ahead, stops at the budget; rerun resumes; unfinished batches stay unchecked
+bw board --coverage --only <id> --parallel-posts N --cache <dir> --minutes M --merge-prev evidence/net-coverage.json
+                                           #   same, but the inbox tx-search itself is page-cached under <dir>/pages and resumes after a budget stop
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 

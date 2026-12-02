@@ -10,20 +10,59 @@
 
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
-import { bytesToHex } from "@qorechain/rdk";
+import { bytesToHex, hexToBytes } from "@qorechain/rdk";
 import { postsFromTx, depositsFromTx, txHeight } from "./inbox-read.mjs";
 
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/** Posts carry bigint heights and Uint8Array payloads; JSON needs a round-trip that revives both. */
+function packTx(t) {
+  return {
+    hash: t.hash,
+    height: Number(t.height),
+    es: (t.es || []).map((e) => ({
+      seq: Number(e.seq),
+      height: Number(e.height),
+      poster: e.poster,
+      payload: bytesToHex(e.payload instanceof Uint8Array ? e.payload : new Uint8Array(e.payload || [])),
+      ...(e.txHash ? { txHash: e.txHash } : {}),
+    })),
+  };
+}
+function unpackTx(t) {
+  return {
+    hash: t.hash,
+    height: Number(t.height),
+    es: (t.es || []).map((e) => ({
+      seq: Number(e.seq),
+      height: Number(e.height),
+      poster: e.poster,
+      payload: typeof e.payload === "string" ? hexToBytes(e.payload) : new Uint8Array(e.payload || []),
+      ...(e.txHash ? { txHash: e.txHash } : {}),
+    })),
+  };
+}
+function packDoc(doc) {
+  const pages = {};
+  for (const [k, txs] of Object.entries(doc.pages || {})) pages[k] = txs.map(packTx);
+  return { ...doc, pages, ...(doc.txs ? { txs: doc.txs.map(packTx) } : {}) };
+}
+function unpackDoc(doc) {
+  if (!doc) return null;
+  const pages = {};
+  for (const [k, txs] of Object.entries(doc.pages || {})) pages[k] = (txs || []).map(unpackTx);
+  return { ...doc, pages, ...(doc.txs ? { txs: doc.txs.map(unpackTx) } : {}) };
+}
+
 function readCache(file) {
   if (!file || !existsSync(file)) return null;
-  try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; }
+  try { return unpackDoc(JSON.parse(readFileSync(file, "utf8"))); } catch { return null; }
 }
 
 function savePageCache(file, doc) {
   if (!file) return;
   mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
-  writeFileSync(file, JSON.stringify(doc), { mode: 0o600 });
+  writeFileSync(file, JSON.stringify(packDoc(doc)), { mode: 0o600 });
 }
 
 /**
