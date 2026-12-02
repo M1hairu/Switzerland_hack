@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { compareBoard, formatCompare, boardRoot, boardStatus } from "../src/board-compare.mjs";
+import { compareBoard, formatCompare, boardRoot, boardStatus, scanBoardRows } from "../src/board-compare.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 
 const idHash = (id) => createHash("sha256").update(id).digest("hex");
@@ -110,4 +110,23 @@ test("boardStatus: 0 batches never says 'all roots match'; only batches with mat
 
 test("an empty snapshot is never ok, even with new live rows", () => {
   assert.equal(compareBoard(snap(), snap(row("new"))).ok, false);
+});
+
+test("board scans rollups concurrently up to the limit and preserves listing order", async () => {
+  let active = 0;
+  let peak = 0;
+  const finished = [];
+  let releaseFirst;
+  const secondFinished = new Promise((resolve) => { releaseFirst = resolve; });
+  const rows = await scanBoardRows([1, 2, 3], 2, async (id) => {
+    peak = Math.max(peak, ++active);
+    if (id === 1) await secondFinished;
+    finished.push(id);
+    if (id === 2) releaseFirst();
+    active--;
+    return { id };
+  });
+  assert.equal(peak, 2);
+  assert.equal(finished[0], 2);
+  assert.deepEqual(rows, [{ id: 1 }, { id: 2 }, { id: 3 }]);
 });

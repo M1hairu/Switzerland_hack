@@ -16,7 +16,7 @@ process.env.BERGWACHT_DIR = mkdtempSync(path.join(os.tmpdir(), "bergwacht-replay
 const {
   qledgerKeypairFromSeed, signQledgerTx, encodeQledgerTx, encodeQledgerDeposit, executeQledger,
   qledgerWithdrawalsRoot, inboxAccumulate, inboxRangeHash, postedDataHash, EMPTY_INBOX_ACC,
-  bytesToHex, bytesToBase64, hexToBech32,
+  bytesToHex, bytesToBase64, hexToBech32, RestError,
 } = await import("@qorechain/rdk");
 const { rest, CHAIN } = await import("../src/lib.mjs");
 const { Replayer } = await import("../src/watchtower.mjs");
@@ -90,7 +90,7 @@ class FakeChain {
     rest.listBatches = async () => chain.batches.filter((b) => b.status !== REJECTED);
     rest.getBatch = async (id, i) => {
       const b = chain.batches.find((x) => x.batchIndex === i);
-      if (!b) throw new Error("not found");
+      if (!b) throw new RestError("not found", 404);
       return b;
     };
     return this;
