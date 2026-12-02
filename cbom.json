@@ -405,6 +405,10 @@
           {
             "location": "src/withdraw-passport.mjs",
             "additionalContext": "passport digest"
+          },
+          {
+            "location": "src/evidence-manifest.mjs",
+            "additionalContext": "sha256 of each file in a directory, so a changed byte fails the manifest check"
           }
         ]
       },
