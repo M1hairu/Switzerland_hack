@@ -59,3 +59,9 @@ test("claim when the deadline has passed and the receipt amount or user differs"
   });
   assert.equal(user.claim, true);
 });
+
+test("a matching receipt with number/bigint mixed types is not a claim", () => {
+  const receipt = { amountUqor: 1_000_000, user: "qor1user", withdrawalSeq: 7n };
+  assert.deepEqual(claim({ ...agreed, nowHeight: 110, receipt }), { claim: false });
+  assert.deepEqual(claim({ ...agreed, agreedAtHeight: 100n, nowHeight: 110, receipt }), { claim: false });
+});
