@@ -344,7 +344,7 @@ const n = (k, one, many = `${one}s`) => `${esc(k)} ${Number(k) === 1 ? one : man
 let explorer = "", explorerSuffix = "";
 // A value in the generic "kind · key=value" line: long tokens shortened, no nested JSON.
 const kv = (v) => (Array.isArray(v) ? `[${v.length}]` : v && typeof v === "object" ? `(${Object.keys(v).length} fields)` : typeof v === "string" && v.length > 24 && !/\s/.test(v) ? short(v) : String(v));
-const txLink = (hash, text) => `<a href="${explorer}${esc(hash)}${explorerSuffix}" target="_blank" rel="noopener">${text}</a>`;
+const txLink = (hash, text) => `<a href="${esc(explorer)}${esc(hash)}${esc(explorerSuffix)}" target="_blank" rel="noopener">${text}</a>`;
 
 function evText(e) {
   switch (e.kind) {
