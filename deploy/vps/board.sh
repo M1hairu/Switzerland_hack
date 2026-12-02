@@ -14,7 +14,8 @@ main() {
   flock -w 120 9 || { echo "lock busy for 2 min: skipping this run"; return 0; }
 
   cd "$app"
-  trap 'git -C "$app" checkout --quiet -- evidence/network-board.json 2>/dev/null || true' EXIT
+  # Expand $app now: the EXIT trap runs after main returns, when the local is gone (set -u).
+  trap "git -C '$app' checkout --quiet -- evidence/network-board.json 2>/dev/null || true" EXIT
   local status=0
   timeout 22m node bin/bergwacht.mjs board || status=$?
   if [[ $status -eq 0 ]] && node -e 'JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"))' evidence/network-board.json; then
