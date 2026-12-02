@@ -28,7 +28,7 @@ against the chain, and an EVM contract checks a batch anchor through `pqcVerify`
 The FAQ says a transaction from an address that is not listed does not count. The portal takes
 **at most 5 addresses**, so these are the five that carry the claims on the card. I checked each
 address read-only against the chain on 2026-12-01: every transaction below was signed by the address
-next to it and finished with `code=0`. The teammate confirmed his addresses on 2026-12-03.
+next to it and finished with `code=0`. The teammate confirmed his addresses to M1hairu on 2026-12-03.
 
 Paste these into the **Testnet addresses** field. There is no re-check button: the portal
 re-verifies the listed addresses on its own (the card's timeline shows "Newly verified on chain").
@@ -46,7 +46,8 @@ wrong roots; the watcher holds the batch 8 fraud proof and the escape-hatch batc
 deployed BergwachtSettlement and BergwachtExitVault and registered its key with proof of possession;
 ana signed the sealed payments and registered an ML-KEM-1024 key (KEM registry); the teammate's
 address posts on `bergwacht-1`, so both members' transactions count. Left out: the auditor (KEM key,
-rotation drill), ben (payee) and the teammate's other four addresses. Their rows stay in the table
+rotation drill, and the second ExitVault quorum key: its attestation posts will not count on the
+portal), ben (payee) and the teammate's other four addresses. Their rows stay in the table
 below as evidence.
 
 | Address | Role | Proof (explorer) |
@@ -100,10 +101,10 @@ Nobody can attach a note to someone else's payment: seven binding rules, each pi
 Live on testnet as bergwacht-1 (every hash in evidence/ONCHAIN.md):
 - Detection: our operator published three wrong roots on purpose (batches 1, 2, 5). Watchtowers not run by us got all three rejected 1-2 blocks after submission and the operator's bond slashed; our replay agreed each time.
 - Fraud proof: our own watchtower's fraud proof was upheld for batch 8 in a drill we set up; the chain named it challenger and paid it 500 QOR of the slashed bond.
-- Liveness: with no operator batch, the watchtower submitted batches 3, 4, 6 and 7 itself (escape hatch); all four are finalized on chain.
+- Liveness: the watchtower account submitted batch 3 by hand, then batches 4, 6 and 7 from its own replay after posts had waited 30 or 60 blocks with no operator batch (escape hatch); all four are finalized on chain.
 - Hybrid signatures: every batch transaction carries ML-DSA-87 next to secp256k1. With a stolen classical key the chain still refuses a transfer and an inbox post, and a stolen key cannot be smuggled in as a co-signer.
 - EVM: a settlement contract checks the batch anchor's ML-DSA-87 signature with the pqcVerify precompile; BergwachtExitVault (0x8049a4d8d44221b4f38dc20109fe723f479a6a15) paid two fast exits on Diana.
-- Network board: the same replay re-executed 378 batches of other based qledger-v1 rollups with the chain's own roots, 0 fraud found.
+- Network board: the same replay re-executed 378 batches on 14 based qledger-v1 rollups, ours included, with the chain's own roots, 0 fraud found.
 - Upstream: replaying our batches showed the RDK's generic validator flags honest qledger-v1 batches; reported with a fixture and a regression test as qorechain/qorechain-rdk#6.
 
 Check it in five minutes, read-only, no keys:
