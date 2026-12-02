@@ -170,6 +170,30 @@ test("verify.html loads the committed bundle and offers every receipt and ticket
   assert.equal((html.match(/<style\b/g) ?? []).length, 1, "one <style> block");
 });
 
+// #201: the verifier wears the same identity as the dashboard (web/brand.css), with every id the
+// page script and the tests rely on kept.
+test("#201 verify.html uses web/brand.css: its palette and fonts, the mark linking home, square corners", () => {
+  const html = readFileSync(path.join(ROOT, "web/verify.html"), "utf8");
+  const style = html.match(/<style\b[^>]*>([\s\S]*?)<\/style>/)[1];
+  assert.match(html, /<link rel="stylesheet" href="brand\.css">/);
+  assert.match(html, /<link rel="icon" href="mark\.svg"/);
+  for (const v of ["--night", "--parchment", "--silver", "--gold", "--coral", "--hair", "--field", "--serif", "--mono"]) {
+    assert.ok(style.includes(`var(${v})`), `uses var(${v})`);
+  }
+  // the palette and fonts come from brand.css only: no local hex colours or font stacks
+  assert.doesNotMatch(style, /--(gold|coral|serif|mono|bg|ink|sans)\s*:/, "no local redefinition of brand variables");
+  assert.doesNotMatch(style, /#[0-9a-fA-F]{3,8}\b/, "no hard-coded hex colours");
+  assert.doesNotMatch(style, /Inter|Helvetica|Arial|Palatino/, "no foreign fonts");
+  for (const m of style.matchAll(/border-radius\s*:\s*([^;}]+)/g)) assert.equal(m[1].trim(), "0", "square corners");
+  // header: the mark and the name, linking back to the dashboard
+  const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? "";
+  assert.match(header, /<a [^>]*href="\/"[^>]*>[\s\S]*<svg[^>]*class="mark"[\s\S]*Bergwacht[\s\S]*<\/a>/);
+  // every id the page script uses is still in the markup
+  for (const id of ["drop", "pick", "ours", "cfg", "rest", "proxy", "mode", "out", "warn", "verdict", "title", "fields", "flip", "restore", "busy", "reason", "checks", "disclosed", "readsec", "readsum", "reads"]) {
+    assert.match(html, new RegExp(`id="${id}"`), `#${id} kept`);
+  }
+});
+
 test("web/verify/verify.js is the current build of src/verify-core.mjs", async (t) => {
   let build;
   try { ({ build } = await import("../scripts/build-web.mjs")); } catch (e) {

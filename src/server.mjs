@@ -17,7 +17,7 @@ import {
   LOG_FILE, bytesToHex,
 } from "./lib.mjs";
 import { Replayer, isRejected } from "./watchtower.mjs";
-import { batchHistory, batchCounts } from "./chain-history.mjs";
+import { cachedHistory, historySignature, batchCounts } from "./chain-history.mjs";
 import { depositPool } from "./solvency.mjs";
 import { ledgerRows } from "./status-view.mjs";
 import { replayDetailed, isLinkPost, QledgerLedger } from "./replay.mjs";
@@ -36,7 +36,7 @@ const replayers = new Map();
 // never resumes from a saved snapshot: every ✓ on the site is a re-execution by this process.
 const replayer = (id, publicMode = PUBLIC) => {
   const k = `${id}:${publicMode}`;
-  if (!replayers.has(k)) replayers.set(k, new Replayer(id, { ours: new Set(ROLES.filter(hasAccount).map((r) => loadAccount(r).address)), resume: !publicMode }));
+  if (!replayers.has(k)) replayers.set(k, new Replayer(id, { ours: publicMode ? new Set() : new Set(ROLES.filter(hasAccount).map((r) => loadAccount(r).address)), resume: !publicMode }));
   return replayers.get(k);
 };
 
@@ -121,9 +121,9 @@ async function verdictOnRejected(id, r) {
     const p = (async () => {
       // Every post up to the rejected batch's end, re-executed from genesis: the root an honest batch
       // over that range has. Same replay as the watchtower's (replayDetailed), so the same verdict.
-      const entries = await entriesBetween(id, sinceSeq(), r.inboxEnd);
+      const entries = await entriesBetween(id, 0, r.inboxEnd); // 0, not sinceSeq(): the ledger starts empty
       const honest = bytesToHex(replayDetailed({ chainId: CHAIN, rollupId: id }, new QledgerLedger(), entries).stateRoot);
-      return honest !== r.stateRoot.toLowerCase() ? "agree" : null; // equal roots: we make no claim
+      return { honest, verdict: honest !== r.stateRoot.toLowerCase() ? "agree" : null }; // equal roots: we make no claim
     })();
     p.catch(() => rejectedVerdicts.delete(key));
     rejectedVerdicts.set(key, p);
@@ -131,16 +131,21 @@ async function verdictOnRejected(id, r) {
   return rejectedVerdicts.get(key).catch(() => null);
 }
 
+const histories = new Map();
+const historyOf = (id) => { if (!histories.has(id)) histories.set(id, cachedHistory(rest, id)); return histories.get(id); };
+
 const keyOf = (b) => `${b.index}@${b.submittedAt}`;
 
 async function overview({ publicMode = PUBLIC } = {}) {
   const id = rollupId();
-  const [r, params, inbox, escrow, history] = await Promise.all([rest.getRollup(id), rest.getParams(), rest.getInbox(id), depositPool(rest, id), batchHistory(rest, id)]);
+  const [r, params, inbox, escrow] = await Promise.all([rest.getRollup(id), rest.getParams(), rest.getInbox(id), depositPool(rest, id)]);
   const bond = await rest.getSubmitterBond(id, r.creator).catch(() => ({ amount: "0", pending: 0 }));
   const view = await viewOf(id, publicMode)();
   const { syncError } = view;
   // No state to build on and the sync failed or timed out: preview() would queue behind it. Answer now.
   if (!view.ready) throw Object.assign(new Error(`replay not ready: ${syncError ?? "no state yet"}`), { status: 503, syncError });
+  // The history is refetched only when a batch appears or changes status, or the inbox moves.
+  const history = await historyOf(id)(historySignature(inbox.consumedSequence, view.batches));
   const rp = replayer(id, publicMode);
   const pv = await rp.preview();
   const keys = !publicMode;
@@ -162,9 +167,10 @@ async function overview({ publicMode = PUBLIC } = {}) {
     const k = keyOf(rj);
     const seen = rows.get(k);
     if (seen) { rows.set(k, { ...seen, status: "rejected" }); continue; }
-    const ours = await verdictOnRejected(id, rj);
+    const res = await verdictOnRejected(id, rj);
+    const ours = res?.verdict ?? null;
     rows.set(k, { index: rj.index, status: "rejected", root: rj.stateRoot, posts: rj.posts, submittedAt: rj.submittedAt, finalizedAt: null, inboxStart: rj.inboxStart, inboxEnd: rj.inboxEnd,
-      verified: ours === "agree" ? false : null, verifiedBy: ours === "agree" ? "replay" : null, submitter: rj.submitter, anchored: sub.get(k)?.anchored ?? false });
+      verified: ours === "agree" ? false : null, verifiedBy: ours === "agree" ? "replay" : null, submitter: rj.submitter, anchored: sub.get(k)?.anchored ?? false, honestRoot: res?.honest ?? null });
   }
   const batches = [...rows.values()].filter((b) => b.inboxEnd === null || b.inboxEnd > sinceSeq()).sort((x, y) => x.submittedAt - y.submittedAt);
 
@@ -216,7 +222,7 @@ async function overview({ publicMode = PUBLIC } = {}) {
 async function fraudEvents(id, rejections) {
   const out = [];
   for (const rj of rejections) {
-    out.push({ t: rj.time, kind: "fraud-upheld", rollup: id, index: rj.index, submittedAt: rj.submittedAt, height: rj.height, hash: rj.hash, challenger: rj.challenger, ours: await verdictOnRejected(id, rj), source: "chain" });
+    out.push({ t: rj.time, kind: "fraud-upheld", rollup: id, index: rj.index, submittedAt: rj.submittedAt, height: rj.height, hash: rj.hash, challenger: rj.challenger, ours: (await verdictOnRejected(id, rj))?.verdict ?? null, source: "chain" });
   }
   return out.reverse();
 }

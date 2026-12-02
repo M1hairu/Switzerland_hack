@@ -125,14 +125,16 @@ the README.
 - **Built AI-native, with the process as code.**
   - Every change is a GitHub issue, worked in its own git worktree.
   - A test is committed red first, then the code.
-  - A fresh-context reviewer agent sees only the diff, and nothing merges without its verdict and
-    green CI.
+  - A fresh-context reviewer agent sees only the diff. A PR merges on its verdict and green CI.
+    The verdict is enforced by rule, not by GitHub. One exception, #50, was reviewed after the
+    merge and fixed in #58 (`AI_USAGE.md`).
   - Hooks refuse edits outside a taken issue. `main` is protected.
   - A jury agent scores the repository from its artifacts, and its findings become issues.
   - Reviews caught real bugs before merge, each with a red test and a fix commit (`AI_USAGE.md`).
   - The team's people and their agent sessions worked in parallel, coordinating through issue comments.
 - **Tests.** *(live: `npm test`)* offline tests for sealing, binding, replay, the watchtower, the
-  escape hatch, solvency and the CBOM. Mutation passes run on the process guard (`scripts/mutations.sh`). The red-team runner
+  escape hatch, solvency and the CBOM. Mutation passes run on the process guard
+  (`scripts/mutations.sh`, 12/12) and on the security code (`scripts/mutations-security.sh`, 20/20). The red-team runner
   counts attacks, controls, static checks and model checks separately.
 - **Honest limits.** These are stated in the repository (README, THREAT_MODEL residuals, code
   comments):
