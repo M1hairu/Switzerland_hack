@@ -1,0 +1,20 @@
+{
+  "code": 0,
+  "height": "11140117",
+  "messages": [
+    "/cosmos.authz.v1beta1.MsgExec",
+    "/qorechain.rdk.v1.MsgChallengeBatch"
+  ],
+  "fraud_upheld": [
+    {
+      "rollup_id": "bergwacht-1",
+      "batch_index": "8",
+      "submitter": "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx",
+      "challenger": "qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x",
+      "slashed": "1000000000uqor",
+      "challenger_reward": "500000000uqor",
+      "burned": "500000000uqor",
+      "msg_index": "1"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "outcome": {
+    "accepted": false,
+    "log": "Broadcasting transaction failed with code 21 (codespace: pqc). Log: PQC signature verification failed for qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q: hybrid PQC signature verification failed"
+  },
+  "victimBalance": {
+    "before": "10589922",
+    "after": "10589922"
+  }
+}

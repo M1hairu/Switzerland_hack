@@ -37,7 +37,7 @@ $ node scripts/judge.mjs
 @shot 14 The regulator gets one payment via a ticket: six checks against QoreChain, VALID.
 $ node bin/bergwacht.mjs check-ticket evidence/ticket-bergwacht-1-23.json
 @shot 16 Same ticket in the browser, straight against QoreChain. One bit flipped: NOT VALID.
-@open https://bergwacht.5-129-231-165.sslip.io/verify.html?file=ticket-bergwacht-1-23.json
+@open https://bergwacht.nedovost.org/verify.html?file=ticket-bergwacht-1-23.json
 @shot 22 Q-Day: Ana's stolen secp256k1 key moves nothing, alone or as a co-signer.
 $ sed -n 2,7p media/captures/05-qday.txt
 $ curl -s https://api-testnet.qore.host/qorechain/pqc/v1/account/qor16tgtpfmgkdnwjpjzfg80wvd55l7s7m6yq9953q | jq '.account | {address, algorithm_name, key_type, possession_proven}'
@@ -47,7 +47,7 @@ $ sed -n 4,6p media/captures/28-escape-live.txt
 $ grep -E 'watch(er|tower) submits batch' evidence/ONCHAIN.md | cut -d'|' -f3
 $ node bin/bergwacht.mjs status
 @shot 12 Live dashboard: drill batch 8 rejected, every batch re-executed by our replay, inbox sealed.
-@open https://bergwacht.5-129-231-165.sslip.io/
+@open https://bergwacht.nedovost.org/
 EOF
 
 # The only command lines the tape may run, byte for byte. Each was reviewed as read-only (a chain read,

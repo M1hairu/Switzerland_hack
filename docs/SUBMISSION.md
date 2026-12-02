@@ -4,6 +4,13 @@ Texts and lists for the build.qorechain.io project page. Each claim points to a 
 a transaction in this repository. Before pasting, check that the numbers marked *(live)* still match
 the repository.
 
+## Links
+
+- Live dashboard: https://bergwacht.nedovost.org (also https://bergwacht.5-129-231-165.sslip.io)
+- Browser verifier (receipt, ticket, proof bundle): https://bergwacht.nedovost.org/verify.html
+- Demo video (172 s, 1080p): https://bergwacht.nedovost.org/video/bergwacht-demo.mp4
+- Cover image: https://bergwacht.nedovost.org/video/cover.png (`media/cover.png`)
+
 ## Testnet addresses
 
 The FAQ says a transaction from an address that is not listed does not count, so list every one.

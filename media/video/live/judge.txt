@@ -1,0 +1,10 @@
+Bergwacht judge  bergwacht-1 on qorechain-diana
+
+PASS              1. Final batches with anchor records (signature checks: verify / check-settlement) 9 final batch(es), 5 anchor record(s) visible  [chain, README, 0.8s]
+PASS              2. Withdrawal                withdrawal #0 succeeded on chain at height 11109027, tx 1506DF0148D2C5FAC76F9ABE0F74C06034B590AC732B3229A5E09DE074C3945D  [chain, chain: withdrawal #0 tx, 0.2s]
+PASS              3. Verified settlement receipt receipt-bergwacht-1-batch0.json VALID; forged digit refused  [chain, evidence/receipt, 1.1s]
+PASS              4. Watchtower                THREAT_MODEL + fraud-drill 2 lies proof-ready; 4 rejection(s) upheld on chain: batch 1: chain 33e37795…3d11caf7 != honest 33e37795…3d11caf6, honest root = resubmission tx 5C58697F98…, challenge tx 3F0EBF0B127CC399A740B61927BACE09B50CFEDFDEDE2A58999A5F145B5A98C9 (challenger qor1ua2dl0…); batch 2: chain 75b47e67…76e94e74 != honest 75b47e67…76e94e75, honest root = resubmission tx 52224D4079…, challenge tx A07740C72BE7687A070F5B94B1FDA10AE667BB32F05C48823D82DFA56C7DAC24 (challenger qor1ratyeg…); batch 5: chain a6ec841e…341c08c8 != honest a6ec841e…341c08c9, honest root = resubmission tx 48E9AB089C…, challenge tx 198EA429A8AF251CDBB7E09496025207C9C231A0FFEC11B2DE12DB9B06FFE1A9 (challenger qor1v5npus…); batch 8: chain 4bf62882…1923849a != honest 4bf62882…1923849b, honest root = resubmission tx 56A2FA34FF…, challenge tx 4BEAC716B8C3DAF3C589EBBC52A4D582670DCC1B7655C89391706ADDE717E7DE (OUR watchtower); network-board 23 rollups  [chain, board+threat+fraud, 1.6s]
+PASS              5. ML-KEM data protection    ticket #23 opens on chain; content key bit flip refused  [chain, ticket+registry, 0.3s]
+PASS              6. Threat model              THREAT_MODEL.md names the required terms; 8 ONCHAIN.md txs: code 0 and signed by the named account (operator 00EDCA, auditor 1E37FF, ana 375D7F, ben 008440, ben 09754E, watcher 576587, ben 39B36A, operator CCCF6C)  [chain, THREAT_MODEL.md, 1.4s]
+
+chain: 6 PASS, 0 skipped (offline), 0 FAIL | file: 0 present, 0 FAIL

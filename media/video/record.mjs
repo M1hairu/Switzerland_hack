@@ -120,12 +120,13 @@ function rig(page) {
   return { glide, park, scroll, docTop, rowTop, rowSel };
 }
 
-const WEB = { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 };
+const WEB = { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1, frame: true };
 const FULL = { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 };
 
 /** Record one take: setup (not shown), then act(page, at) from t = 0 for `seconds`. */
 async function record(take, opts, setup, act) {
-  const ctx = await browser.newContext({ ...opts, colorScheme: "dark", reducedMotion: "no-preference",
+  const { frame: _frame, ...ctxOpts } = opts;
+  const ctx = await browser.newContext({ ...ctxOpts, colorScheme: "dark", reducedMotion: "no-preference",
     recordVideo: { dir: path.join(WORK, "raw"), size: { width: 1920, height: 1080 }, fps: 30 } });
   await ctx.addInitScript(ZOOM);
   await ctx.addInitScript(CURSOR);
@@ -135,20 +136,40 @@ async function record(take, opts, setup, act) {
   await sleep(400);
   const start = (Date.now() - t0) / 1000;
   const at = async (s) => { const due = t0 + (start + s) * 1000 - Date.now(); if (due > 0) await sleep(due); else if (due < -250) console.warn(`  ${take.name}: late by ${(-due / 1000).toFixed(2)} s at t=${s}`); };
+  // Camera (#224, "as Recordly"): keyframes in screen pixels; assemble.mjs zooms the take toward
+  // (x, y) by z over ms, eased. cam(selector | {x, y}, z, ms); camOut(ms) returns to the full frame.
+  const cam = [];
+  const now = () => (Date.now() - t0) / 1000 - start;
+  page.cam = async (target, z = 1.6, ms = 900, { fx = 0.5, fy = 0.5 } = {}) => {
+    let x, y;
+    if (typeof target === "string") {
+      const b = await page.locator(target).first().boundingBox();
+      if (!b) throw new Error(`cam: no box for ${target}`);
+      x = b.x + b.width * fx; y = b.y + b.height * fy;
+    } else ({ x, y } = target);
+    cam.push({ t: +now().toFixed(3), x: Math.round(x), y: Math.round(y), z, ms });
+  };
+  page.camOut = async (ms = 800) => { cam.push({ t: +now().toFixed(3), x: 960, y: 540, z: 1, ms }); };
   await act(page, at);
   await at(take.seconds + 0.8);
   const video = page.video();
   await ctx.close();
   const out = path.join(WORK, `${take.name}.webm`);
   await video.saveAs(out);
-  writeFileSync(path.join(WORK, `${take.name}.json`), JSON.stringify({ start, seconds: take.seconds }));
+  writeFileSync(path.join(WORK, `${take.name}.json`), JSON.stringify({ start, seconds: take.seconds, cam, frame: Boolean(opts.frame) }));
   console.log(`  ${take.name}: ${take.seconds} s, starts at ${start.toFixed(2)} s → ${path.relative(ROOT, out)}`);
 }
 
 // ---- terminal takes: real output, typed and streamed by term.html ----
-const term = (title, steps) => async (take) => record(take, FULL,
+const term = (title, steps, camera) => async (take) => record(take, FULL,
   async (p) => { await p.goto(file("term.html")); await p.evaluate(() => document.fonts.ready); },
-  async (p) => { await p.evaluate((s) => window.play(s), { title, steps }); });
+  async (p, at) => {
+    const done = p.evaluate((s) => window.play(s), { title, steps });
+    if (camera) await camera(p, at);
+    await done;
+  });
+// wait until a terminal line containing `text` is on screen
+const line = (p, text) => p.waitForFunction((t) => [...document.querySelectorAll(".ln")].some((l) => l.textContent.includes(t)), text, { timeout: 60000 });
 
 const RECIPES = {
   "card-problem": (t) => card(t, "problem"),
@@ -159,7 +180,11 @@ const RECIPES = {
     note: "media/captures/25-pay-rf.txt",
     cmd: 'bergwacht pay ana ben 0.03 --ref RF18539007547034 --memo "cheese order, Travel Rule demo"',
     out: lines(capture("media/captures/25-pay-rf.txt"), 0, 2), cps: 19, lineMs: 900,
-  }]),
+  }], async (p, at) => {
+    await line(p, "sealed:"); await sleep(300);
+    await p.cam('.ln:has-text("sealed:")', 1.45, 1000, { fx: 0.4 });
+    await at(9.5); await p.cam('.ln:has-text("ML-KEM-1024")', 1.45, 900, { fx: 0.45 });
+  }),
   "term-fraud": term("cheat · watch · testnet run", [
     { note: "media/captures/22-cheat.txt", cmd: "bergwacht cheat", out: capture("media/captures/22-cheat.txt"), cps: 20, noteWait: 250, before: 250, enter: 250, think: 300, after: 350 },
     { note: "media/captures/24-cheat5.txt", cmd: "bergwacht cheat", out: capture("media/captures/24-cheat5.txt"), cps: 20, noteWait: 250, before: 250, enter: 250, think: 300, after: 350 },
@@ -173,11 +198,65 @@ const RECIPES = {
   "term-qday": term("qday · testnet run", [{
     note: "media/captures/05-qday.txt",
     cmd: "bergwacht qday", out: lines(capture("media/captures/05-qday.txt"), 1), cps: 14, lineMs: 330,
-  }]),
+  }], async (p) => {
+    await line(p, "Ana's balance"); await sleep(300);
+    await p.cam('.ln:has-text("refused")', 1.35, 1000, { fx: 0.4 });
+  }),
   "term-escape": term("watch · testnet run", [{
     note: "media/captures/28-escape-live.txt",
     cmd: "bergwacht watch", out: capture("media/captures/28-escape-live.txt"), cps: 14, lineMs: 380, before: 300,
   }]),
+
+  // ---- today's evidence (#224): live chain read of the drill tx, the judge, the co-signer probe ----
+  "term-drill": term("drill · live chain read, 2 Dec 2026", [
+    { note: "evidence/atomic-drill-bergwacht-1-batch8.json · the drill: one tx, signed by our watchtower alone",
+      cmd: "curl -s $REST/cosmos/tx/v1beta1/txs/4BEAC716…E7DE | jq '{code, height, messages, fraud_upheld}'",
+      out: capture("media/video/live/drill-tx.txt"), cps: 40, lineMs: 120, noteWait: 300, before: 200, think: 500 },
+  ], async (p, at) => {
+    await line(p, "MsgChallengeBatch"); await sleep(300);
+    await p.cam('.ln:has-text("MsgExec")', 1.75, 1000, { fx: 0.3 });
+    await line(p, "msg_index"); await sleep(500);
+    await p.cam('.ln:has-text("challenger")', 1.6, 1100, { fx: 0.35 });
+    await at(11.0); await p.camOut(900);
+  }),
+  "term-judge": term("judge · read-only, 2 Dec 2026", [
+    { note: "media/video/live/judge.txt · six checks against the chain, no key; rows and batch 8 shown",
+      cmd: `node scripts/judge.mjs | grep -oE "^PASS +[0-9]\\. [A-Za-z-]+( [A-Za-z-]+)*|batch 8:[^;]*|^chain: .*"`,
+      out: capture("media/video/live/judge-rows.txt"), cps: 34, lineMs: 280, noteWait: 250, before: 200, think: 900 },
+  ], async (p) => {
+    await line(p, "chain: 6 PASS"); await sleep(300);
+    await p.cam('.ln:has-text("OUR watchtower")', 1.35, 1000, { fx: 0.5 });
+  }),
+  "term-cosigner": term("co-signer probe · testnet, 2 Dec 2026", [
+    { note: "evidence/cosigner-probe.json · Mallory's hybrid tx with Ana's stolen classical key as a second signer",
+      cmd: "jq '{outcome, victimBalance}' evidence/cosigner-probe.json", out: capture("media/video/live/cosigner.txt"), cps: 34, lineMs: 160, noteWait: 300, before: 200, think: 300 },
+  ], async (p) => {
+    await line(p, "victimBalance"); await sleep(200);
+    await p.cam('.ln:has-text("code 21")', 1.45, 1000, { fx: 0.4 });
+  }),
+
+  "web-bundle": (take) => record(take, WEB, async (p) => {
+    await p.goto(LIVE + "/verify.html", { waitUntil: "networkidle" });
+    await p.evaluate(() => document.fonts.ready);
+    p.r = rig(p); await p.r.scroll(await p.r.docTop("h1", 60), 1); await p.r.park(1310, 640);
+  }, async (p, at) => {
+    const r = p.r;
+    await at(0.3); await r.glide('button[data-file="proof-bundle-bergwacht-1-batch8.json"]', 1300);
+    await p.cam('button[data-file="proof-bundle-bergwacht-1-batch8.json"]', 1.5, 900);
+    await at(1.8); await p.mouse.down(); await p.mouse.up();
+    await p.waitForFunction(() => document.getElementById("verdict").textContent === "VALID", null, { timeout: 60000 });
+    await p.camOut(700);
+    await at(3.2); await r.scroll(await r.docTop("#out", 34), 1300);
+    await at(4.6); await r.glide("#verdict", 900); await p.cam("#verdict", 1.6, 900);
+    await at(6.3); await p.camOut(600); await r.scroll(await r.docTop("#checks", 131), 1300);
+    await at(7.8); await r.glide('#checks tr:has-text("chain") td:nth-child(2)', 900, { fx: 0.25 });
+    await p.cam('#checks tr:has-text("chain")', 1.45, 900, { fx: 0.35 });
+    await at(10.0); await p.camOut(700); await r.scroll(await r.docTop("#out", 34), 1200);
+    await at(11.3); await r.glide("#flip", 900);
+    await at(12.3); await p.mouse.down(); await p.mouse.up();
+    await p.waitForFunction(() => document.getElementById("verdict").textContent === "NOT VALID", null, { timeout: 60000 });
+    await at(12.9); await p.cam("#verdict", 1.6, 900);
+  }),
 
   // ---- browser takes ----
   "web-public": (take) => record(take, WEB, async (p) => {
@@ -192,6 +271,7 @@ const RECIPES = {
     await at(0.3); await r.glide("#v-public", 1300);
     await at(2.0); await r.scroll(await r.rowTop(24), 1800, "#inbox");
     await at(4.0); await r.glide(`${r.rowSel(23)} > div:nth-child(3)`, 1300, { fx: 0.3, fy: 0.25 });
+    await at(4.2); await p.cam(`${r.rowSel(23)} > div:nth-child(3)`, 1.55, 1000, { fx: 0.5 });
     await at(5.6); await r.glide(`${r.rowSel(23)} > div:nth-child(3)`, 1900, { fx: 0.75, fy: 0.85 });
   }),
 
@@ -226,8 +306,9 @@ const RECIPES = {
   }, async (p, at) => {
     const r = p.r;
     const rej = (n) => `#batches tr:has(td:text-is("${n}")):has-text("rejected") td:nth-child(2)`;
-    await at(0.2); await r.glide(rej(5), 1300, { fx: 0.3 });
-    await at(1.9); await r.glide(rej(2), 1200, { fx: 0.3 });
+    await at(0.2); await r.glide(rej(8), 1300, { fx: 0.3 }); await p.cam(rej(8), 1.5, 900, { fx: 0.6 });
+    await at(1.9); await r.glide(rej(5), 1000, { fx: 0.3 }); await p.camOut(800);
+    await at(2.6); await r.glide(rej(2), 600, { fx: 0.3 });
     await at(3.2); await r.scroll("max", 1200, "section.batches .scroll");
     await at(4.5); await r.glide(rej(1), 900, { fx: 0.3 });
     await at(5.6); await r.scroll(await r.docTop("section.events", 19), 1500);
@@ -248,6 +329,7 @@ const RECIPES = {
     for (const [t, n] of [[0.2, 7], [1.0, 6], [1.8, 4], [2.6, 3]]) { await at(t); await r.glide(fin(n), 700, { fx: 0.45 }); }
     await at(3.6); await r.scroll("max", 1500);
     await at(5.0); await r.glide("#parties tr:has-text('watcher') td:last-child", 1200, { fx: 0.45 });
+    await p.cam("#parties tr:has-text('watcher')", 1.5, 900);
   }),
 
   "web-ticket": (take) => record(take, WEB, async (p) => {
@@ -262,7 +344,8 @@ const RECIPES = {
     await at(3.4); await p.mouse.down(); await p.mouse.up();
     await p.waitForFunction(() => document.getElementById("verdict").textContent === "VALID", null, { timeout: 30000 });
     await at(4.6); await r.scroll(await r.docTop("#out", 34), 1500);
-    await at(6.2); await r.glide("#verdict", 1100);
+    await at(6.2); await r.glide("#verdict", 1100); await p.cam("#verdict", 1.6, 900);
+    await at(7.6); await p.camOut(600);
     await at(8.2); await r.scroll(await r.docTop("#checks", 131), 1500);
     await at(9.9); await r.glide("#checks tr:nth-child(1) td:nth-child(2)", 700, { fx: 0.25 });
     await at(10.7); await r.glide("#checks tr:nth-child(6) td:nth-child(2)", 2600, { fx: 0.25 });
@@ -271,6 +354,7 @@ const RECIPES = {
     await at(16.8); await r.glide("#flip", 1000);
     await at(18.0); await p.mouse.down(); await p.mouse.up();
     await p.waitForFunction(() => document.getElementById("verdict").textContent === "NOT VALID", null, { timeout: 30000 });
+    await at(18.6); await p.cam("#verdict", 1.6, 900);
     await at(19.4); await r.glide("#fields", 1400, { fx: 0.6, fy: 0.45 });
   }),
 
@@ -302,6 +386,8 @@ const RECIPES = {
     await at(1.9); await p.mouse.down(); await p.mouse.up();
     await p.waitForSelector("#board tr td");
     await at(3.0); await r.glide("#board tr:has-text('bergwacht-1') td:last-child", 1400, { fx: 0.15 });
+    await p.cam("#board tr:has-text('bergwacht-1')", 1.4, 1000);
+    await at(4.5); await p.camOut(700);
     await at(4.6); await r.scroll(await r.docTop("section.board", 19), 1500);
     await at(6.2); await r.scroll(240, 2000, "section.board .scroll");
     await at(8.3); await r.glide("#board tr:nth-child(9) td:last-child", 1400, { fx: 0.15 });
@@ -328,8 +414,21 @@ async function captions() {
   console.log(`  captions: ${shots.filter((s) => s.caption).length} PNGs`);
 }
 
+/** #224: the backdrop and the window mask that browser takes are framed with (media/video/frame.html). */
+async function frameAssets() {
+  const page = await browser.newPage(FULL);
+  for (const k of ["bg", "mask"]) {
+    await page.goto(file("frame.html") + "#" + k);
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(200);
+    await page.screenshot({ path: path.join(WORK, `frame-${k}.png`), omitBackground: k === "mask" });
+  }
+  await page.close();
+  console.log("  frame: frame-bg.png, frame-mask.png");
+}
+
 const want = process.argv.slice(2);
-if (!want.length || want.includes("captions")) await captions();
+if (!want.length || want.includes("captions")) { await captions(); await frameAssets(); }
 for (const t of takes) {
   if (want.length && !want.includes(t.name)) continue;
   if (t.name === "cover") continue; // a still: assemble.mjs pushes in on media/cover.png

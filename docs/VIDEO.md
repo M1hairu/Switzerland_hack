@@ -101,7 +101,7 @@ node bin/bergwacht.mjs check-ticket evidence/ticket-bergwacht-1-23.json
 
 Caption: Same ticket in the browser, straight against QoreChain. One bit flipped: NOT VALID.
 Evidence: output of the page's checks (run 2 Dec 2026): six VALID rows and the disclosed RF18539007547034; after "Flip one bit and re-check": `NOT VALID`, "one bit of contentKey flipped", "why: does not decrypt". Same ticket `evidence/ticket-bergwacht-1-23.json` as shot 7.
-URL: https://bergwacht.5-129-231-165.sslip.io/verify.html?file=ticket-bergwacht-1-23.json
+URL: https://bergwacht.nedovost.org/verify.html?file=ticket-bergwacht-1-23.json
 
 Wait for VALID (~2 s), let the six checks sit, then click **Flip one bit and re-check**.
 
@@ -131,7 +131,7 @@ node bin/bergwacht.mjs status
 
 Caption: Live dashboard: drill batch 8 rejected, every batch re-executed by our replay, inbox sealed.
 Evidence: output of the page (2 Dec 2026): batches 9 final · 0 pending · 4 rejected, row `8 rejected · our replay agrees · unanchored 4bf6288243…1923849a` above `8 finalized ✓ replay · anchored`, inbox in Public view; the same batches in the output of `status` (shot 10).
-URL: https://bergwacht.5-129-231-165.sslip.io/
+URL: https://bergwacht.nedovost.org/
 
 Scroll slowly from the overview to Settlement batches (batch 8's two rows) and the inbox.
 
