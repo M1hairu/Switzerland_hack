@@ -89,3 +89,13 @@ test("a collision lists every seq of that account and nonce, in the order seen",
 test("no transactions report nothing", () => {
   assert.deepEqual(scan([]), { gaps: [], collisions: [] });
 });
+
+test("a number or negative nonce throws TypeError", () => {
+  assert.throws(() => scan([tx("ana", 0, 1), tx("ana", 1, 2)]), TypeError);
+  assert.throws(() => scan([tx("ana", -1n, 1)]), TypeError);
+});
+
+test("a nonce far past the tx count throws RangeError instead of hanging", () => {
+  assert.throws(() => scan([tx("ana", 2n ** 63n, 1)]), RangeError);
+  assert.throws(() => scan([tx("ana", 5_000_000n, 1)]), RangeError);
+});
