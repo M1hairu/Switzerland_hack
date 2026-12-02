@@ -1,0 +1,22 @@
+# ~/etc/bergwacht.caddy — Bergwacht public dashboard + network board (M1hairu/Switzerland_hack, #149).
+# Caddyfile: import /home/takopi/etc/bergwacht.caddy
+bergwacht.5-129-231-165.sslip.io {
+	log {
+		output file /home/takopi/logs/caddy/bergwacht.access.log {
+			roll_size 20MiB
+			roll_keep 3
+		}
+		format json
+	}
+	encode zstd gzip
+	request_body {
+		max_size 64KB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+	reverse_proxy 127.0.0.1:8787
+}

@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Title cards of the demo video (#154), 1920×1080, in the cover's identity (media/cover.html).
+     card.html#problem · card.html#fraud · card.html#outro. Animations start when <body> gets class "go"
+     (media/video/record.mjs adds it at the take's t = 0); open the page by hand and they start after 0.5 s.
+     Every claim is the fact-checked wording from evidence/ONCHAIN.md; nothing here is a number we made up. -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="../../web/brand.css">
+<style>
+html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--night);color:var(--parchment)}
+.card{position:absolute;inset:0;display:none}
+.card.on{display:block}
+.photo{position:absolute;inset:-2%;background:url(../art/ridge-1920.jpg) center/cover;transform:scale(1.06);opacity:.0}
+.go .photo{animation:drift 12s cubic-bezier(.25,.1,.25,1) forwards, show 2.4s ease forwards}
+@keyframes drift{to{transform:scale(1)}}
+@keyframes show{to{opacity:var(--photo,1)}}
+.veil{position:absolute;inset:0;background:
+  linear-gradient(90deg,rgba(3,5,10,.92) 0%,rgba(3,5,10,.7) 40%,rgba(3,5,10,.15) 75%),
+  linear-gradient(0deg,rgba(3,5,10,.7) 0%,rgba(3,5,10,0) 30%)}
+.kicker{position:absolute;left:120px;top:104px;font:500 19px/1 var(--mono);letter-spacing:.32em;color:var(--silver);text-transform:uppercase}
+.kicker b{color:var(--gold);font-weight:600}
+.ruler{position:absolute;left:120px;right:120px;bottom:50px;height:12px;border-top:1px solid rgba(236,230,216,.22);
+  background:repeating-linear-gradient(90deg,rgba(236,230,216,.22) 0 1px,transparent 1px 24px) top/100% 5px no-repeat}
+.ruler::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(236,230,216,.3) 0 1px,transparent 1px 240px) top/100% 12px no-repeat}
+.up{opacity:0;transform:translateY(14px)}
+.go .up{animation:up 1.3s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:var(--d,0s)}
+@keyframes up{to{opacity:1;transform:none}}
+.n{font-family:var(--mono);font-size:.78em;letter-spacing:.02em}
+.g{color:var(--gold)}
+
+/* problem */
+#problem h2{position:absolute;left:112px;top:250px;width:1500px;margin:0;font:500 86px/1.08 var(--serif);letter-spacing:-.005em}
+#problem .then{position:absolute;left:122px;top:560px;width:1300px;padding-left:30px;border-left:1px solid var(--gold);
+  font:italic 400 52px/1.25 var(--serif);color:var(--parchment-dim)}
+#problem .then small{display:block;margin-top:18px;font:400 22px/1.4 var(--mono);letter-spacing:.08em;color:var(--silver);font-style:normal}
+
+/* fraud */
+#fraud{--photo:.55}
+#fraud .s1{position:absolute;left:112px;top:205px;width:1500px;margin:0;font:500 76px/1.1 var(--serif)}
+#fraud .s2{position:absolute;left:122px;top:420px;width:1160px;padding-left:30px;border-left:1px solid var(--gold);font:400 44px/1.32 var(--serif);color:var(--parchment-dim)}
+#fraud .s3{position:absolute;left:122px;top:690px;width:1120px;padding-left:31px;font:italic 400 44px/1.32 var(--serif);color:var(--parchment)}
+#fraud svg{position:absolute;inset:0}
+#fraud .lbl{position:absolute;font:400 19px/1.5 var(--mono);color:var(--parchment-dim);white-space:nowrap}
+#fraud .lbl b{display:block;font-weight:600;color:var(--gold);letter-spacing:.1em;text-transform:uppercase;font-size:16px}
+
+/* outro */
+#outro{--photo:1}
+#outro h2{position:absolute;left:112px;top:170px;margin:0;font:500 170px/1 var(--serif);letter-spacing:-.01em}
+#outro .sub{position:absolute;left:122px;top:362px;font:italic 400 40px/1.2 var(--serif);color:var(--parchment-dim)}
+#outro dl{position:absolute;left:122px;top:470px;margin:0;display:grid;grid-template-columns:auto;row-gap:30px}
+#outro dt{font:400 40px/1.15 var(--mono);color:var(--parchment);letter-spacing:.01em}
+#outro dd{margin:6px 0 0;font:italic 400 26px/1.2 var(--serif);color:var(--silver)}
+#outro .track{position:absolute;left:120px;bottom:110px;font:500 22px/1 var(--mono);letter-spacing:.3em;text-transform:uppercase;color:var(--silver)}
+#outro .track b{color:var(--gold);font-weight:600}
+</style></head><body>
+
+<section class="card" id="problem">
+  <div class="photo" style="--photo:.35"></div><div class="veil"></div>
+  <div class="kicker up">01 · <b>The problem</b></div>
+  <h2 class="up" style="--d:.3s">Businesses can’t put invoices and counterparties on&nbsp;a&nbsp;public&nbsp;chain.</h2>
+  <div class="then up" style="--d:2.4s">Classical encryption is harvest-now-decrypt-later.
+    <small>ciphertext stored today · read on Q-Day</small></div>
+  <div class="ruler"></div>
+</section>
+
+<section class="card" id="fraud">
+  <div class="photo"></div><div class="veil"></div>
+  <div class="kicker up">04 · <b>Fraud on the live testnet</b> · evidence/ONCHAIN.md</div>
+  <h2 class="s1 up" style="--d:.3s">We published three batches with a deliberately wrong root.</h2>
+  <div class="s2 up" style="--d:2.2s">Three different independent watchtowers proved them wrong within one or two blocks; the chain rejected each and slashed <span class="n g">1,000 QOR</span> of our bond each time.</div>
+  <div class="s3 up" style="--d:5.6s">Our own watchtower re-executed every one and reached the same verdict.</div>
+  <svg viewBox="0 0 1920 1080" fill="none" class="up" style="--d:1s">
+    <polyline points="1390,640 1550,600 1710,560" stroke="rgba(232,176,75,.55)" stroke-width="1" stroke-dasharray="2 7"/>
+    <g stroke="#E8B04B" stroke-width="1.2"><circle cx="1390" cy="640" r="9"/><circle cx="1550" cy="600" r="9"/><circle cx="1710" cy="560" r="9"/></g>
+  </svg>
+  <div class="lbl up" style="left:1350px;top:664px;--d:1.2s"><b>batch 1</b>watcher I<br>+2 blocks</div>
+  <div class="lbl up" style="left:1510px;top:624px;--d:1.4s"><b>batch 2</b>watcher II<br>+1 block</div>
+  <div class="lbl up" style="left:1670px;top:584px;--d:1.6s"><b>batch 5</b>watcher III<br>+1 block</div>
+  <div class="ruler"></div>
+</section>
+
+<section class="card" id="outro">
+  <div class="photo"></div><div class="veil"></div>
+  <div class="kicker up">QoreChain · <b>Protocol Builders</b> · testnet qorechain-diana</div>
+  <h2 class="up" style="--d:.2s">Bergwacht</h2>
+  <div class="sub up" style="--d:.6s">A post-quantum payment rollup with a watch on every peak.</div>
+  <dl>
+    <div class="up" style="--d:1.2s"><dt>bergwacht.5-129-231-165.sslip.io</dt><dd>the live dashboard</dd></div>
+    <div class="up" style="--d:1.7s"><dt>bergwacht.5-129-231-165.sslip.io/verify.html</dt><dd>check a receipt or a ticket yourself, in the browser</dd></div>
+    <div class="up" style="--d:2.2s"><dt>github.com/M1hairu/Switzerland_hack</dt><dd>code, tests, evidence</dd></div>
+  </dl>
+  <div class="track up" style="--d:2.8s">Build Before Q-Day · <b>Protocol Builders</b></div>
+  <div class="ruler"></div>
+</section>
+
+<script>
+  const id = (location.hash || "#problem").slice(1);
+  document.getElementById(id)?.classList.add("on");
+  if (!navigator.webdriver) setTimeout(() => document.body.classList.add("go"), 500);
+</script>
+</body></html>
