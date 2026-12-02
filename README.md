@@ -119,7 +119,8 @@ What the live run showed:
   (inbox post [`F805B23C…`](https://explore.qore.network/qorechain-diana/tx/F805B23C6B6932E5C960310A38392F6CCA2DD31A6AD8D476155AE75EF474574E),
   20:15 UTC, 1 Dec) queued withdrawal #1. The liquidity provider (the watcher account) paid Ana 0.2985 QOR
   in [`BD58462E…`](https://explore.qore.network/qorechain-diana/tx/BD58462ED8BDCB86423ED5B0C4C1E75C1C68D1D67504F6F1E541AA07E617B88D)
-  at 20:16, when batch 0 had just been submitted and was not final (`finalized_at` 11109000, checked on chain); the
+  at 20:16 (block 11106519), 9 blocks before batch 0 was even submitted (11106528) and about 2,500 blocks
+  before it was final (`finalized_at` 11109000, checked on chain); the
   receipt is signed with ML-DSA-87 ([`evidence/fastexit-bergwacht-1-10.json`](evidence/fastexit-bergwacht-1-10.json)). After the window the LP
   collected the full 0.3 QOR with
   [`8EFBFE2C…`](https://explore.qore.network/qorechain-diana/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532)

@@ -78,4 +78,6 @@ test("the Qorva board excerpt is dated and README quotes it; README credits Wick
   assert.ok(readme.includes("evidence/qorva-board-bergwacht-1.json"));
   assert.match(readme, /Wicketgate/);
   assert.doesNotMatch(readme, /3 of 3/);
+  const submission = read("docs/SUBMISSION.md").replace(/\s+/g, " ");
+  assert.ok(submission.includes(`${ev.rollup.matched}/${ev.rollup.batchCount}`), "SUBMISSION quotes the same Qorva figure");
 });
