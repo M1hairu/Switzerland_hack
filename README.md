@@ -309,6 +309,12 @@ BERGWACHT_DIR="$HOME/.config/bergwacht-observer" BERGWACHT_ROLLUP=bergwacht-1 \
   node bin/bergwacht.mjs watch --observe --subscribe
 ```
 
+Detection quality is measured two ways, kept apart: `node scripts/detect-bench.mjs` runs labelled
+**fixtures** (matching roots, state-root mismatch, withdrawals-root mismatch, unavailable inbox data)
+through the observer and counts misses, false alarms and indeterminate outcomes separately
+(unavailable data is indeterminate, never a match); live latency from real batches is in
+`evidence/detect-latency-2026-12-02.md`.
+
 With `--subscribe`, the observer also runs a read-only fast path (`src/stream-observer.mjs`): on a
 batch event it fetches only that batch, checks the entries it consumed against the chain's inbox
 accumulator, replays them from a verified checkpoint and compares the state and withdrawals roots,
