@@ -1,11 +1,12 @@
 // Page-parallel download of a rollup's inbox posts, for the coverage replay only (#291).
 //
-// The node's tx search is paged and slow (~10-15 s per 100 txs); the RDK walks the pages one after
+// The node's tx search is paged and slow (~10-25 s per 100 txs); the RDK walks the pages one after
 // another, which takes about an hour for a 26k-post rollup. Here the pages run in a bounded pool,
 // each page is retried with backoff, txs are deduped by hash, and the result is only accepted when
 // it is complete: as many txs as the chain's own total, and inbox sequences 1..head with no gap.
-// It writes the same on-disk index file (inbox.mjs) the watchtower reads, so the replay finds its
-// posts already there; every range is still checked against the chain's accumulator afterwards.
+// A pageCache file keeps finished pages across runs so a budget stop resumes without re-reading
+// them. It writes the same on-disk index file (inbox.mjs) the watchtower reads, so the replay finds
+// its posts already there; every range is still checked against the chain's accumulator afterwards.
 
 import { writeFileSync, readFileSync, existsSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -14,38 +15,84 @@ import { postsFromTx, depositsFromTx, txHeight } from "./inbox-read.mjs";
 
 const sleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
 
+function readCache(file) {
+  if (!file || !existsSync(file)) return null;
+  try { return JSON.parse(readFileSync(file, "utf8")); } catch { return null; }
+}
+
+function savePageCache(file, doc) {
+  if (!file) return;
+  mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  writeFileSync(file, JSON.stringify(doc), { mode: 0o600 });
+}
+
 /**
- * @param {{getPage:(page:number, limit:number)=>Promise<{txs:{hash:string}[], total:number}>, limit?:number, concurrency?:number, retries?:number, backoffMs?:number, onProgress?:(done:number,pages:number)=>void}} o
+ * @param {{getPage:(page:number, limit:number)=>Promise<{txs:{hash:string}[], total:number}>, limit?:number, concurrency?:number, retries?:number, backoffMs?:number, onProgress?:(done:number,pages:number)=>void, pageCache?:{file:string}, deadline?:number}} o
  * @returns {Promise<{txs:object[], total:number, pages:number}>}
  */
-export async function fetchAllPages({ getPage, limit = 100, concurrency = 6, retries = 6, backoffMs = 1000, onProgress }) {
+export async function fetchAllPages({ getPage, limit = 100, concurrency = 6, retries = 6, backoffMs = 1000, onProgress, pageCache, deadline }) {
+  const cacheFile = pageCache?.file;
+  const budgetErr = () => new Error("run budget exhausted: inbox history scan unfinished");
   const withRetry = async (page) => {
     for (let attempt = 0; ; attempt++) {
+      if (deadline !== undefined && Date.now() > deadline) throw budgetErr();
       try { return await getPage(page, limit); }
       catch (e) {
+        if (/budget|deadline|unfinished/i.test(String(e?.message || e))) throw e;
         if (attempt >= retries) throw e;
         await sleepMs(backoffMs * 2 ** attempt);
       }
     }
   };
-  const first = await withRetry(1);
-  const total = Number(first.total);
+
+  const cached = readCache(cacheFile);
+  if (cached?.complete === true && cached.limit === limit && Array.isArray(cached.txs) && Number.isInteger(cached.total) && cached.txs.length === cached.total) {
+    return { txs: cached.txs, total: cached.total, pages: Math.max(1, Math.ceil(cached.total / limit)) };
+  }
+
+  let total = (cached?.limit === limit && Number.isInteger(cached.total)) ? cached.total : undefined;
+  const pagesMap = (cached?.limit === limit && cached.pages && typeof cached.pages === "object") ? { ...cached.pages } : {};
+
+  if (total === undefined || !pagesMap["1"]) {
+    if (deadline !== undefined && Date.now() > deadline) throw budgetErr();
+    const first = await withRetry(1);
+    total = Number(first.total);
+    pagesMap["1"] = first.txs;
+  }
   if (!Number.isInteger(total) || total < 0) throw new Error("the node did not report a tx count");
-  const pages = Math.max(1, Math.ceil(total / limit));
-  const byHash = new Map();
-  const add = (txs) => { for (const t of txs) byHash.set(t.hash, t); };
-  add(first.txs);
-  let next = 2, done = 1;
+
+  const pageCount = Math.max(1, Math.ceil(total / limit));
+  const missing = [];
+  for (let p = 1; p <= pageCount; p++) if (!pagesMap[String(p)]) missing.push(p);
+  savePageCache(cacheFile, { total, limit, pages: pagesMap });
+
+  let next = 0;
+  let done = pageCount - missing.length;
+  onProgress?.(done, pageCount);
   const worker = async () => {
-    while (next <= pages) {
-      const p = next++;
-      add((await withRetry(p)).txs);
-      onProgress?.(++done, pages);
+    while (next < missing.length) {
+      if (deadline !== undefined && Date.now() > deadline) throw budgetErr();
+      const p = missing[next++];
+      pagesMap[String(p)] = (await withRetry(p)).txs;
+      savePageCache(cacheFile, { total, limit, pages: pagesMap });
+      onProgress?.(++done, pageCount);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(0, pages - 1)) }, worker));
+  try {
+    await Promise.all(Array.from({ length: Math.min(concurrency, Math.max(0, missing.length)) }, worker));
+  } catch (e) {
+    savePageCache(cacheFile, { total, limit, pages: pagesMap });
+    throw e;
+  }
+
+  const byHash = new Map();
+  for (let p = 1; p <= pageCount; p++) {
+    for (const t of pagesMap[String(p)] || []) byHash.set(t.hash, t);
+  }
   if (byHash.size !== total) throw new Error(`incomplete: ${byHash.size} of ${total} txs`);
-  return { txs: [...byHash.values()], total, pages };
+  const txs = [...byHash.values()];
+  savePageCache(cacheFile, { total, limit, pages: pagesMap, complete: true, txs });
+  return { txs, total, pages: pageCount };
 }
 
 /** Inbox sequences must be exactly 1..head: no gap, no duplicate, none beyond the head. */
@@ -62,8 +109,9 @@ export function assertContiguous(seqs, head) {
 /**
  * Download every post and deposit of `rollupId` in parallel and write the index file
  * `<dir>/inbox-<id>.json`. Skips when a complete index is already there.
+ * `pageCacheDir` + `deadline` make the tx-search itself resumable within an RPC budget (#291).
  */
-export async function prefillInbox({ rest, rollupId, dir, concurrency = 6, log = () => {} }) {
+export async function prefillInbox({ rest, rollupId, dir, concurrency = 6, log = () => {}, pageCacheDir, deadline }) {
   const file = path.join(dir, `inbox-${rollupId}.json`);
   const head = Number((await rest.getInbox(rollupId)).headSequence);
   if (existsSync(file)) {
@@ -85,7 +133,11 @@ export async function prefillInbox({ rest, rollupId, dir, concurrency = 6, log =
       });
       return { txs, total: Number(body.total ?? 0) };
     };
-    const r = await fetchAllPages({ getPage, concurrency, onProgress: (d, p) => { if (d % 10 === 0 || d === p) log(`${ev}: page ${d}/${p}`); } });
+    const cache = pageCacheDir ? { file: path.join(pageCacheDir, `${rollupId}-${ev}.pages.json`) } : undefined;
+    const r = await fetchAllPages({
+      getPage, concurrency, deadline, pageCache: cache,
+      onProgress: (d, p) => { if (d % 10 === 0 || d === p) log(`${ev}: page ${d}/${p}`); },
+    });
     for (const t of r.txs) {
       maxHeight = Math.max(maxHeight, t.height);
       for (const e of t.es) entries.set(e.seq, e);

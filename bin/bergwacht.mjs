@@ -303,14 +303,26 @@ async function boardCoverage({ f, all, tip, jobs, idHash }) {
     let out = cacheFile && existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : undefined;
     if (!out) {
       skipped = Date.now() > deadline;
-      // --parallel-posts N: download this rollup's posts in N parallel pages first (coverage path only; the index file is the one `watch` uses)
+      // --parallel-posts N: download this rollup's posts in N parallel pages first (coverage path only; the index file is the one `watch` uses).
+      // With --cache, each page is checkpointed so a budget stop resumes the history scan without re-reading finished pages (#291).
       const pp = Number(f["parallel-posts"]);
       if (!skipped && f["parallel-posts"] && r.executionVm === "qledger-v1") {
         const t0 = Date.now();
-        const res = await prefillInbox({ rest, rollupId: r.rollupId, dir: DIR, concurrency: pp, log: (m) => console.log(c.d(`    ${idHash(r.rollupId).slice(0, 8)} ${m} (${Math.round((Date.now() - t0) / 1000)}s)`)) });
-        console.log(c.d(`    posts ready: head ${res.head}${res.reused ? " (index reused)" : ""}, ${Math.round((Date.now() - t0) / 1000)}s`));
+        try {
+          const res = await prefillInbox({
+            rest, rollupId: r.rollupId, dir: DIR, concurrency: pp, deadline,
+            pageCacheDir: f.cache && f.cache !== true ? path.join(f.cache, "pages") : undefined,
+            log: (m) => console.log(c.d(`    ${idHash(r.rollupId).slice(0, 8)} ${m} (${Math.round((Date.now() - t0) / 1000)}s)`)),
+          });
+          console.log(c.d(`    posts ready: head ${res.head}${res.reused ? " (index reused)" : ""}, ${Math.round((Date.now() - t0) / 1000)}s`));
+        } catch (e) {
+          if (!/budget|deadline|unfinished/i.test(String(e?.message || e))) throw e;
+          skipped = true;
+          out = await skipRollup(r, { rest }, "run budget exhausted: inbox history scan unfinished");
+          console.log(c.d(`    posts scan paused under budget (${Math.round((Date.now() - t0) / 1000)}s): ${e.message}`));
+        }
       }
-      out = skipped
+      if (!out) out = skipped
         ? await skipRollup(r, { rest }, "run budget exhausted: the replay of this rollup did not complete")
         : await coverRollup(r, { rest, newReplayer });
       out.replayedAtHeight = await rest.getLatestHeight().catch(() => undefined);
