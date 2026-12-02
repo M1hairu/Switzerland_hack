@@ -25,7 +25,7 @@ if (typeof document !== "undefined") {
     host.appendChild(cv);
     const ctx = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     const BIG = "500 56px 'EB Garamond', 'Cormorant Garamond', Georgia, serif", TILT = 0.26, MONO = "11px 'JetBrains Mono', ui-monospace, monospace", TINY = "8px 'JetBrains Mono', ui-monospace, monospace";
-    let facts = {}, rings = [], W = 0, H = 620, dpr = 1, raf = 0, t0 = performance.now();
+    let facts = {}, rings = [], W = 0, H = 590, dpr = 1, raf = 0, t0 = performance.now();
 
     const size = () => {
       dpr = Math.min(devicePixelRatio || 1, 1.5); W = host.clientWidth || 900;
