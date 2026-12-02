@@ -57,7 +57,9 @@ export function parseRejections(txs, submissions, rollupId) {
       out.push({
         index, height, submittedAt: sub?.submittedAt ?? null, blocksAfter: sub ? height - sub.submittedAt : null,
         challenger: attr(ev, "challenger") ?? null, submitter: attr(ev, "submitter") ?? sub?.sequencer ?? null,
-        slashed: attr(ev, "slashed") ?? null, hash: tx.txhash ?? null, time: tx.timestamp ?? null,
+        slashed: attr(ev, "slashed") ?? null, reward: attr(ev, "challenger_reward") ?? null, burned: attr(ev, "burned") ?? null,
+        secondsAfter: sub?.time && tx.timestamp ? Math.round((Date.parse(tx.timestamp) - Date.parse(sub.time)) / 1000) : null,
+        hash: tx.txhash ?? null, time: tx.timestamp ?? null,
         stateRoot: sub?.stateRoot ?? null, posts: sub?.posts ?? null, inboxStart: sub?.inboxStart ?? null, inboxEnd: sub?.inboxEnd ?? null,
       });
     }
