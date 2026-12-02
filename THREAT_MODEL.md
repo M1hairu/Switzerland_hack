@@ -204,7 +204,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   keys; no ML-KEM secret key is handed over. `web/verify.html` runs the same `checkTicket` in a
   browser; the two posts it reads are checked against the chain's inbox accumulator exactly as the
   CLI does (`src/inbox-read.mjs`, shared), so a node that serves a changed post is caught.
-- **Residual:** revocation is honored only by clients that hold the list; a ticket already copied out is still readable.
+- **Residual:** whoever holds a ticket can read that one payment. A client can check a revocation list (`src/ticket-revoke.mjs`); `check-ticket` does not consult one yet.
 
 ### T14. Running on a shared host rollup
 
