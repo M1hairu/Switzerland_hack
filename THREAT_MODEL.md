@@ -278,6 +278,29 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   address after finality. Checked against `ExitVaultMirror` in tests, not on chain; the contract
   is not deployed.
 
+- **Bonded vault variant (#280, local EVM):** Deploy the matching `contracts/out` vault artifact.
+  Fund LP liquidity by sending QOR to the vault. Each of the two watchers funds its own bond with
+  `depositBond`. Choose a fresh request ID and compute the dedicated repayment address with
+  `bondedExitRoute` in `src/bonded-exit.mjs`. Check it against the deployed vault's
+  `repaymentAddress`, then use its `qor1` encoding as the L2 withdrawal recipient. Each watcher
+  independently replays the canonical Diana inbox from
+  its own verified checkpoint and uses `attestBondedExit` to sign only the matching executed
+  withdrawal. Submit the signatures in constructor watcher order to `front`. The current registered
+  public keys must differ. An advance reserves
+  its full net payout, split between the watchers. The LP cannot spend their reserve. The
+  non-advanced withdrawal still pays the user in full through `sweep` after chain execution.
+- **Covered amount:** The advance carries principal risk until its unique repayment address receives
+  funds. Anyone can call `sweep` after full payment or after the configured repayment window expires.
+  Missing principal comes out of the signed watchers' bonds. A delayed reimbursement first restores
+  the charged bonds. Full coverage applies to the advance, excluding the fee. The role accounts and the
+  user payout address must accept native QOR.
+- **Residual:** This contract sees EVM receipts at the repayment address, not Diana finality or
+  inbox ordering. It depends on both watchers validating those inputs off chain and on someone calling
+  `sweep`. A prolonged rollup or network delay can charge honest watchers temporarily. The repayment
+  window must allow time for the configured challenge window and ordinary withdrawal processing.
+  Local EVM tests mock the two PQC precompiles. Node tests use real ML-DSA-87 signatures for the
+  watcher message. The bonded vault and signer path have no live Diana evidence yet.
+
 ### T16. The EVM settlement contract trusting a wrong root
 
 - **Mitigation:** `BergwachtSettlement.attest` stores a root only if the batch anchor's ML-DSA-87

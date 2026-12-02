@@ -125,6 +125,11 @@ What the live run showed:
   collected the full 0.3 QOR with
   [`8EFBFE2C…`](https://explore.qore.network/qorechain-diana/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532)
   at 21:17: it paid 0.2985 and collected 0.3, the 0.5% fee.
+- **Bonded fast-exit pool (local EVM).** [A separate Diana vault](contracts/BergwachtBondedExitVault.sol)
+  reserves the entire advance in two watchers' bonds, independently of LP liquidity. Each withdrawal
+  has a dedicated CREATE2 repayment address. Repayment releases the reserve. At timeout the vault
+  charges the missing principal, then restores the bond if payment arrives late. See [T15](THREAT_MODEL.md#t15-fast-exit-through-a-liquidity-provider)
+  for the replay and integration steps. This pool has no published Diana deployment yet.
 - **The operator is not needed for liveness.** First the watcher account bonded and submitted
   batch 3 by hand: the chain accepts a batch from an account that is not the rollup's creator.
   Then, with the operator idle, `bw watch --takeover 30` submitted batch 4 on its own after the

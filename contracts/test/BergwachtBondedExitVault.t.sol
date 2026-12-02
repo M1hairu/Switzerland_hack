@@ -63,6 +63,21 @@ contract BergwachtBondedExitVaultTest {
         require(PAYEE.balance == 0.99 ether);
     }
 
+    function testAnOpenAdvanceExhaustsCoverageForAnotherExit() external {
+        fundSecond();
+        vm.deal(FIRST, MIN_BOND);
+        vm.prank(FIRST);
+        vault.depositBond{value: MIN_BOND}();
+        BergwachtBondedExitVault.Exit memory e = example();
+        vault.front(e, signatures(e));
+
+        e.requestId = bytes32(uint256(24));
+        bytes[] memory sigs = signatures(e);
+        vm.expectRevert(BergwachtBondedExitVault.InsufficientBond.selector);
+        vault.front(e, sigs);
+        require(PAYEE.balance == 0.99 ether);
+    }
+
     function testPartialDefaultThenLateRepaymentRestoresOnlySlashedPrincipal() external {
         fundSecond();
         BergwachtBondedExitVault.Exit memory e = example();
@@ -114,6 +129,23 @@ contract BergwachtBondedExitVaultTest {
         approve(FIRST, vault.withdrawMessage(FIRST, 1, 0), sig);
         vm.expectRevert(BergwachtBondedExitVault.InsufficientBond.selector);
         vault.withdraw(FIRST, 1, sig);
+    }
+
+    function testDifferentWatcherAccountsCannotUseTheSamePQCKey() external {
+        fundSecond();
+        BergwachtBondedExitVault.Exit memory e = example();
+        bytes[] memory sigs = new bytes[](2);
+        sigs[0] = new bytes(4627);
+        sigs[1] = sigs[0];
+        bytes memory pk = watcherKey(FIRST);
+        approve(FIRST, vault.exitMessage(e), sigs[0]);
+        vm.mockCall(
+            vault.PQC_KEY_STATUS(),
+            abi.encodeCall(IQorePQC.pqcKeyStatus, (SECOND)),
+            abi.encode(true, uint8(1), pk, true)
+        );
+        vm.expectRevert(BergwachtBondedExitVault.InvalidSignature.selector);
+        vault.front(e, sigs);
     }
 
     function testSecondSignatureMustAuthorizeSameExit() external {
