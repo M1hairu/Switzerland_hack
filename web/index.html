@@ -228,6 +228,27 @@
   #board tr.dim td { color: var(--silver-dim); } #board tr.dim td .ok, #board tr.dim td .warn { color: var(--silver-dim); }
   #board tr.ours td { color: var(--parchment); } #board tr.ours td.mono { color: var(--gold); }
   .atmos .grain { animation: none; }
+  @keyframes enter {
+    from { opacity: 0; transform: translateY(9px); }
+  }
+  @keyframes fade-in { from { opacity: 0; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .brand .title, .brand .sub, .brand .go,
+    main > :is(.dash, .board) { animation: enter 440ms var(--ease-out) both; }
+    .brand .sub { animation-delay: 65ms; }
+    .brand .go { animation-delay: 125ms; }
+    .hud { animation: fade-in 520ms var(--ease-out) both; }
+    td { transition: background-color 180ms ease-out; }
+    .tabs button, .toggle button {
+      position: relative; transition: color 180ms ease-out;
+    }
+    .tabs button.on, .toggle button.on { border-bottom-color: transparent; box-shadow: none; }
+    .tabs button::after, .toggle button::after {
+      content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--gold);
+      opacity: 0; transform: scaleX(.55); transition: opacity 180ms ease-out, transform 240ms var(--ease-out);
+    }
+    .tabs button.on::after, .toggle button.on::after { opacity: 1; transform: scaleX(1); }
+  }
 </style>
 </head>
 <body>
@@ -367,18 +388,33 @@ function evText(e) {
 }
 /* log-formatter:end */
 let view = "public";
+const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+const rendered = new WeakMap();
+
+function paint(id, html, { animate = true } = {}) {
+  const panel = $(id);
+  if (rendered.get(panel) === html) return;
+  rendered.set(panel, html);
+  panel.innerHTML = html;
+  if (animate && motion.matches && panel.offsetWidth) {
+    panel.animate([
+      { opacity: 0.68, transform: "translateY(4px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ], { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
+}
 
 async function loadOverview() {
   const o = await (await fetch("/api/overview")).json();
   if (o.error) throw new Error(o.error);
   explorer = o.explorer;
   $("status").innerHTML = `<b>${esc(o.shared ? `${o.rollupId} (shared host)` : o.rollupId)}</b> on ${esc(o.chain)}, ${esc(nice(o.rollup.status))}, ${esc(nice(o.rollup.settlement))} settlement with a ${Math.round(o.rollup.window / 60)}-minute challenge window`;
-  $("s-escrow").innerHTML = o.rollup.escrow == null ? "unknown" : `${q(o.rollup.escrow)}<small>QOR</small>`;
+  paint("s-escrow", o.rollup.escrow == null ? "unknown" : `${q(o.rollup.escrow)}<small>QOR</small>`);
   $("s-stake").textContent = `${q(o.rollup.stakePool)} QOR`;
   $("s-bond").textContent = `${q(o.bond.amount)} QOR`;
   $("s-inbox").textContent = `${o.inbox.consumed} of ${o.inbox.head}`;
-  $("s-rejected").textContent = String(o.counts.rejected);
-  $("s-final").textContent = String(o.counts.final);
+  paint("s-rejected", esc(o.counts.rejected));
+  paint("s-final", esc(o.counts.final));
   const finals = o.batches.filter((b) => cls(b.status) === "ok"), checked = finals.filter((b) => b.verified === true).length;
   $("s-final-k").textContent = (finals.length && checked === finals.length ? "batches final, all re-executed by our replay" : `batches final, ${checked} of them re-executed by our replay`) + (o.counts.pending ? `; ${o.counts.pending} more in the challenge window` : "");
   // #247: a wrong root and its honest resubmission share an index: read them as a pair and mark where
@@ -393,12 +429,12 @@ async function loadOverview() {
     return tail > 0 && tail <= 8 ? `${esc(s.slice(0, s.length - tail))}<mark class="diff">${esc(s.slice(s.length - tail))}</mark>` : esc(s);
   };
   const seen = new Set();
-  $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr${seen.has(b.index) ? ' class="same"' : (seen.add(b.index), "")}>
+  paint("batches", o.batches.slice().reverse().map((b) => `<tr${seen.has(b.index) ? ' class="same"' : (seen.add(b.index), "")}>
     <td class="mono">${b.index}</td>
     <td><span class="st ${cls(b.status)}">${esc(nice(b.status).replace(/^finalized$/, "final"))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by this server") + '">✓</span>' + (b.verifiedBy === "snapshot" ? ' <span class="mute">from snapshot</span>' : ' <span class="mute">re-executed</span>') : b.verified === false ? (cls(b.status) === "bad" ? ' <span class="mute">— our replay agrees</span>' : ` ${X} <span class="bad">fraud</span>`) : ""}${b.anchored === true ? ' <span class="tagm">anchored</span>' : ""}</td>
     <td class="mono">${rootCell(b)}</td><td class="num">${b.posts}</td>
-    <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`;
-  $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;
+    <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`);
+  paint("events", o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`);
   $("l2").innerHTML = o.accounts.map((a) => `<tr><td>${a.owner ? `<b>${esc(a.owner)}</b> ` : ""}<span class="mono${a.owner ? " mute" : ""}">${esc(short(a.id, 6, 4))}</span></td><td class="num">${q(a.balance)} QOR</td><td class="mute num">nonce ${a.nonce}</td></tr>`).join("") || `<tr><td class="mute">after the first batch</td></tr>`;
   $("parties-last").textContent = o.public ? "on chain" : "ML-KEM key";
   $("parties").innerHTML = o.parties.map((p) => `<tr><td><b>${esc(p.role)}</b></td><td class="mono">${esc(short(p.address, 9, 5))}</td><td class="num">${q(p.balance)}</td>
@@ -408,13 +444,13 @@ async function loadOverview() {
 const ago = (n) => (n == null || Number(n) < 0 ? "–" : `${Number(n).toLocaleString("en-US")} blocks`);
 async function loadBoard() {
   const r = await fetch("/api/board"), b = await r.json();
-  if (b.error) { $("board-meta").textContent = b.error; $("board").innerHTML = ""; return; }
+  if (b.error) { $("board-meta").textContent = b.error; paint("board", "", { animate: false }); return; }
   $("board-meta").textContent = `${b.totals.reexecuted} of ${b.totals.rollups} rollups re-executed, ${b.totals.verified} batches, ${b.totals.fraud} frauds`;
   $("board-note").textContent = `Snapshot at height ${b.height}, ${new Date(b.at).toLocaleString()}: ${b.totals.rootsChecked} of the ${b.totals.reexecuted} with roots checked, ${b.totals.pruned} pruned, ${b.totals.skipped} skipped.${b.ids ? ` ${b.ids.charAt(0).toUpperCase()}${b.ids.slice(1)}` : ""}`;
   $("board").closest("table").classList.toggle("nofraud", b.rows.every((r) => !r.fraud)); // an all-zero column is not data (#247)
-  $("board").innerHTML = b.rows.map((r) => `<tr class="${r.rollup === "bergwacht-1" ? "ours" : r.pruned || r.noBatches || r.state === "skipped" || (r.verified == null && !r.fraud) ? "dim" : ""}"><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
+  paint("board", b.rows.map((r) => `<tr class="${r.rollup === "bergwacht-1" ? "ours" : r.pruned || r.noBatches || r.state === "skipped" || (r.verified == null && !r.fraud) ? "dim" : ""}"><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
     <td class="num">${r.verified ?? "–"}</td><td class="num ${r.fraud ? "bad" : ""}">${r.fraud ?? "–"}</td><td class="num mute">${ago(r.lastBatchAgo)}</td>
-    <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? `${CK} <span class="ok">all roots match</span>` : r.state === "fraud" ? `${X} <span class="bad">fraud</span>` : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join("");
+    <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? `${CK} <span class="ok">all roots match</span>` : r.state === "fraud" ? `${X} <span class="bad">fraud</span>` : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join(""));
 }
 function tab(t) { $("main").classList.toggle("tab-board", t === "board"); $("t-dash").classList.toggle("on", t === "dash"); $("t-board").classList.toggle("on", t === "board"); if (t === "board") loadBoard().catch((e) => { $("board-meta").textContent = e.message; }); }
 $("t-dash").onclick = () => tab("dash"); $("t-board").onclick = () => tab("board");
@@ -457,12 +493,30 @@ const AUDITOR_OFF = `<div class="audoff">
     <figcaption>The same inbox in the auditor view, recorded on the auditor's machine on 2 Dec 2026.</figcaption></figure>
   <p>Open one payment yourself: <a href="/verify.html?file=ticket-bergwacht-1-23.json">check the disclosure ticket for post #23 in your browser</a>. It opens that payment and nothing else.</p>
 </div>`;
+let inboxViewVersion = 0;
+let inboxRequest = 0;
+let lastInboxResponse = 0;
 async function loadInbox() {
-  const d = await (await fetch(`/api/inbox?view=${view}`)).json();
-  if (d.error && view === "auditor" && /auditor view is off/.test(d.error)) { if (!$("inbox").querySelector(".audoff")) $("inbox").innerHTML = AUDITOR_OFF; return; } // the public site holds no key (#245)
+  const version = inboxViewVersion;
+  const request = ++inboxRequest;
+  const requestedView = view;
+  const isCurrent = () => version === inboxViewVersion && request > lastInboxResponse;
+  let d;
+  try {
+    d = await (await fetch(`/api/inbox?view=${requestedView}`)).json();
+  } catch (e) {
+    if (isCurrent()) throw e;
+    return;
+  }
+  if (!isCurrent()) return;
+  lastInboxResponse = request;
+  if (d.error && requestedView === "auditor" && /auditor view is off/.test(d.error)) {
+    paint("inbox", AUDITOR_OFF);
+    return;
+  }
   if (d.error) throw new Error(d.error);
-  $("inbox").innerHTML = (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
-    + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : "");
+  paint("inbox", (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
+    + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : ""));
   const total = d.coverage.sealed + d.coverage.bare;
   $("s-cover").textContent = total ? `${d.coverage.sealed} / ${total}` : "–";
 }
@@ -473,7 +527,20 @@ async function tick() {
     $("live").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" }); $("hud").classList.remove("down");
   } catch (e) { $("err").textContent = e.message; $("err").style.display = "block"; $("live").textContent = "unreachable"; $("hud").classList.add("down"); }
 }
-for (const v of ["public", "auditor"]) $(`v-${v}`).onclick = () => { view = v; $("v-public").classList.toggle("on", v === "public"); $("v-auditor").classList.toggle("on", v === "auditor"); loadInbox(); };
+for (const v of ["public", "auditor"]) {
+  $(`v-${v}`).onclick = () => {
+    if (v === view) return;
+    view = v;
+    inboxViewVersion++;
+    $("v-public").classList.toggle("on", v === "public");
+    $("v-auditor").classList.toggle("on", v === "auditor");
+    paint("inbox", "", { animate: false });
+    loadInbox().catch((e) => {
+      $("err").textContent = e.message;
+      $("err").style.display = "block";
+    });
+  };
+}
 tick();
 setInterval(tick, 4000);
 </script>

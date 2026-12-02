@@ -18,6 +18,7 @@
   --gold:#E8B04B; --coral:#ff7a66;
   --serif:"EB Garamond",Garamond,Georgia,serif; --mono:"JetBrains Mono",ui-monospace,monospace;
   --text:"Source Serif 4","Source Serif Pro",Georgia,serif;
+  --ease-out:cubic-bezier(.2,.8,.2,1);
 }
 
 /* ── #239 the world and the instrument (guap_hack DNA, rlt background) ───────────────────────
@@ -67,3 +68,9 @@
   background:radial-gradient(120% 80% at 0% 0%,rgba(255,255,255,.14),transparent 50%),radial-gradient(80% 60% at 100% 100%,rgba(159,248,255,.06),transparent 60%)}
 .lens > *{position:relative;z-index:3}
 
+
+@media (prefers-reduced-motion:no-preference){
+  .bracket{transition:transform 220ms var(--ease-out),background-color 180ms ease-out,color 180ms ease-out}
+  .bracket:hover{transform:translateY(-2px)}
+  .bracket:active{transform:translateY(0)}
+}
