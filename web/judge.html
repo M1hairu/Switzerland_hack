@@ -32,9 +32,16 @@
 </header>
 <main class="wrap">
   <h1>Judge guide</h1>
-  <p>Verify four records for <code>bergwacht-1</code> on the QoreChain testnet (<code>qorechain-diana</code>) in under three minutes. You only need a browser.</p>
+  <p>Verify records for <code>bergwacht-1</code> on the QoreChain testnet (<code>qorechain-diana</code>). You only need a browser.</p>
 
   <ol>
+    <li>
+      <h2>Finalized payment · 0.02 QOR</h2>
+      <p>In the posting transaction, check <code>code: 0</code> and find the events for inbox entries #32 and #33. In the public inbox, find <code>"seq":32,</code> and check <code>"bound":true</code>. Match its <code>txHash</code> to the hash for #33 and to the <code>data_hash</code> in the #33 posting event. Entry #33 shows <code>"amount":"20000"</code> and <code>"executed":true</code>.</p>
+      <p>Batch #9 covers entries #32 and #33. Check <code>inbox_start: 31</code>, <code>inbox_end: 33</code> and <code>status: finalized</code> at block <code>11163177</code>. In the anchor transaction, find <code>state_anchored</code>. Check <code>layer_height: 9</code> and <code>pqc_verified: true</code>, then match its <code>state_root</code> to the batch record.</p>
+      <p>Publication of the disclosure ticket for sealed post #32 is pending.</p>
+      <p class="links"><a href="https://explore.qore.network/tx/320FFEA0E82826B179272B46E3D132CFDD621CBC2E92C37BA74BC9FB61A8879A?network=testnet">Open posting transaction in the Diana explorer</a><a href="https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/320FFEA0E82826B179272B46E3D132CFDD621CBC2E92C37BA74BC9FB61A8879A">Check posting events</a><a href="/api/inbox?view=public">Check entries #32 and #33</a><a href="https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/9">Check batch #9 on QoreChain</a><a href="https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/F71A281DA8258BF5B06BD58FD4DF80ACB4FDD6710D1C31788A6A04DFD71AE8AD">Check the batch #9 anchor</a></p>
+    </li>
     <li>
       <h2>Payment · 0.75 QOR from Ana to Ben</h2>
       <p>On QoreChain, check that the transaction succeeded (<code>code: 0</code>) and posted inbox entries #5 and #6. In the public inbox, find <code>"seq":6,</code> and check <code>"amount":"750000"</code> and <code>"executed":true</code>. Match its <code>txHash</code> to the <code>data_hash</code> for #6 on QoreChain. Batch #0 includes both entries.</p>
