@@ -69,3 +69,17 @@ test("pack refuses the evidence directory", () => {
     rmSync(parent, { recursive: true, force: true });
   }
 });
+
+test("pack refuses a seq that is not a safe non-negative integer before it names a file", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "bw-archive-"));
+  try {
+    const input = { ciphertext: new Uint8Array([1]), contentKey: new Uint8Array(32), body: { a: 1 } };
+    for (const seq of ["../x", "7", -1, 1.5, NaN, 2 ** 53, null, undefined]) {
+      assert.throws(() => pack({ ...input, seq }, dir), /seq/, String(seq));
+    }
+    assert.throws(() => pack({ ...input, seq: "../x" }, path.join(dir, "sub")), /seq/);
+    assert.equal(statSync(path.join(dir, "..", "x.json"), { throwIfNoEntry: false }), undefined);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
