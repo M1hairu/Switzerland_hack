@@ -9,6 +9,7 @@ export const DOMAINS = [
   { name: "data-receipt", prefix: "bergwacht-data-receipt" },
   { name: "disclosure-ticket", prefix: "bergwacht-disclosure-ticket" },
   { name: "fraud-drill", prefix: "bergwacht-fraud-drill" },
+  { name: "l2-rotate", prefix: "bergwacht-l2-rotate-v1" },
   { name: "mismatch-alert", prefix: "bergwacht-mismatch-alert" },
   { name: "withdrawal-passport", prefix: "bergwacht-withdrawal-passport" },
   { name: "exit-cancel", prefix: "bergwacht/exit-cancel/v1" },
