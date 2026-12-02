@@ -253,11 +253,13 @@ const RECIPES = {
   "web-ticket": (take) => record(take, WEB, async (p) => {
     await p.goto(LIVE + "/verify.html", { waitUntil: "networkidle" });
     await p.evaluate(() => document.fonts.ready);
-    p.r = rig(p); await p.r.park(1420, 880);
+    p.r = rig(p); await p.r.park(1420, 640);
   }, async (p, at) => {
     const r = p.r;
-    await at(0.4); await r.glide('button[data-file="ticket-bergwacht-1-23.json"]', 1500);
-    await at(2.1); await p.mouse.down(); await p.mouse.up();
+    // the restyled page opens on its ridge header; the sample buttons sit just under the fold
+    await at(0.3); await r.scroll(await r.docTop("h1", 60), 1300);
+    await at(1.8); await r.glide('button[data-file="ticket-bergwacht-1-23.json"]', 1300);
+    await at(3.4); await p.mouse.down(); await p.mouse.up();
     await p.waitForFunction(() => document.getElementById("verdict").textContent === "VALID", null, { timeout: 30000 });
     await at(4.6); await r.scroll(await r.docTop("#out", 34), 1500);
     await at(6.2); await r.glide("#verdict", 1100);
@@ -275,7 +277,7 @@ const RECIPES = {
   "web-receipt": (take) => record(take, WEB, async (p) => {
     await p.goto(LIVE + "/verify.html", { waitUntil: "networkidle" });
     await p.evaluate(() => document.fonts.ready);
-    p.r = rig(p); await p.r.park(1310, 880);
+    p.r = rig(p); await p.r.scroll(await p.r.docTop("h1", 60), 1); await p.r.park(1310, 640);
   }, async (p, at) => {
     const r = p.r;
     await at(0.3); await r.glide('button[data-file="receipt-bergwacht-1-batch0.json"]', 1300);

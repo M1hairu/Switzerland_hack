@@ -6,8 +6,10 @@
 <link rel="stylesheet" href="../../web/brand.css">
 <style>
 html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:transparent}
-.veil{position:absolute;left:0;right:0;bottom:0;height:400px;
-  background:linear-gradient(0deg,rgba(4,6,12,.97) 0%,rgba(4,6,12,.94) 40%,rgba(4,6,12,.6) 66%,rgba(4,6,12,0) 100%)}
+/* backdrop band under the lower-third: night at .92 behind the text, then a fade to transparent;
+   ~260 px tall, taller only when the caption wraps (sized by the script below) */
+.veil{position:absolute;left:0;right:0;bottom:0;height:260px;
+  background:linear-gradient(0deg,rgba(5,7,13,.92) 0%,rgba(5,7,13,.92) var(--solid,70%),rgba(5,7,13,0) 100%)}
 .lt{position:absolute;left:120px;bottom:70px;max-width:1560px}
 .k{font:500 18px/1 var(--mono);letter-spacing:.26em;text-transform:uppercase;color:var(--silver);margin:0 0 16px 1px;white-space:nowrap}
 .k b{color:var(--gold);font-weight:600}
@@ -29,5 +31,13 @@ document.getElementById("k").innerHTML = /^\d\d$/.test(parts[0])
 if (!k) document.body.classList.add("nok");
 // numbers and identifiers in mono: ML-KEM-1024, ML-DSA-87, secp256k1, 5.6 KB, 3, 4, 6 …
 document.getElementById("c").innerHTML = esc(c).replace(/\b(ML-(?:KEM|DSA)-\d+|secp256k1|\d(?:[\d.,]*\d)?(?:\s?KB)?)/g, '<span class="n">$1</span>');
+// the band stays solid up to 24 px above the kicker, then fades over the last ~80 px
+const band = () => {
+  const veil = document.querySelector(".veil"), top = innerHeight - document.querySelector(".lt").getBoundingClientRect().top;
+  const h = Math.max(260, Math.ceil(top + 104));
+  veil.style.height = h + "px";
+  veil.style.setProperty("--solid", (((top + 24) / h) * 100).toFixed(1) + "%");
+};
+band(); document.fonts.ready.then(band);
 </script>
 </body></html>

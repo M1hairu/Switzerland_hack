@@ -12,7 +12,7 @@ caption length (≤ 12 words) and that every file named here exists.
 
 | id | s | take | kicker | source | caption |
 |---|---|---|---|---|---|
-| 01 | 6 | cover | Bergwacht · QoreChain testnet | `media/cover.png`, slow push-in (ffmpeg zoompan) | Bergwacht — a post-quantum payment rollup on QoreChain |
+| 01 | 6 | cover | Bergwacht · QoreChain testnet | `media/cover.png`, slow push-in (ffmpeg zoompan) (no caption: the cover carries the title) | — |
 | 02 | 8 | card-problem | 01 · The problem | card `media/video/card.html` (`#problem`) | — |
 | 03a | 5 | term-pay | 02 · Pay · CLI output from the testnet run | `bergwacht pay ana ben 0.03 --ref RF18539007547034 --memo "cheese order, Travel Rule demo"` → `media/captures/25-pay-rf.txt` | Ana pays Ben for cheese, with an RF invoice reference. |
 | 03b | 5 | term-pay | 02 · Pay · CLI output from the testnet run | same take | Reference and Travel Rule data sealed with ML-KEM-1024 to payer, payee, auditor. |
