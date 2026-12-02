@@ -6,7 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
-import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
+import { createRdkClient, RestClient } from "@qorechain/rdk";
+import { fixtureFetch, load } from "./fixtures/web-verify/fetch-fixture.mjs";
+import { checkFinalAnchors, CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
 
 const H = "1506DF0148".padEnd(64, "A");
 const WD = "/qorechain.rdk.v1.MsgExecuteWithdrawal";
@@ -106,6 +108,49 @@ test("a chain check that failed only because the transport failed counts as skip
   const file = { kind: "file", pass: false, detail: "x" };
   assert.deepEqual(transportSkip(file, true), file);
   assert.equal(exitCode([s]), 3);
+});
+
+// Row 1 uses the recorded Diana batch, creator key and anchor signature.
+const anchorPath = "/qorechain/multilayer/v1/anchors/bergwacht-1";
+const anchorFixture = load(new URL("./fixtures/web-verify/chain.json.gz", import.meta.url));
+const anchorNetwork = createRdkClient({ network: "testnet" }).network;
+
+function anchorClient(change) {
+  const response = structuredClone(anchorFixture[anchorPath]);
+  response.body.anchors = response.body.anchors.filter((a) => Number(a.layer_height) === 0);
+  change?.(response);
+  const rest = new RestClient(anchorNetwork.endpoints.rest, { fetch: fixtureFetch({ ...anchorFixture, [anchorPath]: response }) });
+  rest.listBatches = async (id) => {
+    const batch = await rest.getBatch(id, 0);
+    return [batch, { ...batch, batchIndex: 3 }];
+  };
+  return { network: anchorNetwork, rest };
+}
+
+test("row 1 verifies the exact creator anchor and counts a same-root final batch without an anchor", async () => {
+  assert.match(await checkFinalAnchors("bergwacht-1", anchorClient()), /1 verified anchor.*1 final batch.*without/);
+});
+
+test("row 1 fails if no final batch has an anchor", async () => {
+  const client = anchorClient((response) => { response.body.anchors = []; });
+  await assert.rejects(checkFinalAnchors("bergwacht-1", client), /no verified creator anchors/);
+});
+
+test("row 1 refuses an anchor for the right index with a different root", async () => {
+  const client = anchorClient((response) => { response.body.anchors[0].state_root = "ff".repeat(32); });
+  await assert.rejects(checkFinalAnchors("bergwacht-1", client), /batch 0.*root/);
+});
+
+test("row 1 refuses an invalid creator signature", async () => {
+  const client = anchorClient((response) => { response.body.anchors[0].pqc_signature = "00".repeat(4627); });
+  await assert.rejects(checkFinalAnchors("bergwacht-1", client), /batch 0.*signature/);
+});
+
+test("row 1 is skipped if the anchor endpoint fails", async () => {
+  const client = anchorClient((response) => { response.status = 503; });
+  const result = await checkFinalAnchors("bergwacht-1", client);
+  assert.equal(result.skipped, true);
+  assert.match(result.detail, /NOT CHECKED/);
 });
 
 // ---- #207: rows 4 and 6 read the chain ----
