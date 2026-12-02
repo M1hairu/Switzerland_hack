@@ -56,6 +56,20 @@ test("assertContiguous: 1..head with no gap or duplicate", () => {
   assertContiguous([3, 1, 2, 4], 4);
   assert.throws(() => assertContiguous([1, 2, 4], 4), /missing/);
   assert.throws(() => assertContiguous([1, 2, 3], 4), /missing/);
+  assert.throws(() => assertContiguous([2, 3, 4], 4), /missing inbox sequence 1/);
   assert.throws(() => assertContiguous([1, 2, 3, 4, 5], 4), /beyond/);
   assert.throws(() => assertContiguous([1, 2, 2, 3], 3), /duplicate/);
+});
+
+import { mergeCoverage, checkCoverage } from "../src/net-coverage.mjs";
+test("mergeCoverage replaces one rollup's row by idHash and the totals still reconcile", () => {
+  const row = (rollup, idHash, total, reproduced, unchecked, reason) => ({ rollup, idHash, total, reproduced, divergent: 0, unchecked, ranges: unchecked ? [{ from: reproduced, to: total - 1, reason }] : [] });
+  const prev = { at: "t0", height: 1, rollups: [row("net-01", "aa", 4, 4, 0), row("net-02", "bb", 10, 0, 10, "budget")], total: 14, reproduced: 4, divergent: 0, unchecked: 10, reasons: { budget: 10 }, rollupsCovered: 1, rollupsListed: 2, scope: "s" };
+  const m = mergeCoverage(prev, [row("net-01", "bb", 10, 9, 1, "tail")], { at: "t1", height: 2 });
+  assert.equal(m.rollups[1].rollup, "net-02");
+  assert.deepEqual([m.total, m.reproduced, m.unchecked, m.rollupsCovered, m.at, m.height], [14, 13, 1, 2, "t1", 2]);
+  assert.deepEqual(m.reasons, { tail: 1 });
+  assert.equal(m.reconciled, true);
+  assert.deepEqual(checkCoverage(m), []);
+  assert.throws(() => mergeCoverage(prev, [row("x", "zz", 1, 1, 0)], { at: "t", height: 3 }), /not in the previous/);
 });

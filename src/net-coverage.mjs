@@ -116,3 +116,18 @@ export async function coverRollup(r, { rest, newReplayer }) {
   });
   return { rollup: id, batches, ...(rejected ? { rejected } : {}) };
 }
+
+/**
+ * Replace some rollups' rows (matched by idHash) in an earlier tally with freshly replayed ones and
+ * recompute the totals from the rows. The rows kept from `prev` keep their own `replayedAtHeight`.
+ */
+export function mergeCoverage(prev, fresh, { at, height }) {
+  const byHash = new Map(fresh.map((r) => [r.idHash, r]));
+  for (const h of byHash.keys()) if (!prev.rollups.some((r) => r.idHash === h)) throw new Error(`rollup ${String(h).slice(0, 12)} is not in the previous tally`);
+  const rollups = prev.rollups.map((r) => (byHash.has(r.idHash) ? { ...byHash.get(r.idHash), rollup: r.rollup } : r));
+  const out = { ...prev, at, height, rollups, rollupsListed: rollups.length, rollupsCovered: rollups.filter((r) => r.reproduced > 0).length, reasons: {} };
+  for (const k of ["total", "reproduced", "divergent", "unchecked"]) out[k] = rollups.reduce((n, r) => n + r[k], 0);
+  for (const r of rollups) for (const g of r.ranges ?? []) out.reasons[g.reason] = (out.reasons[g.reason] ?? 0) + g.to - g.from + 1;
+  out.reconciled = checkCoverage(out).length === 0;
+  return out;
+}
