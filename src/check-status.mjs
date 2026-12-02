@@ -65,3 +65,10 @@ export function classifyCheck({ valid, transportFailed } = {}) {
 
 export const statusExit = (s) => ({ valid: 0, invalid: 2, unreachable: 3 })[s];
 export const statusWord = (s) => ({ valid: "VALID", invalid: "NOT VALID", unreachable: "NOT CHECKED" })[s];
+
+/** check:live (#202): with the chain up only the wanted exit passes; with it down only NOT CHECKED (3)
+ *  passes, unless the row is refused before any request (`offline`, e.g. a query-injected rollup id). */
+export function liveRowOk({ status, want, chainUp, offline }) {
+  if (chainUp) return status === want;
+  return status === (offline ?? 3);
+}
