@@ -135,7 +135,7 @@ The juror agent listed concrete defects that then became checklist items
 (withdrawals-root check, marking a batch done before it was verified, local
 nonce counter, no replayer tests) — visible afterwards as issue #1 and the
 commits that closed it. The other three agents produced feature candidates:
-disclosure tickets for a regulator, a Q-Day drill, auditor key rotation, a
+disclosure tickets for a regulator, a stolen-key probe, auditor key rotation, a
 network-wide watchtower, an EVM settlement verifier on `pqcVerify`, a fast
 exit through a liquidity provider. **The humans decided which of these go
 in.**
@@ -162,10 +162,12 @@ code, so the documents state what the code does, not what was planned.
   outsiders trying to open a sealed instruction, identical state roots with
   and without sealed posts). Count as of this file: run `npm test` and read
   the `ℹ tests` line (221 when this rewrite was written).
-- **Live testnet**: the watchtower re-executes other teams' based qledger
-  rollups and must reproduce the chain's roots byte for byte. Snapshot in
-  [`evidence/network-board.json`](evidence/network-board.json) (height
-  11106105): 12 rollups with batches, **363** batches verified, **0** fraud.
+- **Live testnet**: the watchtower re-executes every based qledger rollup whose
+  history the node still serves (up to 6,000 posts) and must reproduce the chain's roots byte for
+  byte. Snapshot in [`evidence/network-board.json`](evidence/network-board.json)
+  (height 11114149, 2026-12-01 23:22 UTC): 14 rollups with batches, **378**
+  batches verified, **0** fraud; 8 of 23 skipped (2 not based, 5 with history
+  pruned by the node, 1 over 6,000 posts).
 - **Measure, then redesign**: the first envelope design put an ML-DSA-44
   signature inside and came out at 10.2 KB, over the 6 KiB inbox limit. The
   agent measured it, reported it and replaced it with the two-message binding.
@@ -296,6 +298,27 @@ Recorded because this is the useful part of an AI-native disclosure:
 | GitHub Actions CI | Re-run `npm test` on every PR / `main` |
 | QoreChain diana testnet + installed `@qorechain/*` packages | Ground truth for chain behaviour and SDK APIs |
 | `evidence/` + README judge path | Numbers a juror can re-run without trusting chat |
+
+## Where the git history shows it
+
+Most commits do not say which tool wrote them. None on `main` carries a Claude Code trailer
+(`Co-Authored-By: Claude`); 23 carry Cursor's (`Co-authored-by: Cursor`), all from the
+teammate's Cursor sessions. The agent's work shows in other places, each countable:
+
+```sh
+git log origin/main -i --grep='Co-Authored-By: Claude' --oneline | wc -l   # 0
+git log origin/main --grep='Co-authored-by: Cursor' --oneline | wc -l      # 23
+git log origin/main --oneline | grep -c ' — red'                           # 134 red-first test commits
+gh pr list --state merged --limit 500 --json comments \
+  --jq '[.[] | select(any(.comments[]; .body | test("reviewer|verdict"; "i")))] | length'
+                    # 103 of 106 merged PRs carry a reviewer comment
+ls .claude/agents/*.md .claude/hooks/   # builder, reviewer, jury; check-issue.sh, check-tests.sh
+```
+
+The numbers are from 2 Dec 2026, before the PR for #230, and grow with every merge. Of the three
+merged PRs the `gh` count misses, #213 and #214 have the reviewer's verdict in the PR body and the
+comment on #169 opens with "Round 1: merge". The agent definitions in `.claude/agents/` and the hooks
+in `.claude/hooks/` are the rules those sessions ran under.
 
 ## What we did not do
 

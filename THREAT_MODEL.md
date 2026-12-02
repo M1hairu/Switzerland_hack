@@ -46,7 +46,7 @@ This document lists what we protect, against whom, how, and what we do **not** p
   the honest state.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
 - **Live result:** we published three wrong roots on `bergwacht-1` (batches 1, 2 and 5). Three
-  different independent testnet watchtowers proved them wrong one or two blocks later (txs
+  different testnet watchtowers not run by us proved them wrong one or two blocks later (txs
   `3F0EBF0B…`, `A07740C7…`, `198EA429…` in `evidence/ONCHAIN.md`); the chain rejected each,
   rolled the inbox back and slashed 1,000 QOR of bond each time. Our watchtower reached the same
   verdict with a locally checked proof; with `watch --subscribe` the event for batch 5 arrived in
@@ -220,7 +220,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 
 ### T12. Q-Day: the classical keys are broken
 
-- **Drill** (`bergwacht qday`, run on the testnet): Mallory holds Ana's secp256k1 private key.
+- **Stolen-key probe** (`bergwacht qday`, run on the testnet): Mallory holds Ana's secp256k1 private key.
   A classical-only transfer from Ana's wallet is refused by the chain ("has a registered PQC key
   and must include the hybrid signature extension"), and no fee is taken. Inside the rollup, L2
   accounts are ML-DSA-44 only, so the classical key cannot sign for them. Sealed instructions use
