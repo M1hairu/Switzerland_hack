@@ -2,7 +2,7 @@
 // One command for judges: the six Protocol Builders requirements, each labelled chain or file.
 // No key required for the chain reads; local evidence files and THREAT_MODEL.md are cross-checked.
 // Each check is tagged "chain" (read from the chain) or "file" (local files only). File checks print
-// "file present", never PASS. Exit 0 clean, 1 if a check FAILs,
+// "file present", never PASS (rows 4 and 6 read the chain since #207). Exit 0 clean, 1 if a check FAILs,
 // 3 if a chain check was skipped offline (never read as success).
 //
 //   npm run judge
@@ -10,14 +10,15 @@
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { CHAIN, rdk, rest, c, rollupId } from "../src/lib.mjs";
+import { CHAIN, rdk, rest, c, rollupId, bytesToHex } from "../src/lib.mjs";
 import { isFinal } from "../src/watchtower.mjs";
+import { replayDetailed, QledgerLedger } from "../src/replay.mjs";
 import { checkTicket } from "../src/disclose.mjs";
 import { entriesBetween } from "../src/inbox.mjs";
 import { parseInstructionPost } from "../src/sealed.mjs";
 import { verifyReceiptDurable } from "../src/receipt.mjs";
 import { watchTransport, nodeAnswers } from "../src/check-status.mjs";
-import { CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx } from "../src/judge-checks.mjs";
+import { CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -151,17 +152,20 @@ await check("4. Watchtower", "board+threat+fraud", async () => {
   } else {
     throw new Error("no evidence/fraud-drill.json: run node scripts/demo-fraud.mjs or npm run redteam -- --write");
   }
+  // The chain half (#207): each rejected batch's root differs from our replay's honest root.
+  must(id, "no rollup id to read rejections for");
+  const rej = await checkRejections({
+    rest, rollupId: id,
+    // as src/server.mjs verdictOnRejected: every post up to the batch's end, re-executed from genesis
+    honestRoot: async (end) => bytesToHex(replayDetailed({ chainId: CHAIN, rollupId: id }, new QledgerLedger(), await entriesBetween(id, 0, end)).stateRoot),
+  });
+  const upheld = rej.map((r) => `batch ${r.index}: chain ${r.chainRoot.slice(0, 8)}…${r.chainRoot.slice(-8)} != honest ${r.honestRoot.slice(0, 8)}…${r.honestRoot.slice(-8)}, honest root = resubmission tx ${r.resubmissionTx.slice(0, 10)}…, challenge tx ${r.challengeTx}`).join("; ");
+  let boardNote = "";
   if (existsSync(board)) {
     const j = JSON.parse(readFileSync(board, "utf8"));
-    const n = j.rows?.length ?? j.rollups?.length ?? j.results?.length ?? 0;
-    return `THREAT_MODEL + ${fraudNote}; network-board ${n} rollups`;
+    boardNote = `; network-board ${j.rows?.length ?? j.rollups?.length ?? j.results?.length ?? 0} rollups`;
   }
-  if (id) {
-    const batches = await rest.listBatches(id);
-    must(batches.length, "no batches to watch");
-    return `THREAT_MODEL + ${fraudNote}; ${batches.length} batch(es) on ${id}`;
-  }
-  return `THREAT_MODEL + ${fraudNote}`;
+  return `THREAT_MODEL + ${fraudNote}; ${rej.length} rejection(s) upheld on chain: ${upheld}${boardNote}`;
 });
 
 await check("5. ML-KEM data protection", "ticket+registry", async () => {
@@ -207,7 +211,11 @@ await check("6. Threat model", "THREAT_MODEL.md", async () => {
   }
   const onchain = path.join(EVIDENCE, "ONCHAIN.md");
   must(existsSync(onchain), "evidence/ONCHAIN.md missing");
-  return "THREAT_MODEL.md names the required terms; ONCHAIN.md present (text only, nothing verified on chain)";
+  const { accounts, rows } = parseOnchain(readFileSync(onchain, "utf8"));
+  const picked = pickRows(rows, 8);
+  const r = await checkTxRows({ rows: picked, accounts, base: rdk.network.endpoints.rest });
+  if (r.skipped) return { skipped: true, detail: "ONCHAIN.md txs not read" };
+  return `THREAT_MODEL.md names the required terms; ${r.checked} ONCHAIN.md txs: code 0 and signed by the named account (${picked.map((p) => `${p.role} ${p.hash.slice(0, 6)}`).join(", ")})`;
 });
 
 const failed = results.filter((r) => !r.pass);
