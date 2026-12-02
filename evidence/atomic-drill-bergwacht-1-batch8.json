@@ -23,6 +23,16 @@
   "lieRoot": "4bf6288243e2764b91d025199c6300a540fec4ddb2cf3b1a676a48201923849a",
   "proofBytes": 9893,
   "batchStatusAfter": "rejected",
+  "fraudUpheld": {
+    "rollup_id": "bergwacht-1",
+    "batch_index": "8",
+    "submitter": "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx",
+    "challenger": "qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x",
+    "slashed": "1000000000uqor",
+    "challenger_reward": "500000000uqor",
+    "burned": "500000000uqor",
+    "msg_index": "1"
+  },
   "before": {
     "watcher": "22486901",
     "operator": "9005197320",
@@ -35,5 +45,6 @@
     "stake": "10000000000",
     "escrow": "9900000000"
   },
+  "note": "stake/escrow are the rollup's creation stake and pool, not the submitter bond: the slash is the operator's submitter bond (fraudUpheld above, from the tx's rdk_fraud_upheld event)",
   "check": "curl https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/8"
 }

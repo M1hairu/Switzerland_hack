@@ -165,9 +165,10 @@ test("batchCounts: final, pending and rejected by status", () => {
 test("parseSubmissions (#217): a MsgSubmitBatch wrapped in authz MsgExec is still read (sequencer, root)", () => {
   const plain = submitTx({ height: 150, index: 8, start: 29, end: 31 });
   const inner = plain.tx.body.messages[0];
+  // the challenge comes FIRST here, so only the type check keeps it from being read as the submission
   const wrapped = { ...plain, tx: { body: { messages: [
-    { "@type": "/cosmos.authz.v1beta1.MsgExec", grantee: WATCHER, msgs: [inner] },
     { "@type": "/qorechain.rdk.v1.MsgChallengeBatch", challenger: WATCHER, rollup_id: "r-1", batch_index: "8" },
+    { "@type": "/cosmos.authz.v1beta1.MsgExec", grantee: WATCHER, msgs: [inner] },
   ] } } };
   const [s] = parseSubmissions([wrapped], "r-1");
   assert.equal(s.sequencer, OPERATOR);

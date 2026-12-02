@@ -1,5 +1,5 @@
-// #217: the operator's wrong root and our watchtower's fraud proof in ONE transaction, signed by
-// both accounts (each hybrid secp256k1 + ML-DSA-87), so no outside challenger can land in between.
+// #217: the operator's wrong root and our watchtower's fraud proof in ONE transaction, signed by the
+// watchtower alone (authz MsgExec), so no outside challenger can land in between.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sha256, Secp256k1, Secp256k1Signature } from "@cosmjs/crypto";
@@ -9,7 +9,7 @@ import { directSignerFromPrivateKey, hybridSignBytes, pqcVerify, HYBRID_SIG_TYPE
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import {
   qledgerKeypairFromSeed, signQledgerTx, encodeQledgerTx, encodeQledgerDeposit, QledgerLedger,
-  EMPTY_INBOX_ACC, inboxAccumulate, postedDataHash, inboxRangeHash, executeQledger, createRdkRegistry,
+  EMPTY_INBOX_ACC, inboxAccumulate, checkQledgerFraud, postedDataHash, inboxRangeHash, executeQledger, createRdkRegistry,
 } from "@qorechain/rdk";
 import { planAtomicDrill, buildMultiSignerHybridTx, decodePqcExtension, grantSubmitMsg, revokeSubmitMsg } from "../src/atomic-drill.mjs";
 
@@ -62,6 +62,10 @@ test("plan: watcher signs [MsgExec{operator's wrong-root MsgSubmitBatch}, MsgCha
   assert.equal(bits, 1);
   assert.deepEqual(Uint8Array.from(submit.withdrawalsRoot), Uint8Array.from(f.input.withdrawalsRoot));
   assert.equal(d.proofChecks, true);
+  // the proof decides independently: fraud against the lie, no fraud against the honest root
+  const claim = { inboxStart: 0n, inboxEnd: f.input.inboxEnd, dataHash: f.input.dataHash, prevStateRoot: f.input.prevStateRoot, withdrawalsRoot: f.input.withdrawalsRoot };
+  assert.equal(checkQledgerFraud(env, { ...claim, stateRoot: submit.stateRoot }, d.proof), true);
+  assert.equal(checkQledgerFraud(env, { ...claim, stateRoot: f.input.stateRoot }, d.proof), false);
   // the whole tx body encodes with the RDK registry (authz types included)
   assert.doesNotThrow(() => d.messages.map((m) => registry.encodeAsAny(m)));
 });
@@ -82,6 +86,8 @@ test("plan refuses a plan whose root is not the honest one (nothing to prove aga
   const f = fixture();
   const bad = { ...f, input: { ...f.input, stateRoot: f.input.stateRoot.map((x, i) => (i === 0 ? x ^ 0x80 : x)) } };
   assert.throws(() => planAtomicDrill({ env, registry, ...bad, accFrom: EMPTY_INBOX_ACC, operator: OPERATOR, watcher: WATCHER }), /honest/);
+  const badW = { ...f, input: { ...f.input, withdrawalsRoot: new Uint8Array(32).fill(1) } };
+  assert.throws(() => planAtomicDrill({ env, registry, ...badW, accFrom: EMPTY_INBOX_ACC, operator: OPERATOR, watcher: WATCHER }), /honest/);
 });
 
 test("N-signer hybrid tx (probe form): both secp256k1 and both ML-DSA-87 signatures verify", async () => {

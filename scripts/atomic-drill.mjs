@@ -100,10 +100,14 @@ console.log(`  broadcast: code ${res.code} height ${res.height} ${EXPLORER}${res
 if (res.code !== 0) throw new Error(`refused: ${res.rawLog}`);
 await sleep(3000);
 const batch = await rest.getBatch(id, plan.input.batchIndex);
+const txj = await (await fetch(`${REST}/cosmos/tx/v1beta1/txs/${res.transactionHash}`)).json();
+const fu = txj.tx_response.events.find((e) => e.type === "rdk_fraud_upheld");
+const fraudUpheld = fu ? Object.fromEntries(fu.attributes.map((x) => [x.key, x.value])) : null;
 const r2 = await rest.getRollup(id);
 const after = { watcher: await balance(watcher.address), operator: await balance(operator.address), stake: r2.stakeAmount, escrow: r2.escrowBalance };
 const rv = await sendAs(operator, [revokeSubmitMsg({ granter: operator.address, grantee: watcher.address })], "bergwacht #217: drill over, grant revoked", 300_000n);
 console.log(`  grant revoked: code ${rv.code} ${EXPLORER}${rv.transactionHash}`);
+if (rv.code !== 0) console.error(`  WARNING: revoke failed (${rv.rawLog}); the grant expires on its own within 2 h`);
 const str = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)]));
 const ev = {
   kind: "bergwacht-atomic-drill", issue: 217, chainId: CHAIN, rollupId: id, tx: res.transactionHash, height: res.height,
@@ -112,7 +116,7 @@ const ev = {
   operator: operator.address, watcher: watcher.address, revokeTx: rv.transactionHash,
   batchIndex: String(plan.input.batchIndex), inbox: [String(inboxStart), String(plan.input.inboxEnd)],
   honestRoot: d.honestRoot, lieRoot: bytesToHex(d.lieInput.stateRoot), proofBytes: d.proof.length,
-  batchStatusAfter: batch.status, before: str(before), after: str(after),
+  batchStatusAfter: batch.status, fraudUpheld, before: str(before), after: str(after),
   check: `curl ${REST}/qorechain/rdk/v1/batch/${id}/${plan.input.batchIndex}`,
 };
 mkdirSync(path.join(ROOT, "evidence"), { recursive: true });
