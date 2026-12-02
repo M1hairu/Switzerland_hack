@@ -251,6 +251,46 @@
     }
     .tabs button.on::after, .toggle button.on::after { opacity: 1; transform: scaleX(1); }
   }
+  /* ── #315 demo polish: chips, live dot, hero figures, stagger, new-row highlight ─────────────
+     Appended last so it wins; colour only, no data or text changes. Motion sits in the no-preference block below. */
+  :root { --ok: #7fd1a0; --warn: #f0c36a; --bad: #ff8b79; }
+  html { overflow-x: clip; }
+  .st { display: inline-flex; align-items: center; gap: 8px; padding: 3px 12px 3px 10px; border-radius: 999px; border: 1px solid var(--hair);
+    font: 500 14px/1.4 var(--text); letter-spacing: .01em; white-space: nowrap; }
+  .st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+  .st.ok { color: var(--ok); background: rgba(127,209,160,.09); border-color: rgba(127,209,160,.32); }
+  .st.warn { color: var(--warn); background: rgba(240,195,106,.09); border-color: rgba(240,195,106,.32); }
+  .st.bad { color: var(--bad); background: rgba(255,139,121,.09); border-color: rgba(255,139,121,.34); }
+  .fig { min-width: 0; padding: 22px 28px 20px; border: 1px solid var(--hair); border-radius: 8px;
+    background: linear-gradient(160deg, rgba(255,255,255,.045), rgba(255,255,255,.01) 60%), var(--panel);
+    box-shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 18px 40px -22px rgba(0,0,0,.85); }
+  .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 8px 0 32px; align-items: stretch; }
+  .reg { grid-column: 1 / -1; }
+  .st { vertical-align: middle; }
+  .fig .v { font-size: 96px; line-height: 1; min-width: 3ch; font-variant-numeric: lining-nums tabular-nums; }
+  .fig .k { font-size: 17px; color: var(--parchment-dim); max-width: none; text-transform: none; }
+  .fig .k::before { content: ""; display: block; width: 28px; height: 2px; margin-bottom: 12px; background: var(--hair-strong); }
+  .fig.alarm .k::before { background: var(--gold); }
+  .reg { margin-top: 8px; } .reg b { font-variant-numeric: tabular-nums; }
+  td.num, .reg b, .hud .val { font-variant-numeric: tabular-nums; }
+  tbody tr:hover td { background: rgba(255,255,255,.035); }
+  th { color: var(--silver); letter-spacing: .04em; }
+  .tabs #t-dash::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%;
+    background: var(--ok); vertical-align: 2px; box-shadow: 0 0 0 0 rgba(127,209,160,.5); }
+  @media (max-width: 1500px) { .figs { gap: 16px; } .fig { padding: 18px 20px 16px; } .fig .v { font-size: 76px; } .fig .k { font-size: 15px; } }
+  @media (max-width: 1100px) { .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fig .v { font-size: 56px; } }
+  @media (max-width: 760px) { .figs { grid-template-columns: 1fr; } .fig .v { font-size: 48px; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .figs .fig { animation: enter 520ms var(--ease-out) both; }
+    .figs .fig:nth-child(2) { animation-delay: 70ms; } .figs .fig:nth-child(3) { animation-delay: 140ms; }
+    .figs .reg { animation: enter 520ms var(--ease-out) 210ms both; }
+    main > .batches { animation-delay: 120ms; } main > .events { animation-delay: 200ms; }
+    main > .inbox { animation-delay: 280ms; } main > .side { animation-delay: 360ms; }
+    .tabs #t-dash::before { animation: live-dot 2.2s ease-out infinite; }
+    #batches tr:first-child td { animation: row-new 1800ms ease-out 200ms both; }
+  }
+  @keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(127,209,160,.55); } 100% { box-shadow: 0 0 0 9px rgba(127,209,160,0); } }
+  @keyframes row-new { from { background-color: rgba(232,176,75,.2); } to { background-color: transparent; } }
 </style>
 </head>
 <body>
