@@ -55,5 +55,10 @@ journalctl --user -u bergwacht-update -u bergwacht-board -n 50
 journalctl --user -u bergwacht-watch -n 20                 # "watchtower qor1ydncl… on bergwacht-1", events: subscribed
 ```
 
+The watch service resumes from `~/.config/bergwacht-watch/replay-bergwacht-1.json`.
+Keep that directory when restarting the unit. The journal and
+`~/.config/bergwacht-watch/events.jsonl` report batch delay, root mismatch and reserve deficit.
+The unit sets the delay limit to 60 blocks with `--takeover 60`.
+
 Remove: `systemctl --user disable --now bergwacht-watch.service bergwacht-dashboard.service bergwacht-update.timer bergwacht-board.timer`, `rm -r ~/.config/bergwacht-watch`,
 delete the `import` line, `caddy reload`.

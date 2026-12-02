@@ -18,7 +18,7 @@ import { entriesBetween } from "../src/inbox.mjs";
 import { flipOneDigit } from "../src/verify-core.mjs";
 import { verifyReceiptDurable } from "../src/receipt.mjs";
 import { watchTransport, nodeAnswers } from "../src/check-status.mjs";
-import { CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
+import { checkFinalAnchors, CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
@@ -77,20 +77,9 @@ const id = discoverRollup();
 
 console.log(c.b(`Bergwacht judge`) + c.d(`  ${id || "(no rollup in state)"} on ${CHAIN}\n`));
 
-await check("1. Final batches with anchor records (signature checks: verify / check-settlement)", "README", async () => {
+await check("1. Final batch anchor signatures", "chain: creator anchors", async () => {
   must(id, "no rollup id: run bergwacht create/use or set BERGWACHT_ROLLUP");
-  const batches = await rest.listBatches(id);
-  const finals = batches.filter((b) => isFinal(b.status));
-  must(finals.length > 0, "no final batches yet");
-  const anchors = await rdk.rest?.get?.(`/qorechain/multilayer/v1/anchors/${id}`).catch(() => null);
-  // Prefer REST multilayer; fall back to "batch exists with state root" + our receipt verify later.
-  let n = finals.length;
-  try {
-    const j = await fetch(`${rdk.network.endpoints.rest}/qorechain/multilayer/v1/anchors/${id}`).then((r) => r.json());
-    const list = j.anchors ?? j.anchor ?? [];
-    if (Array.isArray(list) && list.length) n = list.length;
-  } catch { /* ok */ }
-  return `${finals.length} final batch(es), ${n} anchor record(s) visible`;
+  return checkFinalAnchors(id, rdk);
 });
 
 await check("2. Withdrawal", "chain: withdrawal #0 tx", async () => {
