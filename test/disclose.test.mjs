@@ -17,7 +17,7 @@ const mk = (nonce, ref) => {
   return { sealed: { poster: "qor1ana", payload: sealed }, tx: { poster: "qor1ana", payload: txBytes } };
 };
 
-test("a ticket opens exactly its payment, checked against the post", () => {
+test("T13: a ticket opens exactly its payment, checked against the post", () => {
   const p = mk(0, "INV-2026-0042");
   const t = makeTicket({ ...env, seq: 7, payload: p.sealed.payload, member: "qor1auditor", decapsulationKey: aud.secretKey, issuer: "qor1auditor" });
   const r = checkTicket(t, p.sealed, p.tx);

@@ -46,7 +46,7 @@ test("v2 signed seal → one recipient; payerSig checks against L2 public key", 
   assert.throws(() => sealInstruction({ chainId, rollupId, txBytes, body, recipients: recipients.slice(0, 2), signer: ana }));
 });
 
-test("an outsider cannot open it", () => {
+test("T5: an outsider cannot open a sealed instruction", () => {
   const post = sealInstruction({ chainId, rollupId, txBytes, body, recipients });
   assert.throws(() => openInstruction({ chainId, rollupId, post, member: people.eve.member, decapsulationKey: people.eve.secretKey, txBytes }));
   assert.throws(() => openInstruction({ chainId, rollupId, post, member: people.ana.member, decapsulationKey: people.eve.secretKey, txBytes }));
@@ -58,7 +58,7 @@ test("a tampered envelope does not open", () => {
   assert.throws(() => openInstruction({ chainId, rollupId, post, member: people.ben.member, decapsulationKey: people.ben.secretKey, txBytes }));
 });
 
-test("bound to its rollup: the same post does not open under another rollup id", () => {
+test("T11: the same post does not open under another rollup id", () => {
   const post = sealInstruction({ chainId, rollupId, txBytes, body, recipients });
   assert.throws(() => openInstruction({ chainId, rollupId: "other-rollup", post, member: people.ben.member, decapsulationKey: people.ben.secretKey, txBytes }));
 });
