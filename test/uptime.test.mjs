@@ -50,8 +50,8 @@ test("restart: silence longer than maxGap is down time; recovery = first healthy
   assert.equal(r.incidents[0].to, 65 * S);
   assert.equal(r.downMs, 60 * S);
   assert.equal(r.longestGapMs, 60 * S);
-  assert.equal(r.healthyMs, 15 * S);
-  assert.ok(Math.abs(r.availability - 15 / 70) < 1e-9);
+  assert.equal(r.healthyMs, 10 * S);
+  assert.ok(Math.abs(r.availability - 10 / 70) < 1e-9);
 });
 
 test("an incident still open at the last poll is reported as not recovered", () => {
