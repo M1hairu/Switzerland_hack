@@ -269,7 +269,19 @@ bw board                                   # ~9 min (measured 530 s); re-execute
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 
-ExitVault, instant-exit and exit-relayer are modules with tests, not deployed and not in the CLI.
+A complete fast-exit cycle by hand is already on chain (`bw fastexit` + `bw lp`, `bergwacht-1`):
+ana's 0.3 QOR withdrawal [F805B23C6B…](https://explore.qore.network/qorechain-diana/tx/F805B23C6B6932E5C960310A38392F6CCA2DD31A6AD8D476155AE75EF474574E)
+→ the LP pays 0.2985 QOR before the batch is final [BD58462ED8…](https://explore.qore.network/qorechain-diana/tx/BD58462ED8BDCB86423ED5B0C4C1E75C1C68D1D67504F6F1E541AA07E617B88D)
+→ after finality the LP executes the withdrawal and is repaid 0.3 QOR (advance plus the 0.0015 QOR fee)
+[8EFBFE2CCC…](https://explore.qore.network/qorechain-diana/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532)
+(`evidence/ONCHAIN.md`, section "Fast exits"). The vault below automates the same cycle.
+
+`BergwachtExitVault` is deployed on Diana (`0x8049a4d8d44221b4f38dc20109fe723f479a6a15`, quorum of two
+ML-DSA-87 keys, 0.5 % fee) and two fast exits ran on it (the second driven by the unattended loop `run`), with hashes and UTC times in
+`evidence/exit-vault-live-diana.json` and `evidence/ONCHAIN.md`: `node scripts/fastexit-live.mjs
+deploy | fund | request | attest | front | pay | sweep | report` (not in `bergwacht`'s own CLI; the
+relayer step is `src/exit-live.mjs`, tested offline against a fake chain in `test/exit-live.test.mjs`).
+Honest scope: two exits, a quorum made of our own two keys (auditor and EVM settler), the relayer is a script (not a VPS service).
 `src/scenario-cycle.mjs` runs the whole instant-exit cycle **offline, on fixtures** (no chain, no
 keys; `node --test test/scenario-cycle.test.mjs`): a sealed L2 withdrawal to the vault's exit
 address → a data receipt showing the ciphertext and its L2 payment in one batch (inclusion only, no

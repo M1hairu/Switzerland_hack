@@ -1,0 +1,73 @@
+{
+  "what": "automated fast exit on qorechain-diana: BergwachtExitVault fronts a withdrawal before batch finality, the normal withdrawal lands after finality, one sweep repays the LP advance (#261)",
+  "rollup": "bergwacht-1",
+  "vault": "0x8049a4d8d44221b4f38dc20109fe723f479a6a15",
+  "quorum": [
+    "0x6E2970f3713faA6ce03b7F3206496B335aced9DC",
+    "0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C"
+  ],
+  "threshold": 2,
+  "lp": "0x4180B917bB79aC224b8CC3B3DcE06d25E720Eb7C",
+  "feeBps": 50,
+  "payout": "0xD2D0b0a768b366e906424a0ef731B4A7FD0f6f44",
+  "exitAddress": "0xd0eAf833fd397e95F2f442f53798C1B61beA144F",
+  "exitAddressQor": "qor16r40svla89lftuh5gt6n0xxpkcd759z0l75qxs",
+  "amountUqor": "300000",
+  "batch": {
+    "index": 11,
+    "withdrawalIndex": 3,
+    "stateRoot": "2a11ec274983234731cd08435a0fe2a3ec98c7d95694461239352598a43168b7",
+    "status": "finalized",
+    "submittedTimeUnix": 1796242823,
+    "submittedAtUtc": "2026-12-02T20:20:23.000Z",
+    "finalizedAtHeight": 11168276
+  },
+  "statusWhenFronted": "submitted",
+  "times": {
+    "deployed": "2026-12-02T20:19:40.929Z",
+    "funded": "2026-12-02T20:19:56.350Z",
+    "requested": "2026-12-02T20:20:08.026Z",
+    "attested": "2026-12-02T20:20:38.445Z",
+    "fronted": "2026-12-02T20:21:04.014Z",
+    "withdrawn": "2026-12-02T21:22:32.792Z",
+    "swept": "2026-12-02T21:22:49.721Z"
+  },
+  "txs": {
+    "vaultDeploy": "0x7401cf9a8368095fbcc800c44517724e239840998d96aa6a7ef16a77888f4f2b",
+    "reserveFund": "https://explore.qore.network/qorechain-diana/tx/9474C62F37CF5BA468A2B143A02A65212616C4B7A72BBA6EBB470D977C6A3ADC",
+    "l2WithdrawalRequest": "https://explore.qore.network/qorechain-diana/tx/D24C5AA80612E059DC37A264C1D063EA69D4754BA95C16B8334CFD3BB6E89A11",
+    "attestations": "https://explore.qore.network/qorechain-diana/tx/FE5C5408A9482C5A35D759793BDB79D601075D651FD3F6126180633656A5BC92",
+    "front": "0xeef8d7f8bb883b1b42a862665d60a38ffad8bd1f088d8ba85e3c0fb63e2a2ba1",
+    "withdrawalExecuted": "https://explore.qore.network/qorechain-diana/tx/BAE5E74F0A718B5F08F25FB9183DEEEA41C554F46C2E8C649B0A9C108F566859",
+    "sweep": "0x8cb7683582b5e71435871e349538451efd73342eababcb5c804c242f9b0a6c26"
+  },
+  "gas": {
+    "front": "3000000",
+    "sweep": "1500000"
+  },
+  "payoutPaidAtFrontWei": "298500000000000000",
+  "final": {
+    "vaultBalanceWei": "1001500000000000000",
+    "totalOwedWei": "0",
+    "owedPayoutWei": "0",
+    "exitAddressBalanceWei": "0"
+  },
+  "replay": {
+    "at": "2026-12-02T21:23:04.966Z",
+    "relayerRestartAfterFinal": {
+      "action": "batch-final",
+      "batchStatus": "finalized",
+      "payoutBalanceDeltaWei": "0"
+    },
+    "sweeperRestart": {
+      "action": "nothing-to-sweep"
+    },
+    "note": "fresh processes; no transaction sent by either",
+    "relayerRestartBeforeFinal": {
+      "at": "about 20:21 UTC, a second process, batch still pending",
+      "action": "already-fronted",
+      "txSent": false,
+      "payoutBalanceDeltaWei": "0"
+    }
+  }
+}
