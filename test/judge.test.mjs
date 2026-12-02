@@ -108,21 +108,35 @@ const ROOT_A = Buffer.from("aa".repeat(32), "hex").toString("base64");
 const fraudTx = { height: "110", txhash: "CH".padEnd(64, "1"), events: [{ type: "rdk_fraud_upheld", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1, challenger: "qor1chal" }) }] };
 const subTx = { height: "108", txhash: "SU".padEnd(64, "2"), tx: { body: { messages: [{ rollup_id: "bergwacht-1", batch_index: "1", sequencer: "qor1op", state_root: ROOT_A }] } },
   events: [{ type: "batch_submitted", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1 }) }, { type: "rdk_inbox_consumed", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1, inbox_start: 0, inbox_end: 7 }) }] };
-const restOf = (sub = [subTx], fr = [fraudTx]) => ({ searchTxs: async (q) => (q.startsWith("batch_submitted") ? sub : fr) });
+const ROOT_B = Buffer.from("bb".repeat(32), "hex").toString("base64");
+const resubOf = (end = 7, root = ROOT_B) => ({ height: "120", txhash: "RS".padEnd(64, "3"), tx: { body: { messages: [{ rollup_id: "bergwacht-1", batch_index: "1", sequencer: "qor1op", state_root: root }] } },
+  events: [{ type: "batch_submitted", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1 }) }, { type: "rdk_inbox_consumed", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1, inbox_start: 0, inbox_end: end }) }] });
+const restOf = (sub = [subTx, resubOf()], fr = [fraudTx]) => ({ searchTxs: async (q) => (q.startsWith("batch_submitted") ? sub : fr) });
+const BB = "bb".repeat(32);
 
-test("row 4: a rejected root that differs from our replay's honest root passes and names the challenge tx", async () => {
+test("row 4: our honest root equals the accepted resubmission's root and differs from the rejected one; the challenge tx is named", async () => {
   const seen = [];
-  const r = await checkRejections({ rest: restOf(), rollupId: "bergwacht-1", honestRoot: async (end) => { seen.push(end); return "bb".repeat(32); } });
+  const r = await checkRejections({ rest: restOf(), rollupId: "bergwacht-1", honestRoot: async (end) => { seen.push(end); return BB; } });
   assert.deepEqual(seen, [7]);
   assert.equal(r.length, 1);
   assert.equal(r[0].index, 1);
   assert.equal(r[0].challengeTx, fraudTx.txhash);
   assert.equal(r[0].chainRoot, "aa".repeat(32));
-  assert.equal(r[0].honestRoot, "bb".repeat(32));
+  assert.equal(r[0].honestRoot, BB);
+  assert.equal(r[0].resubmissionTx, resubOf().txhash);
 });
 
-test("row 4: fails when the rejected root equals the honest root, when nothing was rejected, or the root is unknown", async () => {
-  await assert.rejects(checkRejections({ rest: restOf(), rollupId: "bergwacht-1", honestRoot: async () => "aa".repeat(32) }), /equals our replay/);
+test("row 4: a wrong replay (off-range or zeros) fails, as does a resubmission over another inbox range", async () => {
+  const run = (rest, honest) => checkRejections({ rest, rollupId: "bergwacht-1", honestRoot: async () => honest });
+  await assert.rejects(run(restOf(), "00".repeat(32)), /does not equal the accepted resubmission/);
+  await assert.rejects(run(restOf(), "cc".repeat(32)), /does not equal the accepted resubmission/);
+  await assert.rejects(run(restOf(), "aa".repeat(32)), /equals our replay|does not equal/);
+  await assert.rejects(run(restOf([subTx, resubOf(8)]), BB), /no accepted resubmission/);
+  await assert.rejects(run(restOf([subTx]), BB), /no accepted resubmission/);
+  await assert.rejects(run(restOf([subTx, resubOf(7, ROOT_A)]), "aa".repeat(32)), /equals our replay/);
+});
+
+test("row 4: fails when nothing was rejected or the rejected submission is not on chain", async () => {
   await assert.rejects(checkRejections({ rest: restOf([subTx], []), rollupId: "bergwacht-1", honestRoot: async () => "bb" }), /no rdk_fraud_upheld/);
   await assert.rejects(checkRejections({ rest: restOf([], [fraudTx]), rollupId: "bergwacht-1", honestRoot: async () => "bb" }), /rejected submission/);
 });
@@ -173,4 +187,21 @@ test("row 6: a failed tx, a wrong signer, a missing tx all throw; a network erro
   await assert.rejects(checkTxRows({ rows: picked, accounts, fetch: chainFetch({ status: 404 }), base: "http://x" }), /404/);
   assert.deepEqual(await checkTxRows({ rows: picked, accounts, fetch: async () => { throw new TypeError("fetch failed"); }, base: "http://x" }), { skipped: true });
   await assert.rejects(checkTxRows({ rows: picked.slice(0, 2), accounts, fetch: chainFetch(), base: "http://x" }), /at least 5/);
+});
+
+test("row 6: only sender/poster/from_address/creator count as signer; owner, withdrawer, challenger or no field fail", async () => {
+  const { accounts, rows } = parseOnchain(onchainMd);
+  const picked = pickRows(rows, 5);
+  const only = (extra) => async (url) => {
+    const h = url.split("/").pop();
+    const row = rows.find((r) => r.hash === h);
+    return { ok: true, status: 200, json: async () => ({ tx: { body: { messages: [{ "@type": "/x.MsgY", ...extra(accounts[row.role]) }] } }, tx_response: { code: 0, txhash: h, height: "5" } }) };
+  };
+  for (const k of ["owner", "withdrawer", "challenger", "submitter", "sequencer"]) {
+    await assert.rejects(checkTxRows({ rows: picked, accounts, fetch: only((a) => ({ [k]: a })), base: "http://x" }), /not signed by/, k);
+  }
+  await assert.rejects(checkTxRows({ rows: picked, accounts, fetch: only(() => ({})), base: "http://x" }), /not signed by/);
+  for (const k of ["sender", "poster", "from_address", "creator"]) {
+    assert.ok((await checkTxRows({ rows: picked, accounts, fetch: only((a) => ({ [k]: a })), base: "http://x" })).checked >= 5, k);
+  }
 });
