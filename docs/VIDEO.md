@@ -82,7 +82,7 @@ curl -s https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/4BEAC716B8C3DAF3C589
 ## 6 · The judge's view · 16 s
 
 Caption: Judge row 4: four wrong roots from our drills rejected; batch 8 challenged by OUR watchtower.
-Evidence: output of the command: `PASS 4. Watchtower … 4 rejection(s) upheld on chain: batch 1 …; batch 2 …; batch 5 …; batch 8 … challenge tx 4BEAC716B8… (OUR watchtower)`, and `chain: 6 PASS, 0 skipped (offline), 0 FAIL`. All four wrong roots are our drills: batches 1, 2 and 5 were published with `bergwacht cheat` (`evidence/ONCHAIN.md` rows 2026-12-01 20:17, 20:57, 21:44), batch 8 in the #217 drill.
+Evidence: output of the command: `PASS 4. Watchtower … 4 rejection(s) upheld on chain: batch 1 …; batch 2 …; batch 5 …; batch 8 … challenge tx 4BEAC716B8… (OUR watchtower)`, and `chain: 7 PASS, 0 skipped (offline), 0 FAIL`. All four wrong roots are our drills: batches 1, 2 and 5 were published with `bergwacht cheat` (`evidence/ONCHAIN.md` rows 2026-12-01 20:17, 20:57, 21:44), batch 8 in the #217 drill.
 
 ```sh
 node scripts/judge.mjs
