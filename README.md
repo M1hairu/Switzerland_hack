@@ -277,6 +277,8 @@ bw board --coverage --jobs 8               # dated count of independently replay
                                            #   reproduced = inbox range hash AND state root match; see evidence/net-coverage.json
 bw board --only bergwacht-1 --batch 3      # reproduce one batch of that count (any rollup id, or sha256(id) for a net-NN row)
                                            #   dated counts, reasons for every unchecked range: evidence/net-coverage.md
+bw board --coverage --only <id> --cache <dir> --concurrency 8 --minutes M  # long history: validated per-rollup checkpoint in <dir>,
+                                           #   bounded RPC read-ahead, stops at the budget; rerun resumes; unfinished batches stay unchecked
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 

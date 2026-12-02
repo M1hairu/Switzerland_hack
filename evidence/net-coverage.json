@@ -341,5 +341,12 @@
     "batch": 12,
     "command": "node bin/bergwacht.mjs board --only bergwacht-1 --batch 12"
   },
-  "runNote": "net-16 (3,943 batches) did not finish: two full replay attempts (~16 and ~39 min) ended without a result before the deadline, so all its batches are unchecked and none counted as reproduced. The other rollups were replayed in full by the same command; a re-run with a working net-16 replay fills it in."
+  "runNote": "#291 resume attempt, keyless, read-only, observed 2026-12-02T22:15:45Z to 22:27Z (about 11 min wall, 8 batch read-ahead, validated checkpoint every 100 batches): net-16 still produced no result in that time, so all 3,943 of its batches stay unchecked (0 reproduced, 0 divergent). Why: before the first batch can be replayed the node's tx search has to be paged through for the rollup's posts, and one page of 100 txs measured 15.2 s on 2026-12-02 (about 40+ pages for the posts alone); that scan is one unit that the run budget cannot interrupt and is not yet checkpointed. The replay itself costs about 40 ms per batch at 40 accounts (sparse Merkle root recomputed per batch). Counts above are unchanged from the 21:49Z snapshot; nothing unfinished is counted as reproduced.",
+  "largestUnchecked": {
+    "rollup": "net-16",
+    "from": 0,
+    "to": 3942,
+    "batches": 3943,
+    "why": "inbox history scan (node tx search, ~15 s per 100-tx page) did not finish inside the run budget; replay never started"
+  }
 }

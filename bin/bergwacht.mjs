@@ -281,7 +281,15 @@ async function solvency(rp, id, alerts) {
  */
 async function boardCoverage({ f, all, tip, jobs, idHash }) {
   const rp = new Map();
-  const newReplayer = (id) => { const r = new Replayer(id, { resume: false, commitCheck: true, prepareProofs: false }); rp.set(id, r); return r; };
+  const budgetAt = f.minutes ? Date.now() + Number(f.minutes) * 60_000 : undefined;
+  const conc = f.concurrency && f.concurrency !== true ? Number(f.concurrency) : 8; // batches whose RPC reads are in flight at once
+  // --cache <dir> also keeps a validated checkpoint per rollup (#291): an interrupted run resumes where it stopped
+  const newReplayer = (id) => {
+    const cp = f.cache && f.cache !== true ? { file: path.join(f.cache, `${Buffer.from(sha256(new TextEncoder().encode(id))).toString("hex")}.checkpoint.json`), every: 100 } : undefined;
+    if (cp) mkdirSync(f.cache, { recursive: true });
+    const r = new Replayer(id, { resume: false, commitCheck: true, prepareProofs: false, checkpoint: cp, concurrency: conc, deadline: budgetAt });
+    rp.set(id, r); return r;
+  };
   const only = f.only === true ? (() => { throw new Error("usage: board --only <rollup id | sha256(rollup id)> [--batch N]"); })() : f.only;
   const list = only ? all.filter((r) => r.rollupId === only || idHash(r.rollupId) === String(only).toLowerCase()) : all;
   if (!list.length) throw new Error(`no active rollup matches ${only}`);
@@ -298,7 +306,7 @@ async function boardCoverage({ f, all, tip, jobs, idHash }) {
         ? await skipRollup(r, { rest }, "run budget exhausted: the replay of this rollup did not complete")
         : await coverRollup(r, { rest, newReplayer });
       out.replayedAtHeight = await rest.getLatestHeight().catch(() => undefined);
-      if (cacheFile && !skipped) { mkdirSync(f.cache, { recursive: true }); writeFileSync(cacheFile, JSON.stringify(out)); }
+      if (cacheFile && !skipped && !rp.get(r.rollupId)?.stopped && !out.batches.some((b) => b.state === "unchecked" && /RPC failure/.test(b.reason))) { mkdirSync(f.cache, { recursive: true }); writeFileSync(cacheFile, JSON.stringify(out)); }
     }
     const n = (st) => out.batches.filter((b) => b.state === st).length;
     console.log(`  ${(only ? r.rollupId : idHash(r.rollupId).slice(0, 12)).padEnd(24)} ${String(out.batches.length).padStart(5)} batches  ${n("reproduced")} reproduced, ${n("divergent")} divergent, ${n("unchecked")} unchecked${out.reason ? `  (${out.reason})` : ""}`);
