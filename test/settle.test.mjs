@@ -136,37 +136,31 @@ test("checkSettlement: a failing key() read surfaces its error, not settled(null
   await assert.rejects(run(client), /rpc down/);
 });
 
-// ---- T16 overwrite (#265): one record per (creator, layer, batch, root); nothing is last-write-wins ----
+// ---- T16 residual (#156) ----
 import { readFileSync } from "node:fs";
 import { anchorFinality } from "../src/settle.mjs";
 const CONTRACT_SRC = readFileSync(new URL("../contracts/BergwachtSettlement.sol", import.meta.url), "utf8");
 const CONTRACT_ABI = JSON.parse(readFileSync(new URL("../contracts/out/BergwachtSettlement.json", import.meta.url), "utf8")).abi;
-const fn = (name) => CONTRACT_ABI.find((e) => e.type === "function" && e.name === name);
 const attestBody = () => CONTRACT_SRC.slice(CONTRACT_SRC.indexOf("function attest("), CONTRACT_SRC.indexOf("// ---", CONTRACT_SRC.indexOf("function attest(")));
 
-// Source and compiled-ABI guards (no EVM offline; the ABI is recompiled with `node scripts/compile.mjs`).
-test("T16 #265: the same batch index anchored with two roots lands in two records (the slot key includes the root)", () => {
-  assert.deepEqual(fn("key").inputs.map((i) => i.name), ["creator", "layerId", "batchIndex", "stateRoot"]);
-  assert.match(attestBody(), /settled\[key\(creator, layerId, batchIndex, stateRoot\)\] = Settled\(/);
-  assert.doesNotMatch(attestBody(), /settled\[key\(creator, layerId, batchIndex\)\]/);
+// T16 residual (#156): the DEPLOYED contract is last-write-wins; the per-root fix is staged on branch
+// worktree-265-settle-contract until a human redeploys. A source guard, not proof of on-chain behaviour;
+// the live proof is `bergwacht check-settlement bergwacht-1 0`.
+test("T16 source guard: attest has no caller restriction and no AlreadyAttested guard, so a later call overwrites the stored root", () => {
+  const body = attestBody();
+  assert.match(body, /external \{/, "attest is external with no modifier");
+  assert.doesNotMatch(body, /msg\.sender|onlyOwner|AlreadyAttested|settled\[[^\]]*\]\.stateRoot\s*!=|\.attestedAt\s*!=/);
+  assert.match(body, /settled\[key\(creator, layerId, batchIndex\)\] = Settled\(/, "unconditional overwrite of the slot");
+  assert.equal(CONTRACT_ABI.some((e) => e.type === "error" && e.name === "AlreadyAttested"), false);
 });
 
-test("T16 #265: proveBalance names the root it trusts, so a later conflicting anchor cannot change what it checks", () => {
-  assert.ok(fn("proveBalance").inputs.some((i) => i.name === "stateRoot" && i.type === "bytes32"));
-  assert.match(CONTRACT_SRC, /settled\[key\(creator, layerId, batchIndex, stateRoot\)\]/);
-});
-
-test("T16 #265: the contract grants no finality: an attested record is evidence of a signature only", () => {
-  assert.doesNotMatch(attestBody(), /isFinal|finalized|finality\s*=/);
-});
-
-test("T16 #265: check-settlement reads the record of the root it checks", async () => {
+test("check-settlement reads key(creator, layerId, batchIndex) with three arguments: the signature of the deployed contract", async () => {
   const reads = [];
   const client = mock();
   const rc = client.readContract;
   client.readContract = async (req) => { reads.push(req); return rc(req); };
   await run(client);
-  assert.deepEqual(reads.find((r) => r.functionName === "key").args, [CREATOR, RECEIPT.layerId, BigInt(RECEIPT.layerHeight), `0x${ROOT}`]);
+  assert.deepEqual(reads.find((r) => r.functionName === "key").args, [CREATOR, RECEIPT.layerId, BigInt(RECEIPT.layerHeight)]);
 });
 
 // ---- anchorFinality (#265): final only against the canonical finalized Diana batch ----

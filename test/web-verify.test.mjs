@@ -294,3 +294,14 @@ test("#265 receipt: an unreadable finality read is unavailable (not checked), no
   assert.equal(finalRow(got).status, "not-checked");
   assert.match(got.reason, /finality NOT CHECKED/);
 });
+
+test("#265 receipt headline: plain VALID only when final; otherwise it says so", async () => {
+  const { verifyFile } = await bundle();
+  assert.equal((await verifyFile(readJson(RECEIPT), offline())).headline, "VALID");
+  const open = async (res) => { const j = await res.json(); const b = j.batch ?? j; b.status = "BATCH_STATUS_SUBMITTED"; return new Response(JSON.stringify(j), { status: 200 }); };
+  const nf = await verifyFile(readJson(RECEIPT), offline({ fetch: secondBatchRead(open) }));
+  assert.equal(nf.finality.state, "not-final");
+  assert.equal(nf.headline, "VALID · not final yet");
+  const un = await verifyFile(readJson(RECEIPT), offline({ fetch: secondBatchRead(async () => new Response("x", { status: 503 })) }));
+  assert.equal(un.headline, "VALID · finality not checked");
+});

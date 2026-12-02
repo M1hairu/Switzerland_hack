@@ -191,8 +191,11 @@ export async function verifyReceipt(receipt, opts = {}) {
   const finalReason = finality.state === "root-mismatch" ? `the chain's batch ${receipt.batchIndex} carries root ${finality.chainRoot}, not this anchor's: a signed anchor is not the canonical one`
     : finality.state === "not-final" ? `batch ${receipt.batchIndex} is not final (status ${finality.status})`
     : finality.state === "unavailable" ? `finality NOT CHECKED: ${finality.error}` : undefined;
+  const valid = v.valid && finality.state !== "root-mismatch";
+  // The headline never reads as plain VALID unless the anchor is also final (reviewer #265).
+  const headline = !valid ? "NOT VALID" : finality.state === "final" ? "VALID" : finality.state === "not-final" ? "VALID · not final yet" : "VALID · finality not checked";
   return {
-    kind: "receipt", valid: v.valid && finality.state !== "root-mismatch", checks: v.checks,
+    kind: "receipt", valid, headline, checks: v.checks,
     reason: v.reason ?? finalReason, finality, reads, rows,
     title: `${receipt.rollupId} batch ${receipt.batchIndex}`,
     anchor: v.anchor ? { mainChainHeight: v.anchor.mainChainHeight, layerHeight: v.anchor.layerHeight } : undefined,

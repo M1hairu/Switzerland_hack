@@ -888,10 +888,10 @@ const cmds = {
     const k = l2Keys(user);
     const w = ledger.witness(k.accountId);
     const atLeast = BigInt(atLeastArg ? toUqor(atLeastArg) : w.balance);
-    const args = [creator, layerId, BigInt(batch), `0x${root.replace(/^0x/, "")}`, `0x${bytesToHex(w.id)}`, w.balance, w.nonce, `0x${bytesToHex(w.bitmap)}`, w.siblings.map((x) => `0x${bytesToHex(x)}`), atLeast];
-    const calc = await publicClient.readContract({ address: acc.contract, abi: art.abi, functionName: "accountRoot", args: [args[4], w.balance, w.nonce, args[7], args[8]] });
+    const args = [creator, layerId, BigInt(batch), `0x${bytesToHex(w.id)}`, w.balance, w.nonce, `0x${bytesToHex(w.bitmap)}`, w.siblings.map((x) => `0x${bytesToHex(x)}`), atLeast];
+    const calc = await publicClient.readContract({ address: acc.contract, abi: art.abi, functionName: "accountRoot", args: [args[3], w.balance, w.nonce, args[6], args[7]] });
     console.log(`  contract recomputes the state root from ${user}'s witness (${w.siblings.length} siblings, SHA-256 depth 256): ${calc.slice(2) === root.toLowerCase() ? c.g("matches the attested root") : c.r("MISMATCH")}`);
-    const bad = [...args]; bad[5] = w.balance + 1_000_000n;
+    const bad = [...args]; bad[4] = w.balance + 1_000_000n;
     try { await publicClient.simulateContract({ address: acc.contract, abi: art.abi, functionName: "proveBalance", args: bad, account: acc.evm }); console.log(c.r("  inflated balance accepted (should not happen)")); }
     catch { console.log(`  ${c.g("✓")} claiming 1 QOR more than ${user} has: ${c.g("REVERTED")}`); }
     const hash = await walletFor(acc).writeContract({ address: acc.contract, abi: art.abi, functionName: "proveBalance", args, gas: 1_500_000n });
