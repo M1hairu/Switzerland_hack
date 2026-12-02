@@ -101,3 +101,19 @@ test("sweepOnChain: more than owed — the rest goes to the payout, reported sep
   assert.equal(r.repaidWei, 200n);
   assert.equal(r.toPayoutWei, 100n);
 });
+
+import { nextStep } from "../src/exit-live.mjs";
+
+test("nextStep: the relayer's order — attest once a batch carries the withdrawal, front while pending, pay and sweep only after finality", () => {
+  const s = (o) => nextStep({ inBatch: false, attested: false, fronted: false, withdrawn: false, swept: false, batchFinal: false, ...o });
+  assert.equal(s({}), "wait-for-batch");
+  assert.equal(s({ inBatch: true }), "attest");
+  assert.equal(s({ inBatch: true, attested: true }), "front");
+  assert.equal(s({ inBatch: true, attested: true, fronted: true }), "wait-for-finality");
+  assert.equal(s({ inBatch: true, attested: true, fronted: true, batchFinal: true }), "pay");
+  assert.equal(s({ inBatch: true, attested: true, fronted: true, batchFinal: true, withdrawn: true }), "sweep");
+  assert.equal(s({ inBatch: true, attested: true, fronted: true, batchFinal: true, withdrawn: true, swept: true }), "done");
+  // a batch that is already final when the relayer looks: no front (the ordinary exit), still pay and sweep
+  assert.equal(s({ inBatch: true, attested: true, batchFinal: true }), "pay");
+  assert.equal(s({ inBatch: true, batchFinal: true }), "pay");
+});
