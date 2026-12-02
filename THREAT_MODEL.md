@@ -302,6 +302,19 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   revert when the slot is already filled. That changes the contract, so it needs a redeploy; not
   done, nothing was deployed for this.
 
+- **Staged fix (#265), not deployed:** a per-record key `(creator, layerId, batchIndex, stateRoot)`
+  (two signed roots at one index become two records; `key` and `proveBalance` take the root) is
+  written, compiled and tested on branch `worktree-265-settle-contract`. It changes the ABI, so it
+  waits for a redeploy by a human; until then the overwrite above stays a residual of the deployed
+  contract and `check-settlement` is unchanged.
+- **Finality is read from Diana, not from the contract:** the web verifier (`web/verify.html`,
+  `verifyReceipt` in src/verify-core.mjs; not the CLI `bergwacht verify`) shows a receipt's anchor as
+  final (row `anchorFinal`) only when its root equals the root of the chain's finalized batch
+  (`anchorFinality`, src/settle.mjs). A different root at that index is `root-mismatch` (NOT VALID);
+  the same root with the window open or the batch rejected is `not-final` (headline "VALID · not
+  final yet"); a failed or empty read is `unavailable` (headline "VALID · finality not checked").
+  Only `final` reads as plain VALID. Tests: `test/settle.test.mjs`, `test/web-verify.test.mjs`.
+
 ### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
 
 - **Threat:** every batch can be a correct re-execution and still leave the rollup unable to pay,

@@ -80,7 +80,7 @@ test("a flipped receipt shows the checks after the first failure as not checked,
   const got = await verifyFile(flipOneDigit(readJson(RECEIPT)).file, offline());
   assert.deepEqual(got.rows.map((r) => [r.key, r.status]), [
     ["rollupLayerBinding", "valid"], ["batchStateRoot", "not-valid"], ["anchorOnChain", "not-checked"],
-    ["creatorAuthority", "not-checked"], ["chainBinding", "not-checked"], ["pqcSignature", "not-checked"],
+    ["creatorAuthority", "not-checked"], ["chainBinding", "not-checked"], ["pqcSignature", "not-checked"], ["anchorFinal", "not-checked"],
   ]);
   assert.match(got.reason, /state root/);
 });
@@ -251,4 +251,57 @@ test("#215 inclusionView: a sealed post and its L2 payment in one batch read as 
 
   const bad = sealed.slice(); bad[bad.length - 2] ^= 1;
   assert.equal(inclusionView(receipt, bad, txBytes).included, false);
+});
+
+// #265: the finality row. RDK reads the batch once (root check); the verifier's own read is the
+// second GET of the batch endpoint, which these tests change.
+function secondBatchRead(change) {
+  const base = fixtureFetch(chain);
+  let n = 0;
+  return async (url, init) => {
+    const res = await base(url, init);
+    if (!/\/qorechain\/rdk\/v1\/batch\//.test(String(url)) || ++n < 2) return res;
+    return change(res);
+  };
+}
+const finalRow = (got) => got.rows.find((r) => r.key === "anchorFinal");
+
+test("#265 receipt: the finality row is valid when the chain's finalized batch carries the root", async () => {
+  const { verifyFile } = await bundle();
+  const got = await verifyFile(readJson(RECEIPT), offline());
+  assert.equal(got.finality.state, "final");
+  assert.equal(finalRow(got).status, "valid");
+});
+
+test("#265 receipt: a different root at that index is root-mismatch (not valid), never final", async () => {
+  const { verifyFile } = await bundle();
+  const change = async (res) => {
+    const j = await res.json();
+    const b = j.batch ?? j;
+    b.state_root = "00".repeat(32); b.stateRoot = "0x" + "00".repeat(32);
+    return new Response(JSON.stringify(j), { status: 200 });
+  };
+  const got = await verifyFile(readJson(RECEIPT), offline({ fetch: secondBatchRead(change) }));
+  assert.equal(got.finality.state, "root-mismatch");
+  assert.equal(finalRow(got).status, "not-valid");
+  assert.equal(got.valid, false);
+});
+
+test("#265 receipt: an unreadable finality read is unavailable (not checked), not root-mismatch and not final", async () => {
+  const { verifyFile } = await bundle();
+  const got = await verifyFile(readJson(RECEIPT), offline({ fetch: secondBatchRead(async () => new Response("down", { status: 503 })) }));
+  assert.equal(got.finality.state, "unavailable");
+  assert.equal(finalRow(got).status, "not-checked");
+  assert.match(got.reason, /finality NOT CHECKED/);
+});
+
+test("#265 receipt headline: plain VALID only when final; otherwise it says so", async () => {
+  const { verifyFile } = await bundle();
+  assert.equal((await verifyFile(readJson(RECEIPT), offline())).headline, "VALID");
+  const open = async (res) => { const j = await res.json(); const b = j.batch ?? j; b.status = "BATCH_STATUS_SUBMITTED"; return new Response(JSON.stringify(j), { status: 200 }); };
+  const nf = await verifyFile(readJson(RECEIPT), offline({ fetch: secondBatchRead(open) }));
+  assert.equal(nf.finality.state, "not-final");
+  assert.equal(nf.headline, "VALID · not final yet");
+  const un = await verifyFile(readJson(RECEIPT), offline({ fetch: secondBatchRead(async () => new Response("x", { status: 503 })) }));
+  assert.equal(un.headline, "VALID · finality not checked");
 });
