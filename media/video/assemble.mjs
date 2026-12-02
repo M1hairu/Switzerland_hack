@@ -1,5 +1,5 @@
 // Cut the shots of media/video/SHOTS.md out of the recorded takes, burn the captions in, and join
-// them into media/out/bergwacht-demo-draft.mp4 (1920×1080, 30 fps, H.264, no audio).
+// them into media/out/bergwacht-demo.mp4 (1920×1080, 30 fps, H.264; narration when VOICE=<file> is set).
 //   node media/video/assemble.mjs        (after media/video/record.mjs; needs ffmpeg)
 // Rows that share a take are consecutive pieces of one recording: no cut between them, only the
 // caption changes. Between takes the picture dips to the night colour for half a second.
@@ -114,6 +114,12 @@ for (const [i, t] of takes.entries()) {
 
 const list = path.join(WORK, "cut", "list.txt");
 writeFileSync(list, parts.map((p) => `file '${p}'`).join("\n") + "\n");
-ff(["-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", OUT]);
 const total = shots.reduce((a, s) => a + s.seconds, 0);
+// v2 (#231): VOICE=<audio file> lays the owner's narration under the picture (AAC 160k), padded with
+// silence or cut to the picture's length. No VOICE → a silent video, as before.
+const VOICE = process.env.VOICE;
+if (VOICE && !existsSync(VOICE)) throw new Error(`VOICE ${VOICE} not found`);
+ff(["-f", "concat", "-safe", "0", "-i", list, ...(VOICE ? ["-i", VOICE] : []), "-c:v", "copy",
+  ...(VOICE ? ["-map", "0:v", "-map", "1:a", "-af", `apad,atrim=0:${total}`, "-c:a", "aac", "-b:a", "160k"] : []),
+  "-movflags", "+faststart", OUT]);
 console.log(`→ ${path.relative(ROOT, OUT)} (${total} s)`);

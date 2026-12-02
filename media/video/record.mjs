@@ -14,7 +14,7 @@ import { parseShots } from "./shots.mjs";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, "../..");
 const WORK = process.env.VIDEO_WORK ?? path.join(ROOT, "media/out/video-work");
-const LIVE = process.env.BERGWACHT_LIVE ?? "https://bergwacht.5-129-231-165.sslip.io";
+const LIVE = process.env.BERGWACHT_LIVE ?? "https://bergwacht.nedovost.org";
 const LOCAL = process.env.BERGWACHT_LOCAL ?? "http://127.0.0.1:8795";
 const { chromium } = await import(process.env.PW ?? "playwright");
 mkdirSync(WORK, { recursive: true });
@@ -179,11 +179,11 @@ const RECIPES = {
   "term-pay": term("pay · testnet run", [{
     note: "media/captures/25-pay-rf.txt",
     cmd: 'bergwacht pay ana ben 0.03 --ref RF18539007547034 --memo "cheese order, Travel Rule demo"',
-    out: lines(capture("media/captures/25-pay-rf.txt"), 0, 2), cps: 19, lineMs: 900,
+    out: lines(capture("media/captures/25-pay-rf.txt"), 0, 2), cps: 34, lineMs: 700,
   }], async (p, at) => {
     await line(p, "sealed:"); await sleep(300);
-    await p.cam('.ln:has-text("sealed:")', 1.45, 1000, { fx: 0.4 });
-    await at(9.5); await p.cam('.ln:has-text("ML-KEM-1024")', 1.45, 900, { fx: 0.45 });
+    await p.cam('.ln:has-text("sealed:")', 1.12, 1000, { fx: 0.5 });
+    await at(9.5); await p.cam('.ln:has-text("ML-KEM-1024")', 1.12, 900, { fx: 0.5 });
   }),
   "term-fraud": term("cheat · watch · testnet run", [
     { note: "media/captures/22-cheat.txt", cmd: "bergwacht cheat", out: capture("media/captures/22-cheat.txt"), cps: 20, noteWait: 250, before: 250, enter: 250, think: 300, after: 350 },
@@ -200,7 +200,7 @@ const RECIPES = {
     cmd: "bergwacht qday", out: lines(capture("media/captures/05-qday.txt"), 1), cps: 14, lineMs: 330,
   }], async (p) => {
     await line(p, "Ana's balance"); await sleep(300);
-    await p.cam('.ln:has-text("refused")', 1.35, 1000, { fx: 0.4 });
+    await p.cam('.ln:has-text("refused")', 1.25, 1000, { fx: 0.5 });
   }),
   "term-escape": term("watch · testnet run", [{
     note: "media/captures/28-escape-live.txt",
@@ -222,10 +222,12 @@ const RECIPES = {
   "term-judge": term("judge · read-only, 2 Dec 2026", [
     { note: "media/video/live/judge.txt · six checks against the chain, no key; rows and batch 8 shown",
       cmd: `node scripts/judge.mjs | grep -oE "^PASS +[0-9]\\. [A-Za-z-]+( [A-Za-z-]+)*|batch 8:[^;]*|^chain: .*"`,
-      out: capture("media/video/live/judge-rows.txt"), cps: 34, lineMs: 280, noteWait: 250, before: 200, think: 900 },
+      out: capture("media/video/live/judge-rows.txt"), cps: 70, lineMs: 220, noteWait: 250, before: 200, think: 600 },
   ], async (p) => {
-    await line(p, "chain: 6 PASS"); await sleep(300);
-    await p.cam('.ln:has-text("OUR watchtower")', 1.35, 1000, { fx: 0.5 });
+    // v2 (#231): the camera lands on the batch-8 line as soon as it is printed, so row 4's
+    // "(OUR watchtower)" is on screen for most of the shot
+    await line(p, "OUR watchtower"); await sleep(200);
+    await p.cam('.ln:has-text("OUR watchtower")', 1.12, 1000, { fx: 0.5 });
   }),
   "term-cosigner": term("co-signer probe · testnet, 2 Dec 2026", [
     { note: "evidence/cosigner-probe.json · Mallory's hybrid tx with Ana's stolen classical key as a second signer",
