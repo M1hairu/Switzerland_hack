@@ -96,7 +96,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-ml-dsa-44",
       "name": "ML-DSA-44",
-      "description": "FIPS 204 ML-DSA-44: L2 account signature on every qledger-v1 transaction, on the wallet to L2-account link posts, and on L2 key rotation",
+      "description": "FIPS 204 ML-DSA-44: L2 account signature on every qledger-v1 transaction, on the wallet to L2-account link posts, on L2 key rotation, and on watchtower verdict files",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -142,6 +142,10 @@
           {
             "location": "src/l2-rotation.mjs",
             "additionalContext": "ml_dsa44.sign/verify: the current L2 key signs bergwacht-l2-rotate-v1. Replay does not consume this post yet"
+          },
+          {
+            "location": "src/verdict-sign.mjs",
+            "additionalContext": "ml_dsa44.sign/verify on a watchtower verdict file (domain bergwacht-verdict-v1)"
           }
         ]
       },
@@ -409,6 +413,10 @@
           {
             "location": "src/recipient-bind.mjs",
             "additionalContext": "on-chain KEM key binding check"
+          },
+          {
+            "location": "src/verdict-sign.mjs",
+            "additionalContext": "SHA-256 of domain bergwacht-verdict-v1 concatenated with the canonical verdict JSON"
           },
           {
             "location": "src/withdraw-passport.mjs",
