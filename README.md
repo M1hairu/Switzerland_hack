@@ -73,6 +73,16 @@ recorded chain responses and requires the same per-check result. If the endpoint
 browser, the page falls back to the dashboard's same-origin read-only proxy `/rpc/rest/…` and says
 so per read; through the proxy you trust our host to forward the chain's answers unchanged.
 
+**One batch, offline:** `evidence/proof-bundle-bergwacht-1-batch8.json` (and `-batch0`, which pays two
+withdrawals) is a portable proof bundle for a real batch, built read-only from the testnet by
+`node scripts/proof-bundle.mjs bergwacht-1 8` (#216). It carries the batch claim, every account
+before the batch, the inbox posts the batch consumed and the anchor's settlement receipt, each with
+its SHA-256 in a manifest. Drop it on `web/verify.html` (or pick it there) and the page checks it
+with no chain read: part hashes, the root chain prevStateRoot → stateRoot → withdrawalsRoot → anchor,
+the posts against the batch's `dataHash`, a re-execution of the batch, and the anchor's ML-DSA-87
+signature under the key in the bundle. That the key is the creator's registered key is a chain
+read: verify the receipt inside it as above. It is re-execution, not a succinct proof.
+
 ## Live on the testnet
 
 | | |
@@ -309,6 +319,7 @@ src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
 src/disclose.mjs      disclosure tickets: make and check against the chain
 src/inbox-read.mjs    inbox posts out of chain txs + the accumulator check (CLI and browser share it)
 src/verify-core.mjs   browser verifier: receipt and ticket checks, read routing (bundled to web/verify/)
+src/proof-bundle.mjs  batch proof bundle: build, and verify offline (manifest, root chain, re-execution)
 src/compliance.mjs    RF reference (ISO 11649), Travel Rule (IVMS101), camt.054 XML (ISO 20022)
 config/               fictional Travel Rule profiles for ana and ben
 src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
@@ -317,10 +328,11 @@ media/                cover, demo-video builder (scenes from real command output
 src/server.mjs        dashboard API (127.0.0.1 only); public mode: no auditor view, read-only /rpc proxy
 deploy/vps/           the live site: systemd units, update and board timers, Caddy snippet
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
-web/verify.html       verify a receipt or ticket in the browser; web/verify/verify.js is its bundle
+web/verify.html       verify a receipt, ticket or batch proof bundle in the browser; web/verify/verify.js is its bundle
 scripts/build-web.mjs builds web/verify/verify.js (esbuild, dev only)
+scripts/proof-bundle.mjs bundles one real batch into evidence/ (read-only chain reads)
 test/                 node:test suite (offline)
-evidence/             settlement receipts anyone can verify
+evidence/             settlement receipts and batch proof bundles anyone can verify
 THREAT_MODEL.md       assets, actors, 20 threats, residual risks
 ```
 

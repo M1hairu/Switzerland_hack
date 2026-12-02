@@ -16,6 +16,9 @@
 import { RestClient, verifySettlementReceipt, getNetwork } from "@qorechain/rdk";
 import { checkTicket } from "./disclose.mjs";
 import { postsFromTx, depositsFromTx, checkedRange } from "./inbox-read.mjs";
+import { verifyProofBundle, PROOF_CHECKS, BUNDLE_TYPE } from "./proof-bundle.mjs";
+
+export { PROOF_CHECKS };
 
 export const DEFAULT_REST = getNetwork("testnet").endpoints.rest;
 export const DEFAULT_PROXY_REST = "/rpc/rest";
@@ -61,10 +64,11 @@ export const TICKET_CHECKS = [
   ["amountAndPayee", "decrypted amount and payee equal the L2 payment"],
 ];
 
-/** "receipt", "ticket" or undefined. */
+/** "receipt", "ticket", "bundle" (a batch proof bundle, #216) or undefined. */
 export function kindOf(json) {
   if (!json || typeof json !== "object") return undefined;
   if (json.type === "bergwacht-disclosure-ticket") return "ticket";
+  if (json.type === BUNDLE_TYPE) return "bundle";
   if (typeof json.stateRoot === "string" && typeof json.pqcSignature === "string" && json.rollupId) return "receipt";
   return undefined;
 }
@@ -74,12 +78,25 @@ const FLIP_FIELD = { receipt: "stateRoot", ticket: "contentKey" };
 
 /** The same file with the lowest bit of the field's last hex digit flipped. */
 export function flipOneDigit(json) {
+  if (kindOf(json) === "bundle") return flipBundleHash(json);
   const field = FLIP_FIELD[kindOf(json)];
   if (!field) throw new Error("neither a settlement receipt nor a disclosure ticket");
   const h = String(json[field]);
   const i = h.length - 1;
   const after = (parseInt(h[i], 16) ^ 1).toString(16);
   return { file: { ...json, [field]: h.slice(0, i) + after }, field, index: i, before: h[i], after };
+}
+
+/** A bundle with one bit of its first part's manifest hash flipped; the field is named after the part. */
+function flipBundleHash(json) {
+  const file = JSON.parse(JSON.stringify(json));
+  const m = file.manifest?.[0];
+  if (!m || typeof m.sha256 !== "string") throw new Error("this proof bundle has no manifest to flip");
+  const h = m.sha256;
+  const i = h.length - 1;
+  const after = (parseInt(h[i], 16) ^ 1).toString(16);
+  m.sha256 = h.slice(0, i) + after;
+  return { file, field: `${m.path} sha256`, index: i, before: h[i], after };
 }
 
 /**
@@ -199,10 +216,25 @@ export async function verifyTicket(ticket, opts = {}) {
   };
 }
 
-/** Verify any of our evidence files. Throws only when the file is neither kind. */
+/**
+ * #216: a proof bundle is checked offline (no chain read): part hashes, root chain, inbox-range
+ * hash, re-execution and the anchor signature, by src/proof-bundle.mjs. Its anchor.json receipt
+ * is the file to check against the chain (verifyReceipt).
+ */
+export async function verifyBundle(bundle) {
+  const v = verifyProofBundle(bundle);
+  return {
+    kind: "bundle", valid: v.valid, checks: v.checks, reason: v.reason, reads: [], reexec: v.reexec,
+    rows: rowsFor(PROOF_CHECKS, v.checks, () => true),
+    title: `${bundle?.rollupId} batch ${bundle?.batchIndex}`,
+  };
+}
+
+/** Verify any of our evidence files. Throws only when the file is none of the kinds. */
 export async function verifyFile(json, opts = {}) {
   const kind = kindOf(json);
+  if (kind === "bundle") return verifyBundle(json);
   if (kind === "receipt") return verifyReceipt(json, opts);
   if (kind === "ticket") return verifyTicket(json, opts);
-  throw new Error("this file is neither a settlement receipt nor a disclosure ticket");
+  throw new Error("this file is neither a settlement receipt nor a disclosure ticket nor a proof bundle");
 }

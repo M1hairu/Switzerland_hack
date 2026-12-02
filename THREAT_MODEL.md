@@ -89,6 +89,21 @@ This document lists what we protect, against whom, how, and what we do **not** p
   page falls back to the dashboard's same-origin proxy, it says so per read: through the proxy the
   answers are only as honest as our host, which could serve a consistent fake chain. Direct reads
   (the default; the testnet endpoint allows CORS) do not depend on us.
+- **A batch proof bundle** (`src/proof-bundle.mjs`, #216): one JSON file with four parts (batch
+  claim, pre-state accounts, the inbox posts the batch consumed, the anchor's settlement receipt
+  plus the creator's ML-DSA-87 key) and a SHA-256 manifest of them. Verify, offline in Node or in
+  `web/verify.html`, refuses a bundle when a part's hash or size differs from the manifest, when the
+  pre-state does not hash to `prevStateRoot`, when header, claim and anchor disagree on rollup,
+  batch, roots or anchor, when the posts are not the batch's range or do not hash to its
+  `dataHash`, when re-executing them (`replayDetailed`, the watchtower's code) does not give the
+  claimed state and withdrawals roots, or when the anchor signature does not verify under the
+  bundled key. **Residual:** offline, nothing ties the bundled key to the chain's registered
+  creator key, and nothing shows that the chain holds this claim: a forger can build a
+  self-consistent bundle for a batch that never existed with a key of their own. Checking the
+  bundled `receipt` against QoreChain (`bergwacht verify`, or the receipt in `web/verify.html`)
+  closes that. A rewritten manifest is caught only by the later checks, not by the hashes
+  themselves; the manifest is not signed. The bundle is plain re-execution: the verifier redoes
+  the batch's work, there is no succinct or zero-knowledge proof.
 
 ### T5. Harvest-now-decrypt-later on payment details
 

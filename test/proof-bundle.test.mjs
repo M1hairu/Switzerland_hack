@@ -315,3 +315,15 @@ test("the fixture is not mistaken for the empty inbox", () => {
   assert.notEqual(fixture().accFrom, bytesToHex(EMPTY_INBOX_ACC));
   assert.ok(existsSync(path.join(ROOT, "src/proof-bundle.mjs")));
 });
+
+test("verify.html offers every committed proof bundle", () => {
+  const html = readFileSync(path.join(ROOT, "web/verify.html"), "utf8");
+  for (const f of real) assert.ok(html.includes(`data-file="${f}"`), `verify.html lists ${f}`);
+});
+
+test("build takes the inbox accumulator as bytes too (the empty inbox before post 1)", () => {
+  const f = fixture();
+  const asBytes = buildProofBundle({ ...f, accFrom: Uint8Array.from(Buffer.from(f.accFrom, "hex")) });
+  assert.equal(JSON.parse(asBytes.parts["inputs.json"]).accFrom, f.accFrom);
+  assert.equal(verifyProofBundle(asBytes).valid, true);
+});

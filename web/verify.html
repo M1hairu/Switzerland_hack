@@ -149,6 +149,10 @@
   <p class="lede">Drop a settlement receipt (<code>receipt-*.json</code>) or a disclosure ticket (<code>ticket-*.json</code>).
     Your browser reads QoreChain itself and runs the same checks as <code>bergwacht verify</code> and
     <code>bergwacht check-ticket</code>: nothing in the file is trusted, and nothing is asked of our server.</p>
+  <p class="note">A batch proof bundle (<code>proof-bundle-*.json</code>) is checked entirely in this browser, with no
+    chain read: the SHA-256 of each part, the root chain, the inbox-range hash, a re-execution of the batch on its
+    pre-state, and the anchor's ML-DSA-87 signature under the key in the bundle. Whether that key is the one
+    QoreChain registered for the rollup's creator is a chain read: check the matching <code>receipt-*.json</code>.</p>
 
   <section>
     <label class="drop" id="drop">
@@ -162,6 +166,8 @@
       <button type="button" data-file="receipt-setoff-1-batch142.json">receipt-setoff-1-batch142.json</button>
       <button type="button" data-file="ticket-setoff-1-3217.json">ticket-setoff-1-3217.json</button>
       <button type="button" data-file="ticket-setoff-1-3217-tampered.json">ticket-setoff-1-3217-tampered.json</button>
+      <button type="button" data-file="proof-bundle-bergwacht-1-batch8.json">proof-bundle-bergwacht-1-batch8.json</button>
+      <button type="button" data-file="proof-bundle-bergwacht-1-batch0.json">proof-bundle-bergwacht-1-batch0.json</button>
     </div>
     <p class="note">setoff-1 is a busy shared rollup (3,200+ posts). A ticket reads only its two posts by
       inbox sequence; if a node does not answer that query, the page falls back to reading every post of
@@ -214,6 +220,7 @@
     <a href="https://github.com/M1hairu/Switzerland_hack/blob/main/src/verify-core.mjs">src/verify-core.mjs</a>
     with the RDK's <code>verifySettlementReceipt</code> and our <code>checkTicket</code>, built by
     <code>scripts/build-web.mjs</code>; the repository's tests check the bundle against the CLI.
+    A proof bundle runs <a href="https://github.com/M1hairu/Switzerland_hack/blob/main/src/proof-bundle.mjs">src/proof-bundle.mjs</a> in the same bundle.
     Same result from a terminal: <code>node bin/bergwacht.mjs verify &lt;receipt&gt;</code>,
     <code>node bin/bergwacht.mjs check-ticket &lt;ticket&gt;</code>.
   </footer>
@@ -247,8 +254,12 @@ function hashCell(value, flippedAt) {
 
 function showFields(file) {
   const k = kindOf(file);
+  const m0 = k === "bundle" && Array.isArray(file.manifest) ? file.manifest[0] ?? {} : {};
   const rows = k === "receipt"
     ? [["rollup", file.rollupId], ["batch", file.batchIndex], ["stateRoot", file.stateRoot, true], ["batchStateRoot", file.batchStateRoot, true], ["creator", file.creator], ["anchored at block", file.mainChainHeight]]
+    : k === "bundle"
+    ? [["rollup", file.rollupId], ["batch", file.batchIndex], ["prevStateRoot", file.roots?.prevStateRoot, true], ["stateRoot", file.roots?.stateRoot, true],
+       ["withdrawalsRoot", file.roots?.withdrawalsRoot || "(no withdrawals)", true], ["anchored at block", file.anchorRef?.mainChainHeight], [`${m0.path} sha256`, m0.sha256, true]]
     : [["rollup", file.rollupId], ["inbox post", `#${file.seq}`], ["postSha256", file.postSha256, true], ["contentKey", file.contentKey, true], ["l2Tx", file.l2Tx, true], ["issuer", file.issuer]];
   $("fields").innerHTML = rows.map(([name, v, mono]) => {
     const at = flip && flip.field === name ? flip.index : undefined;
@@ -300,7 +311,7 @@ function showResult(r) {
   const [word, cls] = r.valid ? ["VALID", "valid"] : ["NOT VALID", "bad"];
   $("verdict").textContent = word;
   $("verdict").className = `big ${cls}`;
-  $("title").textContent = `${r.kind === "receipt" ? "settlement receipt" : "disclosure ticket"} · ${r.title}${flip ? ` · one bit of ${flip.field} flipped (${flip.before} → ${flip.after})` : ""}`;
+  $("title").textContent = `${{ receipt: "settlement receipt", ticket: "disclosure ticket", bundle: "batch proof bundle" }[r.kind]} · ${r.title}${flip ? ` · one bit of ${flip.field} flipped (${flip.before} → ${flip.after})` : ""}`;
   $("checks").tBodies[0].innerHTML = r.rows.map((row) => {
     const [w, c] = STATUS[row.status];
     return `<tr><td class="st ${c}">${w}</td><td><span class="what">${esc(row.label)}</span><span class="key">${esc(row.key)}</span></td></tr>`;
@@ -316,7 +327,8 @@ function showResult(r) {
         .map(([k, v]) => `<span class="label">${esc(k)}</span><span>${esc(v)}</span>`).join("") + `</div>`;
     d.classList.remove("hidden");
   } else d.classList.add("hidden");
-  showReads(r.reads);
+  if (r.kind === "bundle") $("readsec").classList.add("hidden");
+  else showReads(r.reads);
 }
 
 async function run(file) {
@@ -329,7 +341,7 @@ async function run(file) {
   $("checks").tBodies[0].innerHTML = "";
   $("reason").classList.add("hidden");
   $("disclosed").classList.add("hidden");
-  $("busy").textContent = "reading QoreChain…";
+  $("busy").textContent = kindOf(file) === "bundle" ? "re-executing the batch…" : "reading QoreChain…";
   $("flip").disabled = true;
   try {
     const r = await verifyFile(file, {
@@ -357,7 +369,7 @@ function load(json, name) {
     $("verdict").textContent = "NOT VALID"; $("verdict").className = "big bad";
     $("title").textContent = name ?? "";
     $("reason").classList.remove("hidden");
-    $("reason").innerHTML = `<span class="label">why:</span> this file is neither a settlement receipt nor a disclosure ticket`;
+    $("reason").innerHTML = `<span class="label">why:</span> this file is neither a settlement receipt, a disclosure ticket nor a proof bundle`;
     $("flip").disabled = true;
     return;
   }
