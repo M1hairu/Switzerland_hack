@@ -65,14 +65,18 @@ export async function readWithdrawalTx(hash, { fetch: f = fetch, base, rollupId,
  * `honestRoot(inboxEnd)` -> hex. Throws unless there is at least one rejection and all of them differ.
  */
 export async function checkRejections({ rest, rollupId, honestRoot }) {
-  const { rejections } = await batchHistory(rest, rollupId);
+  const { submissions, rejections } = await batchHistory(rest, rollupId);
   if (!rejections.length) throw new Error(`no rdk_fraud_upheld event for ${rollupId} on chain`);
   const out = [];
   for (const r of rejections) {
     if (!r.stateRoot || r.inboxEnd === null) throw new Error(`rejected submission of batch ${r.index} not found on chain (root or inbox range unknown)`);
     const honest = String(await honestRoot(r.inboxEnd)).toLowerCase();
     if (honest === r.stateRoot.toLowerCase()) throw new Error(`batch ${r.index}: the rejected root equals our replay's honest root`);
-    out.push({ index: r.index, challengeTx: r.hash, chainRoot: r.stateRoot, honestRoot: honest });
+    // The chain's own honest root for this batch: the accepted resubmission of the same index over the same inbox range.
+    const resub = submissions.find((x) => x.index === r.index && x.submittedAt > r.height && x.inboxEnd === r.inboxEnd && x.stateRoot);
+    if (!resub) throw new Error(`batch ${r.index}: no accepted resubmission over the same inbox range (end ${r.inboxEnd}) after the rejection`);
+    if (honest !== resub.stateRoot.toLowerCase()) throw new Error(`batch ${r.index}: our replay's root ${honest.slice(0, 12)}… does not equal the accepted resubmission's root ${resub.stateRoot.slice(0, 12)}…`);
+    out.push({ index: r.index, challengeTx: r.hash, chainRoot: r.stateRoot, honestRoot: honest, resubmissionTx: resub.hash });
   }
   return out;
 }
@@ -103,7 +107,8 @@ export function pickRows(rows, n = 8) {
   return [...picked].sort((a, b) => a - b).map((i) => rows[i]);
 }
 
-const SIGNER_FIELDS = ["sender", "signer", "poster", "from_address", "creator", "sequencer", "submitter", "challenger", "owner", "withdrawer"];
+// The message field that names the signer; owner, withdrawer, challenger, sequencer ... can name other parties.
+const SIGNER_FIELDS = ["sender", "poster", "from_address", "creator"];
 
 /** Row 6: fetch each row's tx: code 0 and a message whose signer field is the account of the role the row names. */
 export async function checkTxRows({ rows, accounts, fetch: f = fetch, base, min = 5 }) {

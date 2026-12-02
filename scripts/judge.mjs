@@ -159,7 +159,7 @@ await check("4. Watchtower", "board+threat+fraud", async () => {
     // as src/server.mjs verdictOnRejected: every post up to the batch's end, re-executed from genesis
     honestRoot: async (end) => bytesToHex(replayDetailed({ chainId: CHAIN, rollupId: id }, new QledgerLedger(), await entriesBetween(id, 0, end)).stateRoot),
   });
-  const upheld = rej.map((r) => `batch ${r.index}: chain ${r.chainRoot.slice(0, 8)}…${r.chainRoot.slice(-8)} != honest ${r.honestRoot.slice(0, 8)}…${r.honestRoot.slice(-8)}, challenge tx ${r.challengeTx}`).join("; ");
+  const upheld = rej.map((r) => `batch ${r.index}: chain ${r.chainRoot.slice(0, 8)}…${r.chainRoot.slice(-8)} != honest ${r.honestRoot.slice(0, 8)}…${r.honestRoot.slice(-8)}, honest root = resubmission tx ${r.resubmissionTx.slice(0, 10)}…, challenge tx ${r.challengeTx}`).join("; ");
   let boardNote = "";
   if (existsSync(board)) {
     const j = JSON.parse(readFileSync(board, "utf8"));
