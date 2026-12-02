@@ -142,3 +142,11 @@ test("#287 the page wires the stats, tabular figures and a screen-reader layer",
   assert.match(html, /font-variant-numeric: lining-nums tabular-nums/);
   assert.match(html, /\.sr \{[^}]*clip/);
 });
+
+test("#287 stat-row values hold their final width while counting (labels do not shift)", () => {
+  const { ctx, el } = boot();
+  vm.runInContext(`stat("s-bond", "9,900 QOR", { hold: true })`, ctx);
+  assert.equal(el("s-bond").style.minWidth, "9ch");
+  vm.runInContext(`stat("s-final", "10")`, ctx);
+  assert.equal(el("s-final").style.minWidth, undefined);
+});

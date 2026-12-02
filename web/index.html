@@ -436,12 +436,13 @@ function statPlan(prev, next, canAnimate) {
 }
 const stats = new WeakMap();
 const canFrame = () => motion.matches && typeof requestAnimationFrame === "function";
-function stat(id, text, { unit = "", delay = 0 } = {}) {
+function stat(id, text, { unit = "", delay = 0, hold = false } = {}) {
   text = String(text);
   const box = $(id), prev = stats.get(box), plan = statPlan(prev?.text, text, canFrame());
   if (plan === "none") return;
   const token = (prev?.token ?? 0) + 1, state = { text, token };
   stats.set(box, state);
+  if (hold && box.style) box.style.minWidth = `${text.length}ch`; // mono row values: the column keeps its final width while counting
   const layers = (visual) => `<span aria-hidden="true"><span class="n">${esc(visual)}</span>${unit ? `<small>${esc(unit)}</small>` : ""}</span><span class="sr">${esc(unit ? `${text} ${unit}` : text)}</span>`;
   const from = plan === "reveal" ? formatStat(parseStat(text), parseStat(text).nums.map(() => 0)) : prev?.text;
   box.innerHTML = layers(plan === "set" ? text : from);
@@ -475,9 +476,9 @@ async function loadOverview() {
   stat("s-rejected", o.counts.rejected);
   stat("s-final", o.counts.final, { delay: 120 });
   o.rollup.escrow == null ? paint("s-escrow", "unknown") : stat("s-escrow", q(o.rollup.escrow), { unit: "QOR", delay: 240 });
-  stat("s-bond", `${q(o.bond.amount)} QOR`, { delay: 420 });
-  stat("s-inbox", `${o.inbox.consumed} of ${o.inbox.head}`, { delay: 480 });
-  stat("s-stake", `${q(o.rollup.stakePool)} QOR`, { delay: 600 });
+  stat("s-bond", `${q(o.bond.amount)} QOR`, { delay: 420, hold: true });
+  stat("s-inbox", `${o.inbox.consumed} of ${o.inbox.head}`, { delay: 480, hold: true });
+  stat("s-stake", `${q(o.rollup.stakePool)} QOR`, { delay: 600, hold: true });
   const finals = o.batches.filter((b) => cls(b.status) === "ok"), checked = finals.filter((b) => b.verified === true).length;
   $("s-final-k").textContent = (finals.length && checked === finals.length ? "batches final, all re-executed by our replay" : `batches final, ${checked} of them re-executed by our replay`) + (o.counts.pending ? `; ${o.counts.pending} more in the challenge window` : "");
   // #247: a wrong root and its honest resubmission share an index: read them as a pair and mark where
@@ -584,7 +585,7 @@ async function loadInbox() {
   paint("inbox", (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
     + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : ""));
   const total = d.coverage.sealed + d.coverage.bare;
-  stat("s-cover", total ? `${d.coverage.sealed} / ${total}` : "–", { delay: 540 });
+  stat("s-cover", total ? `${d.coverage.sealed} / ${total}` : "–", { delay: 540, hold: true });
 }
 
 async function tick() {
