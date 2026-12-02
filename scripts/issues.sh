@@ -59,7 +59,10 @@ cmd_take() {
     else
       git -C "$root" worktree add -q "$wt" -b "$branch" origin/main
     fi
-    [ -d "$root/node_modules" ] && ln -s "$root/node_modules" "$wt/node_modules"
+    if [ -d "$root/node_modules" ]; then
+      ln -s "$root/node_modules" "$wt/node_modules"
+      echo "[issues] node_modules is shared with the main checkout (symlink): never npm ci/install in this worktree; run it in $root (#184)" >&2
+    fi
   fi
   gh issue comment "$n" -b "▶ taken, branch \`$branch\`" >/dev/null
   echo "$wt"

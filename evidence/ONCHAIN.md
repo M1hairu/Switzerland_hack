@@ -39,9 +39,9 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 20:03 | operator → EVM settler 10 QOR | [F0FF7EF326…](https://explore.qore.network/qorechain-diana/tx/F0FF7EF326F0C79B1C88796C50113CFBCFF3D062E3B261BB36164A821E562127) |
 | 2026-12-01 20:03 | EVM settler registers its ML-DSA-87 key (proof of possession) | [FDE04B6B8C…](https://explore.qore.network/qorechain-diana/tx/FDE04B6B8C2E1F6F8F3DE9689F81BE1B4E33E23C72B11275811C583C64F7EAA6) |
 | 2026-12-01 20:03 | open EVM window for the deploy (hybrid-signed, 1 tx) | [D60158B42D…](https://explore.qore.network/qorechain-diana/tx/D60158B42D1D52A24CAB2922863AC8DED09FCD749D96E420E37D3129E7058984) |
-| 2026-12-01 20:03 | EVM: deploy BergwachtSettlement | `0x707479e6a783a3f2…` |
+| 2026-12-01 20:03 | EVM: deploy BergwachtSettlement | `0x707479e6a783a3f268bdc538a8bf6af2d81060ac1d19c6a9e8c8549b7d95c503` (no EVM explorer) |
 | 2026-12-01 20:04 | open scoped EVM window (only 0x6feb4dbd…, 2 txs) | [418236A333…](https://explore.qore.network/qorechain-diana/tx/418236A333B7D7A7A3EC4AD9FA28EE0C0E9D9B37371AB39D7F2642B284D74337) |
-| 2026-12-01 20:04 | EVM: attest setoff-1 batch 140 (gas 750000) | `0x439b1ce8361159aa…` |
+| 2026-12-01 20:04 | EVM: attest setoff-1 batch 140 (gas 750000) | `0x439b1ce8361159aa029ff316f6f3db1f4cb0403277e8db5ad6e5da49761e5745` (no EVM explorer) |
 | 2026-12-01 20:07 | watcher: register ML-KEM-1024 key fp 50b8fcd6f5e44792… | [5765876FC8…](https://explore.qore.network/qorechain-diana/tx/5765876FC812E01FE69DF99A0D08A148032FE54BCCCFC0126DD4B1FB55397DA3) |
 | 2026-12-01 20:07 | ana fast-exits 0.3 QOR through the LP [sealed: pay qor16tgt…6yq9953q, fee 0.5%] | [92EC6D862C…](https://explore.qore.network/qorechain-diana/tx/92EC6D862C8ECCF87431C9F750870178AE2092B65EF98DAA84469F03E7648B6F) |
 | 2026-12-01 20:07 | LP pays fast exit 0.2985 QOR (withdrawal #114) | [485C06FEA6…](https://explore.qore.network/qorechain-diana/tx/485C06FEA6E8756B664BB0B25584D5D11DF3E52EA72693A0466965EBCB598FD4) |
@@ -77,8 +77,8 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup to qor1l9f6…rk8q5lq4 | [1506DF0148…](https://explore.qore.network/qorechain-diana/tx/1506DF0148D2C5FAC76F9ABE0F74C06034B590AC732B3229A5E09DE074C3945D) |
 | 2026-12-01 21:17 | watcher withdraws #1: 0.3 QOR from the rollup to qor1ydnc…s5h85h3x | [8EFBFE2CCC…](https://explore.qore.network/qorechain-diana/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532) |
 | 2026-12-01 21:17 | open scoped EVM window (only 0x6feb4dbd8862cf19fae74cd4c77598631e243dea, 2 txs) | [1047323EA3…](https://explore.qore.network/qorechain-diana/tx/1047323EA3D37F90388F6713C1326941A360863E7E8B8297261BEE9CDE1AAAE8) |
-| 2026-12-01 21:17 | EVM: attest bergwacht-1 batch 0 (gas 750000) | `0x6b222060fcf08d70…` |
-| 2026-12-01 21:17 | EVM: proveBalance ben ≥ 1000000 (gas 750000) | `0xa63bcba353bd8b38…` |
+| 2026-12-01 21:17 | EVM: attest bergwacht-1 batch 0 (gas 750000) | `0x6b222060fcf08d70e782ba717342288f2e262ba0b4d9d83e01a885abe6554f1b` (no EVM explorer) |
+| 2026-12-01 21:17 | EVM: proveBalance ben ≥ 1000000 (gas 750000) | `0xa63bcba353bd8b38f9574f6f5b34c5c3e365497d913b38416381c18d171cc102` (no EVM explorer) |
 | 2026-12-01 21:37 | operator → watcher 1,010 QOR (submitter bond for the escape hatch) | [E7EEB1DAFF…](https://explore.qore.network/qorechain-diana/tx/E7EEB1DAFF4948419B248459BD98871D0C30EE89AC4EB0FA4F299E68E84CEE2A) |
 | 2026-12-01 21:38 | ana pays ben 0.01 QOR  [sealed: INV-2026-0045] | [BF375341EB…](https://explore.qore.network/qorechain-diana/tx/BF375341EBAE8802DA3C701C6C5688A1026BDACF12118D2363F678AADFD290F6) |
 | 2026-12-01 21:38 | watcher bonds as a second submitter (1,000 QOR) | [723E923774…](https://explore.qore.network/qorechain-diana/tx/723E9237740CCAE25A85B87C5DE4CDCBEABE56AD5AD1B19CAA2F5578604A2449) |
@@ -93,6 +93,7 @@ BergwachtSettlement (EVM): `0x6feb4dbd8862cf19fae74cd4c77598631e243dea`, deploy 
 | 2026-12-01 21:53 | batch 5: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [48E9AB089C…](https://explore.qore.network/qorechain-diana/tx/48E9AB089C5D8D3F66094147F35B9F7BEB377C1A67A728B874700F01DBDB349E) |
 | 2026-12-01 21:57 | ana pays ben 0.03 QOR  [sealed: RF18539007547034, Travel Rule Ana Alpenrose → Ben's Fromagerie GmbH] | [F9CAF0162F…](https://explore.qore.network/qorechain-diana/tx/F9CAF0162F75643EECFE58405122A88351EB1BE2AA6913B39C7DB0E70DA3F9D0) |
 | 2026-12-01 22:03 | watchtower submits batch 6: 2 posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18) | [894C0114E6…](https://explore.qore.network/qorechain-diana/tx/894C0114E651E35F7EC892ABD0A15D1E769F31B29ED19546A9BA8183D7C55C02) |
+| 2026-12-01 22:19 | watchtower submits batch 7: 5 posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18) | [AD8520E670…](https://explore.qore.network/qorechain-diana/tx/AD8520E67005F3E1BE020702BBE705006879C198BF3884759366A57535947832) |
 
 ## Verify yourself
 
