@@ -136,7 +136,7 @@ each takeover, and what the drill shows is that the payout needed no operator ba
 | 20:20:23 (block 11165820) | batch 11, submitted by the operator and anchored (ML-DSA-87): posts #36..#37 (inbox range 35→37), root `2a11ec27…a43168b7`; the last operator batch before the payout | [E1261AFB2D…](https://explore.qore.network/tx/E1261AFB2DD4931DDAD2A2E1104B12F3DBA2CC2776278322C9D8A77EEB18B446?network=testnet) |
 | 20:20:34 (block 11165827) | the auditor posts an exit-batch attestation quorum: posts #38 and #39 (4,785 B each, not L2 transactions) | [FE5C5408A9…](https://explore.qore.network/tx/FE5C5408A9482C5A35D759793BDB79D601075D651FD3F6126180633656A5BC92?network=testnet) |
 | 20:22:14 (block 11165894) | **Second takeover.** The standby batches posts #38..#39 as batch 12 after 64 blocks. Unanchored; its root `2a11ec27…a43168b7` equals batch 11's, because both posts are data that execution ignores, so the state did not change | [A235D0D3DA…](https://explore.qore.network/tx/A235D0D3DA588FD8C471AC68DA96EACE9B05D191B3F586DB63BA93A46BE71BF9?network=testnet) |
-| 21:19:54 (block 11168256) | **Payout.** Batch 10 was `finalized` at block 11168218 (challenge window 3600 s). ben executes withdrawal #2 with its Merkle proof against batch 10's withdrawals root: **0.1 QOR (100000 uqor)** to `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` (event `rdk_withdrawal_executed`, batch_index 10, withdrawal_index 2). A second execution was refused ("withdrawal already …") | [B943BCF260…](https://explore.qore.network/tx/B943BCF260A879E26839F5FAE31516B82FE64F949E4507D1B40593802538A06E?network=testnet) |
+| 21:19:54 (block 11168256) | **Payout.** Batch 10 was `finalized` at block 11168218 (challenge window 3600 s). ben executes withdrawal #2 with its Merkle proof against batch 10's withdrawals root: **0.1 QOR (100000 uqor)** to `qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4` (event `rdk_withdrawal_executed`, batch_index 10, withdrawal_index 2). | [B943BCF260…](https://explore.qore.network/tx/B943BCF260A879E26839F5FAE31516B82FE64F949E4507D1B40593802538A06E?network=testnet) |
 
 **Creator anchor:** batch 10 has none (submitted by the watcher; its tx carries no `state_anchored` event,
 and `bergwacht history` prints `unanchored`). Its settlement is the challenge window plus the chain's
@@ -148,7 +148,7 @@ transactions; batch 12 has no anchor of its own, and the root it keeps is the on
 
 ```sh
 export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
-node bin/bergwacht.mjs history | grep -E '^batch (9|10|11|12) '     # submitter, anchored/unanchored, inbox range, tx; no operator batch after 11
+node bin/bergwacht.mjs history | grep -E '^batch (9|10|11|12) '     # submitter, anchored/unanchored, inbox range, tx; no operator batch between 11 and the payout (block 11168256)
 node bin/bergwacht.mjs status                                         # re-executes every batch itself; "our withdrawals" is empty for a keyless reader, batch 10 shows ✓ re-executed
 curl -s https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/10   # finalized, submitted_at 11165762, finalized_at 11168218, withdrawals_root 95fa16aa…
 curl -s https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/B943BCF260A879E26839F5FAE31516B82FE64F949E4507D1B40593802538A06E | grep -o 'rdk_withdrawal_executed.\{0,260\}'
