@@ -66,3 +66,16 @@ test("SUBMISSION opens with the pitch and states the network board snapshot it q
   assert.ok(flat.includes(`${verified} batches`), `${verified} batches re-executed`);
   assert.ok(flat.includes(`${fraud} fraud`), `${fraud} fraud found`);
 });
+
+test("the Qorva board excerpt is dated and README quotes it; README credits Wicketgate's challengers", () => {
+  const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
+  assert.match(ev.fetched_at_utc, /^2026-12-02T/);
+  assert.equal(ev.rollup.rollupId, "bergwacht-1");
+  assert.equal(ev.rollup.diverged, 0);
+  assert.equal(ev.rollup.matched, ev.rollup.batchCount);
+  const readme = read("README.md");
+  assert.ok(readme.includes(`${ev.rollup.matched}/${ev.rollup.batchCount} batches reproduced`));
+  assert.ok(readme.includes("evidence/qorva-board-bergwacht-1.json"));
+  assert.match(readme, /Wicketgate/);
+  assert.doesNotMatch(readme, /3 of 3/);
+});
