@@ -195,7 +195,7 @@ commits to the sealed post, so the chain keeps it available and ordered next to 
 | ML-DSA-signed batches | `bergwacht batch`: the RDK signs each batch anchor with ML-DSA-87; every tx is hybrid-signed |
 | Withdrawal | `bergwacht exit` (L2 withdrawal + sealed reason) → `bergwacht withdraw` (Merkle proof; second try refused) |
 | Verified settlement receipt | `bergwacht receipt` builds and verifies one against the chain; `evidence/` holds them; `bergwacht verify <file>`. Also on the EVM: `bergwacht settle` makes a Solidity contract check the batch anchor's ML-DSA-87 signature with `pqcVerify` |
-| Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof checked locally, `challengeBatch`, rejected batches included, sealed-coverage and stale-key monitoring; `bergwacht board` re-executes every based rollup whose history the node still serves (15 of 21 in the committed snapshot) |
+| Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof checked locally, `challengeBatch`, rejected batches included, sealed-coverage and stale-key monitoring; `bergwacht board` re-executes every based rollup whose history the node still serves (up to 6,000 posts; 15 of 21 in the committed snapshot) |
 | Solvency invariant | `bergwacht status` and `watch` print `solvency: escrow X ≥ liabilities Y`: the chain's `deposit_pool` against our replayed L2 balances plus withdrawals not yet paid out, red alarm on a breach even without a fraud proof ([`src/solvency.mjs`](src/solvency.mjs), T17) |
 | ML-KEM data protection | [`src/sealed.mjs`](src/sealed.mjs): ML-KEM-1024 sealed instructions in the inbox, keys from the on-chain registry |
 | Threat model | [`THREAT_MODEL.md`](THREAT_MODEL.md) |
@@ -218,7 +218,7 @@ that lifecycle and adds:
 | Runs on our own rollup **or as an app layer on any based qledger-v1 rollup** (`bw use <id>`) | own rollup |
 | **Fast exit**: a liquidity provider pays at once against its own replay, signs an ML-DSA-87 receipt, collects after the window | wait one hour |
 | **EVM settlement check**: `BergwachtSettlement.sol` checks the anchor with `pqcVerify`, reads the creator key with `pqcKeyStatus`, then proves an L2 balance with a SHA-256 state witness | — |
-| **Network board**: our watchtower re-executes every based qledger-v1 rollup whose history the node still serves (15 of 21 in the snapshot) | — |
+| **Network board**: our watchtower re-executes every based qledger-v1 rollup whose history the node still serves (up to 6,000 posts; 15 of 21 in the snapshot) | — |
 | **Compliance payloads**: ISO 11649 RF reference (mod-97 checked), FATF Travel Rule data in IVMS101 shape sealed in the instruction, ISO 20022 camt.054 export | — |
 | Dashboard: the same inbox in public view and auditor view | CLI only |
 

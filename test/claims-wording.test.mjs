@@ -96,7 +96,7 @@ test("SUBMISSION and README state the board coverage the snapshot holds (re-exec
   const board = JSON.parse(read("evidence/network-board.json"));
   const based = board.rows.filter((r) => !/^not based/.test(r.note ?? "")).length;
   const done = board.rows.filter((r) => r.ok === true).length;
-  const phrase = `${done} of ${based === 21 ? 21 : based}`;
+  const phrase = `${done} of ${based}`;
   for (const name of ["README.md", "docs/SUBMISSION.md"]) {
     assert.ok(read(name).replace(/\s+/g, " ").includes(`${phrase}`), `${name} says "${phrase}"`);
   }

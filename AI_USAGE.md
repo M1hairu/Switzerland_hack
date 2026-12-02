@@ -334,8 +334,8 @@ in `.claude/hooks/` are the rules those sessions ran under.
 - Keep test-first without exception. One issue broke it: #260 (dashboard and verifier transitions).
   The code (`dc758d1`, written by Codex) was pushed before any test, so there is no red commit; the
   tests followed in `dd09d3d` and were checked by mutation instead (5 made, 1 survived at first, a
-  test was added and killed it). The PR (#269) says so and the reviewer recorded the gap. #260 and
-  #50 are the two exceptions we know of.
+  test was added and killed it). The PR (#269) says so and the reviewer recorded the gap. #260 is
+  the test-first exception; #50 (above) is the review exception.
 - Make GitHub enforce the review. Branch protection requires a PR and green CI, but 0 approving
   reviews, so the reviewer agent's verdict is a PR comment we follow by rule, not a GitHub gate.
 - Pretend the first night was already test-first with protected `main` — it

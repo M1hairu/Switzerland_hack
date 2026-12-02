@@ -286,7 +286,7 @@
     <h2>Network board <span class="cap" id="board-meta">…</span></h2>
     <div class="scroll"><table><thead><tr><th>rollup</th><th class="num">posts</th><th class="num">lag</th><th class="num">batches verified</th><th class="num">frauds</th><th class="num">last batch</th><th>state</th></tr></thead><tbody id="board"></tbody></table></div>
     <div class="legend" id="board-note"></div>
-    <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Our watchtower re-executes every based rollup whose history the node still serves. Frauds = standing batches our replay disputes; batches the chain already rejected are not counted. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
+    <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Our watchtower re-executes every based rollup whose history the node still serves (up to 6,000 posts). Frauds = standing batches our replay disputes; batches the chain already rejected are not counted. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
   </section>
   <section class="dash figs">
     <div class="fig alarm"><div class="v" id="s-rejected">–</div><div class="k">wrong roots caught and rejected on chain</div></div>
