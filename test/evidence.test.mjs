@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evidenceRows, txRollups, evidenceTables, onchainMarkdown } from "../src/evidence.mjs";
+import { evidenceRows, txRollups, evidenceTables, onchainMarkdown, fetchChainTimes } from "../src/evidence.mjs";
 
 // Shape of the real log: the EVM rows were logged live; the four window/funding rows were
 // back-filled later with placeholder times (:00.000Z) that lie after the deploy they enabled.
@@ -114,6 +114,8 @@ test("evidenceTables: rows before createRollup get their own heading naming the 
   assert.ok(before >= 0 && own > before, md);
   const pre = md.slice(before, own), post = md.slice(own);
   assert.match(pre, /`setoff-1`/, "the intro names the rollup the chain says these txs posted to");
+  const intro = pre.slice(pre.indexOf("\n"), pre.indexOf("| When")); // the paragraph, without the heading
+  assert.ok(!intro.includes("bergwacht-1`"), "the intro names only the rollups of its own rows");
   assert.ok(pre.includes("withdrawal #114") && pre.includes("deposit 3 QOR"));
   assert.ok(!post.includes("withdrawal #114"));
   assert.ok(!pre.includes("createRollup"), "the createRollup row opens our section, not the one before");
@@ -149,4 +151,17 @@ test("evidenceTables: a native tx not read from the chain says so, not – (whic
   assert.match(md.split("\n").find((l) => l.includes("deposit 3 QOR")), /\| not read \|$/);
   const evm = evidenceTables([{ t: "2026-12-01T20:03:00Z", kind: "evm", what: "deploy", hash: DEPLOY }], {}, {}, "x");
   assert.match(evm.split("\n").find((l) => l.includes("deploy")), /\| – \|$/);
+});
+
+// Review of PR #232: a REST answer without a tx (pruned or unknown hash) is "not read", not "names none".
+test("fetchChainTimes: rollups only for txs the chain returned; an error answer leaves the hash unread", async (t) => {
+  const real = globalThis.fetch;
+  t.after(() => { globalThis.fetch = real; });
+  globalThis.fetch = async (url) => ({ json: async () => url.endsWith(H("a"))
+    ? { tx_response: { timestamp: "2026-12-01T19:50:01Z" }, tx: { body: { messages: [{ rollup_id: "setoff-1" }] } } }
+    : { code: 5, message: "tx not found" } });
+  const rollups = {};
+  const times = await fetchChainTimes([H("a"), H("b")], { rest: "http://x", evm: async () => undefined, rollups });
+  assert.deepEqual(rollups, { [H("a")]: ["setoff-1"] });
+  assert.deepEqual(Object.keys(times), [H("a")]);
 });
