@@ -133,8 +133,8 @@ test("row 4: a wrong replay (off-range or zeros) fails, as does a resubmission o
   await assert.rejects(run(restOf(), "00".repeat(32)), /does not equal the accepted resubmission/);
   await assert.rejects(run(restOf(), "cc".repeat(32)), /does not equal the accepted resubmission/);
   await assert.rejects(run(restOf(), "aa".repeat(32)), /equals our replay|does not equal/);
-  await assert.rejects(run(restOf([subTx, resubOf(8)]), BB), /no accepted resubmission/);
-  await assert.rejects(run(restOf([subTx]), BB), /no accepted resubmission/);
+  await assert.rejects(run(restOf([subTx, resubOf(8)]), BB), /no final, unrejected resubmission/);
+  await assert.rejects(run(restOf([subTx]), BB), /no final, unrejected resubmission/);
   await assert.rejects(run(restOf([subTx, resubOf(7, ROOT_A)]), "aa".repeat(32)), /equals our replay/);
 });
 
@@ -152,7 +152,7 @@ test("row 4: a rejected first resubmission is skipped; the final second one is t
 
 test("row 4: fails when no resubmission is final (pending, rejected or not listed)", async () => {
   for (const listed of [[{ batchIndex: 1, submittedAt: 120, status: "BATCH_STATUS_SUBMITTED" }], [{ batchIndex: 1, submittedAt: 120, status: "BATCH_STATUS_REJECTED" }], [], [{ batchIndex: 1, submittedAt: 99, status: FINAL }]]) {
-    await assert.rejects(checkRejections({ rest: restOf(undefined, undefined, listed), rollupId: "bergwacht-1", honestRoot: async () => BB }), /no accepted resubmission/);
+    await assert.rejects(checkRejections({ rest: restOf(undefined, undefined, listed), rollupId: "bergwacht-1", honestRoot: async () => BB }), /no final, unrejected resubmission/);
   }
 });
 

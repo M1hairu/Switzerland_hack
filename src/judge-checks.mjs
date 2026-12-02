@@ -1,4 +1,5 @@
 import { batchHistory } from "./chain-history.mjs";
+import { isFinal, isRejected } from "./lifecycle.mjs";
 
 // Pure helpers for scripts/judge.mjs: what kind of evidence each check rests on, and how it is reported.
 // A "file" check reads local .md/.json only; it can say "file present", never PASS.
@@ -67,14 +68,17 @@ export async function readWithdrawalTx(hash, { fetch: f = fetch, base, rollupId,
 export async function checkRejections({ rest, rollupId, honestRoot }) {
   const { submissions, rejections } = await batchHistory(rest, rollupId);
   if (!rejections.length) throw new Error(`no rdk_fraud_upheld event for ${rollupId} on chain`);
+  // The listing holds one record per index (the chain reuses indices): a resubmission is accepted only if it is that record and final.
+  const listed = await rest.listBatches(rollupId);
+  const accepted = (x) => listed.some((b) => Number(b.batchIndex) === x.index && Number(b.submittedAt) === x.submittedAt && isFinal(b.status) && !isRejected(b.status));
   const out = [];
   for (const r of rejections) {
     if (!r.stateRoot || r.inboxEnd === null) throw new Error(`rejected submission of batch ${r.index} not found on chain (root or inbox range unknown)`);
     const honest = String(await honestRoot(r.inboxEnd)).toLowerCase();
     if (honest === r.stateRoot.toLowerCase()) throw new Error(`batch ${r.index}: the rejected root equals our replay's honest root`);
     // The chain's own honest root for this batch: the accepted resubmission of the same index over the same inbox range.
-    const resub = submissions.find((x) => x.index === r.index && x.submittedAt > r.height && x.inboxEnd === r.inboxEnd && x.stateRoot);
-    if (!resub) throw new Error(`batch ${r.index}: no accepted resubmission over the same inbox range (end ${r.inboxEnd}) after the rejection`);
+    const resub = submissions.find((x) => x.index === r.index && x.submittedAt > r.height && x.inboxEnd === r.inboxEnd && x.stateRoot && accepted(x));
+    if (!resub) throw new Error(`batch ${r.index}: no final, unrejected resubmission over the same inbox range (end ${r.inboxEnd}) after the rejection`);
     if (honest !== resub.stateRoot.toLowerCase()) throw new Error(`batch ${r.index}: our replay's root ${honest.slice(0, 12)}… does not equal the accepted resubmission's root ${resub.stateRoot.slice(0, 12)}…`);
     out.push({ index: r.index, challengeTx: r.hash, chainRoot: r.stateRoot, honestRoot: honest, resubmissionTx: resub.hash });
   }
