@@ -111,7 +111,9 @@ const subTx = { height: "108", txhash: "SU".padEnd(64, "2"), tx: { body: { messa
 const ROOT_B = Buffer.from("bb".repeat(32), "hex").toString("base64");
 const resubOf = (end = 7, root = ROOT_B) => ({ height: "120", txhash: "RS".padEnd(64, "3"), tx: { body: { messages: [{ rollup_id: "bergwacht-1", batch_index: "1", sequencer: "qor1op", state_root: root }] } },
   events: [{ type: "batch_submitted", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1 }) }, { type: "rdk_inbox_consumed", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1, inbox_start: 0, inbox_end: end }) }] });
-const restOf = (sub = [subTx, resubOf()], fr = [fraudTx]) => ({ searchTxs: async (q) => (q.startsWith("batch_submitted") ? sub : fr) });
+const FINAL = "BATCH_STATUS_FINALIZED";
+const restOf = (sub = [subTx, resubOf()], fr = [fraudTx], listed = [{ batchIndex: 1, submittedAt: 120, status: FINAL }]) =>
+  ({ searchTxs: async (q) => (q.startsWith("batch_submitted") ? sub : fr), listBatches: async () => listed });
 const BB = "bb".repeat(32);
 
 test("row 4: our honest root equals the accepted resubmission's root and differs from the rejected one; the challenge tx is named", async () => {
@@ -134,6 +136,24 @@ test("row 4: a wrong replay (off-range or zeros) fails, as does a resubmission o
   await assert.rejects(run(restOf([subTx, resubOf(8)]), BB), /no accepted resubmission/);
   await assert.rejects(run(restOf([subTx]), BB), /no accepted resubmission/);
   await assert.rejects(run(restOf([subTx, resubOf(7, ROOT_A)]), "aa".repeat(32)), /equals our replay/);
+});
+
+test("row 4: a rejected first resubmission is skipped; the final second one is the match", async () => {
+  const mk = (h, hash, root) => ({ ...resubOf(7, root), height: String(h), txhash: hash });
+  const ROOT_C = Buffer.from("cc".repeat(32), "hex").toString("base64");
+  const re1 = mk(120, "R1".padEnd(64, "4"), ROOT_C), re2 = mk(130, "R2".padEnd(64, "5"), ROOT_B);
+  const fraud2 = { ...fraudTx, height: "125", txhash: "CH".padEnd(64, "6") };
+  const listed = [{ batchIndex: 1, submittedAt: 130, status: FINAL }];
+  const r = await checkRejections({ rest: restOf([subTx, re1, re2], [fraudTx, fraud2], listed), rollupId: "bergwacht-1", honestRoot: async () => BB });
+  assert.equal(r.length, 2);
+  assert.equal(r[0].resubmissionTx, re2.txhash);
+  assert.equal(r[1].resubmissionTx, re2.txhash);
+});
+
+test("row 4: fails when no resubmission is final (pending, rejected or not listed)", async () => {
+  for (const listed of [[{ batchIndex: 1, submittedAt: 120, status: "BATCH_STATUS_SUBMITTED" }], [{ batchIndex: 1, submittedAt: 120, status: "BATCH_STATUS_REJECTED" }], [], [{ batchIndex: 1, submittedAt: 99, status: FINAL }]]) {
+    await assert.rejects(checkRejections({ rest: restOf(undefined, undefined, listed), rollupId: "bergwacht-1", honestRoot: async () => BB }), /no accepted resubmission/);
+  }
 });
 
 test("row 4: fails when nothing was rejected or the rejected submission is not on chain", async () => {
