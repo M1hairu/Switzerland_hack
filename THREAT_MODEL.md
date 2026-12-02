@@ -287,7 +287,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   only target) opened by a hybrid-signed native transaction, so a leaked ECDSA key of the settler
   can do almost nothing.
 - **Residual:** the anchor proves *who signed* the root, not that it is *final*. Callers must use
-  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal`, src/settle.mjs:10, called at bin/bergwacht.mjs:680 before anything is signed or simulated);
+  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal` in `src/settle.mjs`, called by the `settle` command in `bin/bergwacht.mjs` before anything is signed or simulated);
   a contract-side finality check would need a chain query precompile that the testnet lacks.
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.

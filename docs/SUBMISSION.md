@@ -138,7 +138,7 @@ Live on testnet as `bergwacht-1`:
 - **EVM settlement contract.** It checks the batch anchor's ML-DSA-87 signature with the
   `pqcVerify` precompile.
 - **Network board.** It re-executes every based `qledger-v1` rollup whose history the node still
-  serves: 15 of the 21 based rollups in the snapshot. Snapshot at
+  serves: 15 of 21 based rollups in the snapshot. Snapshot at
   height 11114149 (2026-12-01 23:22 UTC, `evidence/network-board.json`): 23 rollups listed, 14 with
   batches, 378 batches re-executed with the chain's own roots, 0 fraud found; 8 rollups skipped
   (2 not based, 5 with history pruned by the node, 1 over 6,000 posts). "Fraud" counts standing

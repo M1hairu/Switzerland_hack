@@ -81,3 +81,34 @@ test("the Qorva board excerpt is dated and README quotes it; README credits Wick
   const submission = read("docs/SUBMISSION.md").replace(/\s+/g, " ");
   assert.ok(submission.includes(`${ev.rollup.matched}/${ev.rollup.batchCount}`), "SUBMISSION quotes the same Qorva figure");
 });
+
+// #277: the network board re-executes the based rollups whose history the node still serves, not "every" one.
+test("no doc says the board re-executes every based rollup without the pruned-history qualifier", () => {
+  for (const name of [...DOCS, "web/index.html"]) {
+    const flat = read(name).replace(/\s+/g, " ");
+    for (const m of flat.matchAll(/re-execut\w* every based[^.|]{0,60}/gi)) {
+      assert.match(m[0], /still serves?/i, `${name}: "${m[0]}"`);
+    }
+  }
+});
+
+test("SUBMISSION and README state the board coverage the snapshot holds (re-executed of based)", () => {
+  const board = JSON.parse(read("evidence/network-board.json"));
+  const based = board.rows.filter((r) => !/^not based/.test(r.note ?? "")).length;
+  const done = board.rows.filter((r) => r.ok === true).length;
+  const phrase = `${done} of ${based === 21 ? 21 : based}`;
+  for (const name of ["README.md", "docs/SUBMISSION.md"]) {
+    assert.ok(read(name).replace(/\s+/g, " ").includes(`${phrase}`), `${name} says "${phrase}"`);
+  }
+});
+
+test("README: the disclosure ticket lists the three addresses it was sealed to, not 'auditor addresses'", () => {
+  assert.doesNotMatch(read("README.md").replace(/\s+/g, " "), /three auditor addresses/);
+});
+
+test("THREAT_MODEL has no source line numbers (they rot); AI_USAGE names #260 next to #50", () => {
+  assert.doesNotMatch(read("THREAT_MODEL.md"), /src\/\w+\.mjs:\d+/);
+  const ai = read("AI_USAGE.md");
+  assert.match(ai, /#260/);
+  assert.match(ai, /#50/);
+});

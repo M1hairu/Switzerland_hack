@@ -57,8 +57,8 @@ What to expect:
 - `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment): prints
   `VALID` with six ticks (post on chain, content key matches the on-chain commitment, body
   decrypts, bound to the next L2 transfer, same wallet, amount and payee), then the disclosed line
-  `RF18539007547034 · ana → ben · 0.03 QOR (transfer)`, the note, and the three auditor addresses
-  it was sealed to. It prints no separate Travel Rule fields beyond that. No ML-KEM secret key is
+  `RF18539007547034 · ana → ben · 0.03 QOR (transfer)`, the note, and the three addresses it was
+  sealed to (payer, payee, auditor). It prints no separate Travel Rule fields beyond that. No ML-KEM secret key is
   in the ticket.
 - `check-settlement`: read-only `eth_call`s to BergwachtSettlement on QoreChain's EVM (chain id 9800):
   the real batch-0 anchor is accepted (ML-DSA-87 via the `pqcVerify` precompile), the same anchor
@@ -195,7 +195,7 @@ commits to the sealed post, so the chain keeps it available and ordered next to 
 | ML-DSA-signed batches | `bergwacht batch`: the RDK signs each batch anchor with ML-DSA-87; every tx is hybrid-signed |
 | Withdrawal | `bergwacht exit` (L2 withdrawal + sealed reason) → `bergwacht withdraw` (Merkle proof; second try refused) |
 | Verified settlement receipt | `bergwacht receipt` builds and verifies one against the chain; `evidence/` holds them; `bergwacht verify <file>`. Also on the EVM: `bergwacht settle` makes a Solidity contract check the batch anchor's ML-DSA-87 signature with `pqcVerify` |
-| Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof checked locally, `challengeBatch`, rejected batches included, sealed-coverage and stale-key monitoring; `bergwacht board` re-executes every based rollup on the testnet |
+| Watchtower | `bergwacht watch`: independent re-execution ([`src/watchtower.mjs`](src/watchtower.mjs)), fraud proof checked locally, `challengeBatch`, rejected batches included, sealed-coverage and stale-key monitoring; `bergwacht board` re-executes every based rollup whose history the node still serves (15 of 21 in the committed snapshot) |
 | Solvency invariant | `bergwacht status` and `watch` print `solvency: escrow X ≥ liabilities Y`: the chain's `deposit_pool` against our replayed L2 balances plus withdrawals not yet paid out, red alarm on a breach even without a fraud proof ([`src/solvency.mjs`](src/solvency.mjs), T17) |
 | ML-KEM data protection | [`src/sealed.mjs`](src/sealed.mjs): ML-KEM-1024 sealed instructions in the inbox, keys from the on-chain registry |
 | Threat model | [`THREAT_MODEL.md`](THREAT_MODEL.md) |
@@ -218,7 +218,7 @@ that lifecycle and adds:
 | Runs on our own rollup **or as an app layer on any based qledger-v1 rollup** (`bw use <id>`) | own rollup |
 | **Fast exit**: a liquidity provider pays at once against its own replay, signs an ML-DSA-87 receipt, collects after the window | wait one hour |
 | **EVM settlement check**: `BergwachtSettlement.sol` checks the anchor with `pqcVerify`, reads the creator key with `pqcKeyStatus`, then proves an L2 balance with a SHA-256 state witness | — |
-| **Network board**: our watchtower re-executes every based qledger-v1 rollup on the testnet | — |
+| **Network board**: our watchtower re-executes every based qledger-v1 rollup whose history the node still serves (15 of 21 in the snapshot) | — |
 | **Compliance payloads**: ISO 11649 RF reference (mod-97 checked), FATF Travel Rule data in IVMS101 shape sealed in the instruction, ISO 20022 camt.054 export | — |
 | Dashboard: the same inbox in public view and auditor view | CLI only |
 
@@ -275,7 +275,7 @@ bw rotate auditor                          # new ML-KEM-1024 key on chain; old p
 bw pay ana ben 0.05 --ref X --stale-auditor   # the watchtower flags it STALE
 bw qday                                    # a stolen secp256k1 key moves nothing
 
-bw board                                   # re-execute every based rollup on the testnet (read-only; the committed
+bw board                                   # re-execute every based rollup the node still serves (read-only; the committed
                                            #   evidence/network-board.json lists other teams' rollups as net-NN)
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```

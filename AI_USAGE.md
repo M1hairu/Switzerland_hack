@@ -315,7 +315,7 @@ gh pr list --state merged --limit 500 --json comments \
 ls .claude/agents/*.md .claude/hooks/   # builder, reviewer, jury; check-issue.sh, check-tests.sh
 ```
 
-The numbers are from 2 Dec 2026 (`origin/main` at `926df6d`, `npm test`: 855 tests, 855 pass, 0 fail), and grow with every merge. Of the three
+The numbers are from 2 Dec 2026 (`origin/main` at `926df6d`; `npm test` with the #277 branch: 860 tests, 860 pass, 0 fail), and grow with every merge. Of the three
 merged PRs the `gh` count misses, #213 and #214 have the reviewer's verdict in the PR body and the
 comment on #169 opens with "Round 1: merge". The agent definitions in `.claude/agents/` and the hooks
 in `.claude/hooks/` are the rules those sessions ran under.
