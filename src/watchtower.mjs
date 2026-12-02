@@ -44,8 +44,12 @@ export async function allBatches(rollupId) {
 const wJson = (ws) => ws.map((w) => ({ index: String(w.index), recipient: w.recipient, amount: String(w.amount) }));
 
 export class Replayer {
-  /** @param {string} rollupId  @param {{ ours?: Set<string> }} [opts] addresses whose batches we remember */
-  constructor(rollupId, { ours = new Set(), listBatches = allBatches } = {}) {
+  /**
+   * @param {string} rollupId
+   * @param {{ ours?: Set<string>, resume?: boolean }} [opts] `ours`: addresses whose batches we remember;
+   *   `resume: false` ignores a saved snapshot, so every batch is re-executed by this process (public dashboard)
+   */
+  constructor(rollupId, { ours = new Set(), listBatches = allBatches, resume = true } = {}) {
     this.rollupId = rollupId;
     this.ours = ours;
     this.listBatches = listBatches;
@@ -54,7 +58,7 @@ export class Replayer {
     this.env = { chainId: CHAIN, rollupId };
     this.file = path.join(DIR, `replay-${rollupId}.json`);
     this.final = { lastSubmittedAt: -1, inboxEnd: 0, ledger: [], links: [], withdrawals: {}, ourBatches: [] };
-    if (existsSync(this.file)) {
+    if (resume && existsSync(this.file)) {
       try { this.final = JSON.parse(readFileSync(this.file, "utf8")); } catch { /* start over */ }
     }
     this.verdicts = new Map(); // batchKey → { valid, ... } for batches seen this session
@@ -112,6 +116,7 @@ export class Replayer {
 
   async syncOnce({ onBatch } = {}) {
     const batches = (await this.listBatches(this.rollupId)).sort(order);
+    this.batches = batches; // the listing this sync judged (the dashboard shows the same one)
     let ledger = ledgerFrom(this.final.ledger);
     let links = new Map(this.final.links);
     let inboxEnd = this.final.inboxEnd;

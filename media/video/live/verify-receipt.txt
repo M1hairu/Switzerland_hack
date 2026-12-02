@@ -1,0 +1,7 @@
+receipt-bergwacht-1-batch0.json: [32mVALID[0m
+  [32m✓[0m rollupLayerBinding
+  [32m✓[0m batchStateRoot
+  [32m✓[0m anchorOnChain
+  [32m✓[0m creatorAuthority
+  [32m✓[0m pqcSignature
+  [32m✓[0m chainBinding
