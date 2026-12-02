@@ -161,7 +161,9 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   fingerprint is an older rotation — including a post between two rotations sealed to the key the
   earlier rotation already retired — and `unknown` when the fingerprint matches nothing in the
   list. The chain's KEM registry still has no history by height, so the rotation list is only as
-  good as what the watchtower recorded.
+  good as what the watchtower recorded. The CLI coverage line (`bin/bergwacht.mjs`, `stale`
+  filter) does not call `status` yet and still misses the between-rotations case;
+  `state.rotations` would need mapping to `{ fingerprint, fromHeight }`.
 
 ### T9. Data availability of instructions
 
