@@ -36,6 +36,7 @@ test("network, timeout, DNS and fetch failures are unreachable, exit 3", () => {
 test("a thrown error is classified the same way, including error.cause", () => {
   const fetchFailed = Object.assign(new TypeError("fetch failed"), { cause: { code: "ENOTFOUND" } });
   assert.equal(classifyCheck({ error: fetchFailed }), "unreachable");
+  assert.equal(classifyCheck({ error: Object.assign(new Error("boom"), { cause: Object.assign(new Error("x"), { code: "ENOTFOUND" }) }) }), "unreachable");
   assert.equal(classifyCheck({ error: Object.assign(new Error("x"), { name: "TimeoutError" }) }), "unreachable");
   assert.equal(classifyCheck({ error: new Error("inbox accumulator mismatch") }), "invalid");
 });
