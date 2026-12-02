@@ -27,7 +27,8 @@ import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
-import { classifyCheck, statusExit, statusWord, trackTransport } from "../src/check-status.mjs";
+import { classifyCheck, statusExit, statusWord, trackTransport, queryRollupId } from "../src/check-status.mjs";
+const NODE_INFO = `${rdk.network.endpoints.rest}/cosmos/base/tendermint/v1beta1/node_info`;
 const statusColor = (st) => (st === "valid" ? c.g : st === "invalid" ? c.r : c.y);
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
@@ -598,7 +599,7 @@ const cmds = {
     if (!file) throw new Error("usage: bergwacht verify <receipt.json>");
     const { readFileSync } = await import("node:fs");
     const r = JSON.parse(readFileSync(file, "utf8"));
-    const { value: v, error, transportFailed } = await trackTransport(() => verifySettlementReceipt(r, { client: rdk }));
+    const { value: v, error, transportFailed } = await trackTransport(() => verifySettlementReceipt(r, { client: rdk }), { probe: NODE_INFO });
     const st = classifyCheck({ valid: v?.valid, transportFailed });
     console.log(`${path.basename(file)}: ${statusColor(st)(statusWord(st))}`);
     if (st === "unreachable") console.log("  the chain could not be reached; nothing was checked");
@@ -679,9 +680,10 @@ const cmds = {
     const { readFileSync } = await import("node:fs");
     const t = JSON.parse(readFileSync(file, "utf8"));
     const { value: r, error, transportFailed } = await trackTransport(async () => {
+      if (!queryRollupId(t.rollupId)) throw new Error("the ticket's rollup id is not a valid rollup id");
       const [sealedEntry, nextEntry] = await entriesBetween(t.rollupId, t.seq - 1, t.seq + 1);
       return checkTicket(t, sealedEntry, nextEntry);
-    });
+    }, { probe: NODE_INFO });
     const st = classifyCheck({ valid: r?.valid, transportFailed });
     console.log(c.b(`ticket for ${t.rollupId} post #${t.seq}: ${statusColor(st)(statusWord(st))}`));
     if (!r) {

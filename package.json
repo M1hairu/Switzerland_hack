@@ -16,6 +16,7 @@
     "redteam": "node redteam/run.mjs --write",
     "redteam:eth": "node redteam/eth-call.mjs",
     "judge": "node scripts/judge.mjs",
+    "check:live": "node scripts/check-live.mjs",
     "archive": "node scripts/archive-receipts.mjs",
     "metrics": "node scripts/metrics.mjs",
     "evidence-check": "node scripts/evidence-check.mjs",

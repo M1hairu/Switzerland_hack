@@ -6,6 +6,8 @@
 // "Unreachable" is decided at the transport (the fetch), never from message text: a receipt or
 // ticket can put "fetch failed" or "timeout" into rollupId / layerId and see it echoed in a reason.
 
+import { isValidRollupId } from "@qorechain/rdk";
+
 const NET_CODES = new Set(["ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN", "ECONNRESET", "ETIMEDOUT"]);
 
 /** A fetch that threw: a network cause code, or an abort / timeout. Reads error fields, not the message. */
@@ -31,19 +33,28 @@ export function watchTransport(inner = globalThis.fetch) {
   return { fetch: wrapped, get failures() { return failures; } };
 }
 
-/** Run `run` with globalThis.fetch wrapped (the RDK rest client and the inbox read through it). */
-export async function trackTransport(run) {
+/** Ids that may be put into a tx-search query: a valid rollup id with no quote, backslash or whitespace (as src/subscribe.mjs). */
+export const queryRollupId = (id) => typeof id === "string" && isValidRollupId(id) && !/['"\\\s]/.test(id);
+
+/** True when the node answers a fixed URL no input can influence (anything below 500). */
+export async function nodeAnswers(url, fetchImpl = globalThis.fetch) {
+  try { return (await fetchImpl(url, { signal: AbortSignal.timeout(8000) })).status < 500; } catch { return false; }
+}
+
+/**
+ * Run `run` with globalThis.fetch wrapped (the RDK rest client and the inbox read through it).
+ * A transport failure only counts if the fixed `probe` URL fails too; if the node answers it, the
+ * failure came from our own request (a 500 on a malformed query), not from the network.
+ */
+export async function trackTransport(run, { probe } = {}) {
   const base = globalThis.fetch;
   const w = watchTransport(base);
   globalThis.fetch = w.fetch;
-  try {
-    const value = await run();
-    return { value, transportFailed: w.failures > 0 };
-  } catch (error) {
-    return { error, transportFailed: w.failures > 0 };
-  } finally {
-    globalThis.fetch = base;
-  }
+  let out;
+  try { out = { value: await run() }; } catch (error) { out = { error }; } finally { globalThis.fetch = base; }
+  let transportFailed = w.failures > 0;
+  if (transportFailed && probe && (await nodeAnswers(probe, base))) transportFailed = false;
+  return { ...out, transportFailed };
 }
 
 /** @param {{valid?: boolean, transportFailed?: boolean}} r */
