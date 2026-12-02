@@ -404,6 +404,12 @@ function paint(id, html, { animate = true } = {}) {
   }
 }
 
+function batchNumber(rollupId, batch) {
+  const number = esc(batch.index);
+  if (rollupId !== "bergwacht-1" || cls(batch.status) !== "ok" || ![0, 8].includes(batch.index)) return number;
+  return `<a href="/verify.html?file=proof-bundle-bergwacht-1-batch${number}.json" aria-label="Verify batch ${number} proof bundle">${number}</a>`;
+}
+
 async function loadOverview() {
   const o = await (await fetch("/api/overview")).json();
   if (o.error) throw new Error(o.error);
@@ -430,7 +436,7 @@ async function loadOverview() {
   };
   const seen = new Set();
   paint("batches", o.batches.slice().reverse().map((b) => `<tr${seen.has(b.index) ? ' class="same"' : (seen.add(b.index), "")}>
-    <td class="mono">${b.index}</td>
+    <td class="mono">${batchNumber(o.rollupId, b)}</td>
     <td><span class="st ${cls(b.status)}">${esc(nice(b.status).replace(/^finalized$/, "final"))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by this server") + '">✓</span>' + (b.verifiedBy === "snapshot" ? ' <span class="mute">from snapshot</span>' : ' <span class="mute">re-executed</span>') : b.verified === false ? (cls(b.status) === "bad" ? ' <span class="mute">— our replay agrees</span>' : ` ${X} <span class="bad">fraud</span>`) : ""}${b.anchored === true ? ' <span class="tagm">anchored</span>' : ""}</td>
     <td class="mono">${rootCell(b)}</td><td class="num">${b.posts}</td>
     <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`);
