@@ -37,6 +37,7 @@ import { createStreamObserver, pickCheckpoint } from "../src/stream-observer.mjs
 import { postsFromTx, depositsFromTx } from "../src/inbox-read.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 import { compareBoard, formatCompare, boardRoot, boardStatus, scanBoardRows } from "../src/board-compare.mjs";
+import { coverRollup, skipRollup, tallyCoverage } from "../src/net-coverage.mjs";
 const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
 import { takeOverPlanMatches } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
@@ -270,6 +271,71 @@ async function solvency(rp, id, alerts) {
     console.log(`  ${s.unknown ? c.d(line) : s.ok ? c.g(line) : c.r(line)}`);
     if (!alerts && !s.ok) log({ kind: "solvency-breach", rollup: id, escrow: String(s.escrow), liabilities: String(s.liabilities) });
   } catch (e) { console.log(c.d(`  (solvency check failed: ${e.message.slice(0, 100)})`)); }
+}
+
+/**
+ * `board --coverage`: replay every active rollup with no post cap and count each batch as reproduced
+ * (committed inbox range hash AND state root match), divergent or unchecked (with a reason).
+ * `board --only <rollup id | sha256(id)> [--batch N]`: the same for one rollup, printing batch N's evidence.
+ * Read-only: no key, no transaction.
+ */
+async function boardCoverage({ f, all, tip, jobs, idHash }) {
+  const rp = new Map();
+  const newReplayer = (id) => { const r = new Replayer(id, { resume: false, commitCheck: true, prepareProofs: false }); rp.set(id, r); return r; };
+  const only = f.only === true ? (() => { throw new Error("usage: board --only <rollup id | sha256(rollup id)> [--batch N]"); })() : f.only;
+  const list = only ? all.filter((r) => r.rollupId === only || idHash(r.rollupId) === String(only).toLowerCase()) : all;
+  if (!list.length) throw new Error(`no active rollup matches ${only}`);
+  const deadline = f.minutes ? Date.now() + Number(f.minutes) * 60_000 : Infinity;
+  console.log(c.b(`Bergwacht network coverage at height ${tip}: ${list.length} active rollups, every batch replayed, no post cap`));
+  const rows = await scanBoardRows(list, jobs, async (r) => {
+    // --cache <dir>: each finished rollup is kept (with the height it was replayed at), so a crash loses one rollup, not the run
+    const cacheFile = f.cache && f.cache !== true ? path.join(f.cache, `${idHash(r.rollupId)}.json`) : undefined;
+    let skipped = false;
+    let out = cacheFile && existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : undefined;
+    if (!out) {
+      skipped = Date.now() > deadline;
+      out = skipped
+        ? await skipRollup(r, { rest }, "run budget exhausted: the replay of this rollup did not complete")
+        : await coverRollup(r, { rest, newReplayer });
+      out.replayedAtHeight = await rest.getLatestHeight().catch(() => undefined);
+      if (cacheFile && !skipped) { mkdirSync(f.cache, { recursive: true }); writeFileSync(cacheFile, JSON.stringify(out)); }
+    }
+    const n = (st) => out.batches.filter((b) => b.state === st).length;
+    console.log(`  ${(only ? r.rollupId : idHash(r.rollupId).slice(0, 12)).padEnd(24)} ${String(out.batches.length).padStart(5)} batches  ${n("reproduced")} reproduced, ${n("divergent")} divergent, ${n("unchecked")} unchecked${out.reason ? `  (${out.reason})` : ""}`);
+    return { ...out, idHash: idHash(r.rollupId), rollupId: r.rollupId };
+  });
+  if (only) {
+    const row = rows[0], batchArg = f.batch;
+    if (batchArg !== undefined) {
+      if (batchArg === true || !Number.isInteger(Number(batchArg))) throw new Error("usage: --batch <index>");
+      const b = row.batches.find((x) => x.index === Number(batchArg));
+      const rec = rp.get(row.rollupId)?.batches?.find((x) => x.batchIndex === Number(batchArg));
+      if (!b || !rec) throw new Error(`batch ${batchArg} is not an active batch of this rollup`);
+      const v = rp.get(row.rollupId).verdicts.get(batchKey(rec));
+      console.log(`  batch ${b.index}: ${b.state === "reproduced" ? c.g(b.state) : c.r(b.state)}${b.reason ? ` (${b.reason})` : ""}`);
+      console.log(`    committed dataHash   ${rec.dataHash}\n    replayed range hash  ${v?.commit?.replayedDataHash}\n    published stateRoot  ${rec.stateRoot}\n    replayed stateRoot   ${v?.honestRoot}`);
+      process.exitCode = b.state === "reproduced" ? 0 : 1;
+    }
+    return;
+  }
+  const anon = anonymizeBoardRows(rows.map(({ rollupId, ...x }) => x));
+  const t = tallyCoverage({ at: new Date().toISOString(), height: tip, rollups: anon });
+  const sample = (() => {
+    const ours = rows.find((r) => r.rollupId === "bergwacht-1");
+    const b = ours?.batches.filter((x) => x.state === "reproduced").at(-1);
+    return b ? { rollup: "bergwacht-1", batch: b.index, command: `node bin/bergwacht.mjs board --only bergwacht-1 --batch ${b.index}` } : undefined;
+  })();
+  const doc = {
+    ...t,
+    scope: "active rollups on the testnet; total counts non-rejected batches (rejected ones are listed per rollup); reproduced = inbox range hash and state root both match",
+    command: `node bin/bergwacht.mjs board --coverage --jobs ${jobs}`,
+    ids: BOARD_IDS_NOTE, ...(sample ? { sample } : {}),
+  };
+  mkdirSync(EVIDENCE, { recursive: true });
+  writeFileSync(path.join(EVIDENCE, "net-coverage.json"), JSON.stringify(doc, null, 2) + "\n");
+  console.log(c.b(`  total ${t.total}: ${t.reproduced} reproduced, ${t.divergent} divergent, ${t.unchecked} unchecked; ${t.rollupsCovered}/${t.rollupsListed} rollups with a reproduced batch; saved evidence/net-coverage.json`));
+  for (const [why, n] of Object.entries(t.reasons)) console.log(c.d(`    unchecked ${n}: ${why}`));
+  if (!t.reconciled) throw new Error("totals do not reconcile");
 }
 
 const cmds = {
@@ -926,6 +992,7 @@ const cmds = {
     if (f.jobs === true || !Number.isInteger(jobs) || jobs < 1 || jobs > 8) throw new Error("usage: --jobs <1–8>");
     const tip = await rest.getLatestHeight();
     const all = (await rest.listRollups()).filter((r) => /^(ROLLUP_STATUS_)?ACTIVE$/i.test(r.status));
+    if (f.coverage || f.only) return boardCoverage({ f, all, tip, jobs, idHash });
     console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes every based one whose history the node still serves (up to ${maxPosts} posts)`));
     const rows = await scanBoardRows(all, jobs, async (r) => {
       const row = { rollup: r.rollupId, idHash: idHash(r.rollupId) };
@@ -1248,6 +1315,8 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     watch --takeover <blocks>    set the delay limit and enable takeover (default alert limit: 120 blocks)
     watch --observe [--subscribe] [--once]  monitor batch roots, delay and solvency without keys
     board [--max-posts N] [--jobs N]  re-execute based rollups on the testnet (default: 3 workers)
+    board --coverage [--jobs N] [--minutes M]  replay every batch, no post cap: reproduced / divergent / unchecked + reasons (evidence/net-coverage.json)
+    board --only <id|sha256(id)> --batch N  reproduce one batch's result keyless
     board --compare <file>       same run, read-only: diff the live board against a saved snapshot
     cheat                        the operator publishes a batch with a wrong state root
     disclose <seq> [--as role]   ticket opening ONE payment for a regulator (evidence/ticket-*.json)
