@@ -1,4 +1,4 @@
-# CI (#13): `npm test` on every PR and on main, in a clean environment. The tests are offline.
+# CI (#13, #188): npm test, offline evidence-check and the web/verify bundle drift check on every PR and on main. The tests are offline.
 name: CI
 on:
   pull_request:
@@ -22,3 +22,7 @@ jobs:
           cache: npm
       - run: npm ci --no-fund --no-audit
       - run: npm test
+      - name: Evidence integrity (offline)
+        run: node scripts/evidence-check.mjs
+      - name: Verifier bundle drift check
+        run: node scripts/build-web.mjs && git diff --exit-code web/verify/

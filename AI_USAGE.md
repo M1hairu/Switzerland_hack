@@ -82,6 +82,7 @@ becomes issues, not unreviewed merges to `main`.
 | CI | `.github/workflows/ci.yml` | Runs `npm test` on every PR and on `main`. First CI run caught a real bug: `node --test test/` fails on Node 22. |
 | Branch protection on `main` | GitHub settings (not a file in the repo) | Changes land only through a PR with green CI; applies to admins; force-push and deletion are off. Check with `gh api repos/M1hairu/Switzerland_hack/branches/main/protection` when authenticated as a maintainer. |
 | Process mutations | `bash scripts/mutations.sh` | Breaks the issue guard in 12 ways (closed issue, foreign assignee, any branch, unreadable `gh`, ignored `cd`, ignored subshell, unexpanded `~`, unchecked `git commit`, malformed input, `npm ci` allowed on the shared `node_modules`, `npm ci` not recognised, `(cd … && npm ci)` not recognised). All 12 must turn the tests red. |
+| Security mutations | `bash scripts/mutations-security.sh` | Breaks `pairInstructions` (each of its 7 rules off, plus rule order), the payer-signature check, the challenge gates (proof, window, already rejected, no fraud, failed send, retry) and the watchtower root comparison and rejected-batch skip in 20 ways. All 20 must turn the tests red. |
 | Logic mutations | by rule on crypto / binding / arithmetic | Break the implementation in 3–5 places; every break must turn a test red. A surviving mutation is a missing test. |
 
 The PreToolUse guard covers the agent's normal tools, not every possible shell
