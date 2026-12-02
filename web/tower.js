@@ -59,7 +59,7 @@ if (typeof document !== "undefined") {
       ctx.fillText(`${rings.length} batches · ${rings.reduce((s, g) => s + g.count, 0)} inbox entries`, 0, 0); ctx.restore(); ctx.textAlign = "left";
       const anchors = {};
       list.forEach((g, i) => {
-        const r = g.radius * R, cy = y(i), col = g.rejected ? "#ff7ac8" : g.newest ? "#6fb8ff" : g.final ? "#ffffff55" : "#ffffff99";
+        const r = g.radius * R, cy = y(i), col = g.rejected ? "#ff7ac8" : g.newest ? "#ffffffee" : g.final ? "#ffffff55" : "#ffffff99";
         ctx.save();
         if (g.rejected || g.newest) { ctx.shadowColor = col; ctx.shadowBlur = g.rejected ? 14 : 10; }
         ctx.strokeStyle = col; ctx.lineWidth = g.rejected || g.newest ? 1.4 : 0.8;
@@ -71,7 +71,7 @@ if (typeof document !== "undefined") {
         g.labels.forEach((seq, k) => {
           const a = rot + (k / m) * Math.PI * 2 + i * 0.7, px = cx + Math.cos(a) * r, pz = Math.sin(a), py = cy + pz * r * TILT;
           const tw = still ? 1 : 0.65 + 0.35 * Math.sin(now / 700 + k * 1.9 + i);
-          ctx.globalAlpha = (0.35 + 0.65 * (pz + 1) / 2) * tw; ctx.fillStyle = g.rejected ? "#ff7ac8" : g.newest ? "#6fb8ff" : "#fff";
+          ctx.globalAlpha = (0.35 + 0.65 * (pz + 1) / 2) * tw; ctx.fillStyle = g.rejected ? "#ff7ac8" : g.newest ? "#fff" : "#fff";
           ctx.beginPath(); ctx.arc(px, py, pz > 0 ? 2 : 1.4, 0, 7); ctx.fill();
           if (m <= 12 && r > 60) { ctx.globalAlpha = (0.25 + 0.5 * (pz + 1) / 2) * tw; ctx.fillStyle = "#ffffff99"; ctx.font = TINY; ctx.fillText(seq, px + 4, py - 3); }
         });
@@ -83,7 +83,7 @@ if (typeof document !== "undefined") {
       const txt = (k) => (facts[k] == null ? "–" : String(facts[k]));
       const kx = facts.all ? "all re-executed" : `${facts.ver ?? 0} of them re-executed by our replay`;
       const boxes = [];
-      if (nw) boxes.push({ g: nw, side: 1, big: txt("final"), lines: [`batches final · ${kx}`], col: "#6fb8ff" });
+      if (nw) boxes.push({ g: nw, side: 1, big: txt("final"), lines: [`batches final · ${kx}`], col: "#f1f1f5" });
       if (rej) boxes.push({ g: rej, side: -1, big: txt("rejected"), lines: ["wrong roots rejected on chain"], col: "#ff7ac8" });
       if (gen && gen !== nw) boxes.push({ g: gen, side: 1, lines: [`batch ${gen.index} · genesis`, gen.count ? `inbox ${gen.labels[0]}…${gen.labels[gen.labels.length - 1]}` : "", `root ${gen.short}`], col: "#ffffffaa" });
       boxes.push({ g: { index: "base" }, base: true, side: -1, big: txt("escrow"), lines: ["QOR in escrow"], col: "#ffffffcc" });

@@ -118,7 +118,7 @@
   footer { border-top: 1px solid var(--hair); padding-top: 20px; color: var(--silver-dim); font-size: 14.5px; line-height: 1.55; }
   footer code { color: var(--silver); white-space: normal; }
   /* issue 316: result card + checklist: green only for the pass, coral for the fail, 8px grid */
-  :root { --ok: var(--blue); --ok-bg: rgba(111,184,255,.12); --bad-bg: rgba(255,122,200,.12); }
+  :root { --ok: var(--parchment); --ok-bg: rgba(255,255,255,.08); --bad-bg: rgba(255,122,200,.12); }
   .result { display: flex; flex-wrap: nowrap; align-items: center; gap: 32px; padding: 32px 40px; margin-top: 8px; border-left: 4px solid var(--hair-strong); }
   .result[data-state=valid] { border-left-color: var(--ok); background: var(--ok-bg); }
   .result[data-state=bad] { border-left-color: var(--coral); background: var(--bad-bg); }
@@ -179,7 +179,7 @@
   @media (max-width: 640px) { .grp + .grp { margin-top: 32px; } }
   .atmos .grain { animation: none; }
   .result { border-radius: 14px; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
-  .result[data-state=valid] { background: linear-gradient(120deg, rgba(111,184,255,.18), rgba(111,184,255,.06)); }
+  .result[data-state=valid] { background: linear-gradient(120deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); }
   .result[data-state=bad] { background: linear-gradient(120deg, rgba(255,122,200,.2), rgba(180,140,255,.08)); box-shadow: 0 0 40px -8px rgba(255,122,200,.4); }
   .strip { filter: grayscale(1) contrast(1.15) brightness(.8); }
 </style>
