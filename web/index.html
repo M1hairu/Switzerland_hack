@@ -66,7 +66,9 @@
 
   /* the figures that matter, big, in the book face; the rest as one registry line */
   .figs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 0 64px; align-items: end; padding: 8px 0 22px; border-bottom: 1px solid var(--hair); }
-  .fig .v { font: 500 88px/0.9 var(--serif); letter-spacing: -.02em; color: var(--parchment); font-variant-numeric: lining-nums; white-space: nowrap; }
+  .fig .v { font: 500 88px/0.9 var(--serif); letter-spacing: -.02em; color: var(--parchment); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
+  .fig .v, .reg b { position: relative; }
   .fig .v small { font-size: .42em; letter-spacing: 0; color: var(--parchment-dim); margin-left: .18em; }
   .fig.alarm .v { color: var(--coral); }
   .fig .k { margin-top: 10px; font: 400 16px/1.35 var(--text); color: var(--silver); max-width: 15em; }
@@ -404,6 +406,61 @@ function paint(id, html, { animate = true } = {}) {
   }
 }
 
+// #287 numbers count up. Pure helpers first: "8.45", "1,000", "39 of 39", "9,900 QOR" -> numeric parts, back.
+function parseStat(text) {
+  const bits = String(text).split(/(\d[\d,]*(?:\.\d+)?)/), nums = [];
+  for (let i = 1; i < bits.length; i += 2) {
+    const dec = (bits[i].split(".")[1] ?? "").length;
+    nums.push({ v: Number(bits[i].replace(/,/g, "")), dec, group: bits[i].includes(",") });
+  }
+  return { bits, nums };
+}
+function formatStat(p, vals = p.nums.map((n) => n.v)) {
+  return p.bits.map((b, i) => {
+    if (i % 2 === 0) return b;
+    const n = p.nums[(i - 1) / 2], [int, frac] = Math.abs(vals[(i - 1) / 2]).toFixed(n.dec).split(".");
+    return (n.group ? int.replace(/\B(?=(\d{3})+$)/g, ",") : int) + (frac ? "." + frac : "");
+  }).join("");
+}
+const easeOutCubic = (t) => 1 - (1 - Math.min(1, Math.max(0, t))) ** 3;
+function tweenStat(from, to, t) {
+  const a = parseStat(from), b = parseStat(to);
+  if (!b.nums.length || a.nums.length !== b.nums.length || a.bits.filter((_, i) => i % 2 === 0).join("|") !== b.bits.filter((_, i) => i % 2 === 0).join("|")) return to;
+  const e = easeOutCubic(t);
+  return formatStat(b, b.nums.map((n, i) => a.nums[i].v + (n.v - a.nums[i].v) * e));
+}
+function statPlan(prev, next, canAnimate) {
+  if (prev === next) return "none";
+  if (!canAnimate) return "set";
+  return prev === undefined ? "reveal" : "change";
+}
+const stats = new WeakMap();
+const canFrame = () => motion.matches && typeof requestAnimationFrame === "function";
+function stat(id, text, { unit = "", delay = 0 } = {}) {
+  text = String(text);
+  const box = $(id), prev = stats.get(box), plan = statPlan(prev?.text, text, canFrame());
+  if (plan === "none") return;
+  const token = (prev?.token ?? 0) + 1, state = { text, token };
+  stats.set(box, state);
+  const layers = (visual) => `<span aria-hidden="true"><span class="n">${esc(visual)}</span>${unit ? `<small>${esc(unit)}</small>` : ""}</span><span class="sr">${esc(unit ? `${text} ${unit}` : text)}</span>`;
+  const from = plan === "reveal" ? formatStat(parseStat(text), parseStat(text).nums.map(() => 0)) : prev?.text;
+  box.innerHTML = layers(plan === "set" ? text : from);
+  if (plan === "set") return;
+  const n = box.querySelector(".n");
+  const dur = plan === "reveal" ? 900 : 600, wait = plan === "reveal" ? delay : 0;
+  if (plan === "reveal") box.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 700, delay: wait, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
+  else box.animate([{ textShadow: "0 0 0 rgba(232,176,75,0)" }, { textShadow: "0 0 16px rgba(232,176,75,.6)", offset: 0.25 }, { textShadow: "0 0 0 rgba(232,176,75,0)" }], { duration: 1100, easing: "ease-out" });
+  let t0;
+  const frame = (ts) => {
+    if (stats.get(box)?.token !== token) return;
+    t0 ??= ts;
+    const k = (ts - t0 - wait) / dur;
+    n.textContent = k >= 1 ? text : tweenStat(from, text, k);
+    if (k < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
 function batchNumber(rollupId, batch) {
   const number = esc(batch.index);
   if (rollupId !== "bergwacht-1" || cls(batch.status) !== "ok" || ![0, 8].includes(batch.index)) return number;
@@ -415,12 +472,12 @@ async function loadOverview() {
   if (o.error) throw new Error(o.error);
   explorer = o.explorer; explorerSuffix = o.explorerSuffix || "";
   $("status").innerHTML = `<b>${esc(o.shared ? `${o.rollupId} (shared host)` : o.rollupId)}</b> on ${esc(o.chain)}, ${esc(nice(o.rollup.status))}, ${esc(nice(o.rollup.settlement))} settlement with a ${Math.round(o.rollup.window / 60)}-minute challenge window`;
-  paint("s-escrow", o.rollup.escrow == null ? "unknown" : `${q(o.rollup.escrow)}<small>QOR</small>`);
-  $("s-stake").textContent = `${q(o.rollup.stakePool)} QOR`;
-  $("s-bond").textContent = `${q(o.bond.amount)} QOR`;
-  $("s-inbox").textContent = `${o.inbox.consumed} of ${o.inbox.head}`;
-  paint("s-rejected", esc(o.counts.rejected));
-  paint("s-final", esc(o.counts.final));
+  stat("s-rejected", o.counts.rejected);
+  stat("s-final", o.counts.final, { delay: 120 });
+  o.rollup.escrow == null ? paint("s-escrow", "unknown") : stat("s-escrow", q(o.rollup.escrow), { unit: "QOR", delay: 240 });
+  stat("s-bond", `${q(o.bond.amount)} QOR`, { delay: 420 });
+  stat("s-inbox", `${o.inbox.consumed} of ${o.inbox.head}`, { delay: 480 });
+  stat("s-stake", `${q(o.rollup.stakePool)} QOR`, { delay: 600 });
   const finals = o.batches.filter((b) => cls(b.status) === "ok"), checked = finals.filter((b) => b.verified === true).length;
   $("s-final-k").textContent = (finals.length && checked === finals.length ? "batches final, all re-executed by our replay" : `batches final, ${checked} of them re-executed by our replay`) + (o.counts.pending ? `; ${o.counts.pending} more in the challenge window` : "");
   // #247: a wrong root and its honest resubmission share an index: read them as a pair and mark where
@@ -527,7 +584,7 @@ async function loadInbox() {
   paint("inbox", (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
     + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : ""));
   const total = d.coverage.sealed + d.coverage.bare;
-  $("s-cover").textContent = total ? `${d.coverage.sealed} / ${total}` : "–";
+  stat("s-cover", total ? `${d.coverage.sealed} / ${total}` : "–", { delay: 540 });
 }
 
 async function tick() {
