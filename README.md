@@ -296,6 +296,11 @@ BERGWACHT_DIR="$HOME/.config/bergwacht-observer" BERGWACHT_ROLLUP=bergwacht-1 \
   node bin/bergwacht.mjs watch --observe --subscribe
 ```
 
+Every poll of `watch` (armed or `--observe`) appends a `poll` record to `events.jsonl`; `bw uptime [events.jsonl]` turns them into
+availability: healthy time, stale replay (chain head moved, ours did not) vs a quiet inbox, RPC outage, down time, longest gap and
+time to recover ([`src/uptime.mjs`](src/uptime.mjs)). So far only a short measurement exists ([`evidence/uptime-2026-12-02.txt`](evidence/uptime-2026-12-02.txt));
+the 24 h and 7 d soaks are not done (runbook: [`deploy/vps/README.md`](deploy/vps/README.md)).
+
 Detection quality is measured two ways, kept apart: `node scripts/detect-bench.mjs` runs labelled
 **fixtures** (matching roots, state-root mismatch, withdrawals-root mismatch, unavailable inbox data)
 through the observer and counts misses, false alarms and indeterminate outcomes separately

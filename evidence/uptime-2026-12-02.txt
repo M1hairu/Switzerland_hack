@@ -1,0 +1,14 @@
+# #292: SHORT LOCAL MEASUREMENT, not a soak. 2026-12-02, 22:06-22:15 UTC, 9.25 minutes.
+# Keyless observer on a developer laptop (not the VPS): BERGWACHT_DIR=<tmp> BERGWACHT_ROLLUP=bergwacht-1 node bin/bergwacht.mjs watch --observe --subscribe --interval 5
+# The VPS watch service was NOT read or touched: the runbook has no non-interactive SSH access, and its running
+# version predates the "poll" records (they exist only after update.sh deploys this PR). No VPS history is claimed.
+# The "restart" was planned as 20 s; the wrapper script ended early, so the observer was down for 3.77 min before I
+# started it again by hand. Around 22:13 a second short run overlapped the first for ~15 s (duplicate polls, harmless).
+# The inbox was quiet throughout (no new batch on chain), so stale replay and RPC outage were NOT exercised here;
+# they are covered by offline tests (test/uptime.test.mjs) only.
+# NOT measured: 24 h soak, 7 d soak.
+# Command: node bin/bergwacht.mjs uptime <events.jsonl> --max-gap 30
+50 polls over 9.25 min (2026-12-02T22:06:04.334Z .. 2026-12-02T22:15:19.315Z), silence > 30s counts as down
+healthy 5.48 min (quiet inbox 5.48 min) · stale replay 0.00 min · rpc outage 0.00 min · down 3.77 min
+availability 59.29 % · longest gap 3.77 min · recoveries 3.77 min
+  down 2026-12-02T22:09:11.084Z → 2026-12-02T22:12:57.003Z 3.77 min

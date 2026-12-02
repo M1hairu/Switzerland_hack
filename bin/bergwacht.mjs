@@ -43,6 +43,7 @@ import { takeOverPlanMatches } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
 import { batchHistory, historyLines } from "../src/chain-history.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
+import { analyze, pollsFromLog } from "../src/uptime.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { parseQor } from "../src/amount.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
@@ -983,6 +984,20 @@ const cmds = {
     log({ kind: "evm", what: `proveBalance ${user} ≥ ${atLeast}`, hash, gas: String(rc.gasUsed) });
   },
 
+  // Availability of a watch loop from its events.jsonl poll records (#292): offline, reads one file.
+  async uptime(...args) {
+    const f = flags(args);
+    const file = args.find((a) => !a.startsWith("--")) ?? LOG_FILE();
+    const polls = pollsFromLog(readFileSync(file, "utf8"));
+    const gap = Number(f["max-gap"] ?? 30) * 1000;
+    const r = analyze(polls, { maxGapMs: gap });
+    const min = (ms) => (ms / 60000).toFixed(2) + " min";
+    console.log(`${r.polls} polls over ${min(r.spanMs)} (${polls.length ? new Date(Math.min(...polls.map((p) => p.t))).toISOString() : "-"} .. ${polls.length ? new Date(Math.max(...polls.map((p) => p.t))).toISOString() : "-"}), silence > ${gap / 1000}s counts as down`);
+    console.log(`healthy ${min(r.healthyMs)} (quiet inbox ${min(r.quietMs)}) · stale replay ${min(r.staleMs)} · rpc outage ${min(r.outageMs)} · down ${min(r.downMs)}`);
+    console.log(`availability ${r.availability === null ? "n/a" : (r.availability * 100).toFixed(2) + " %"} · longest gap ${min(r.longestGapMs)} · recoveries ${r.recoveriesMs.map(min).join(", ") || "none"}`);
+    for (const i of r.incidents) console.log(`  ${i.kind} ${new Date(i.from).toISOString()} → ${new Date(i.to).toISOString()} ${min(i.durationMs)}${i.recovered ? "" : " (not recovered)"}`);
+  },
+
   // Network health board: re-execute every active based qledger-v1 rollup on the testnet.
   async board(...args) {
     const idHash = (x) => Buffer.from(sha256(new TextEncoder().encode(x))).toString("hex");
@@ -1252,10 +1267,15 @@ const cmds = {
     for (;;) {
       try {
         const tip = await runSync();
+        // one availability record per poll (#292): ok = the sync succeeded; observedHead = what the
+        // chain has consumed, consumed = what our verified replay reached (src/uptime.mjs)
+        const inbox = await rest.getInbox(id).catch(() => null);
+        log({ kind: "poll", rollup: id, ok: Boolean(tip && inbox), observedHead: inbox ? Number(inbox.consumedSequence) : null, consumed: tip ? Number(tip.inboxEnd) : null, ...(observe ? { mode: "observe" } : {}) });
         if (observe && f.once && (!tip || tip.standingFraud)) process.exitCode = 1;
         if (tip) await solvency(rp, id, alerts);
       } catch (e) {
         console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
+        log({ kind: "poll", rollup: id, ok: false, observedHead: null, consumed: null });
       }
       if (f.once) return;
       await sleep(Number(f.interval ?? 4) * 1000);
