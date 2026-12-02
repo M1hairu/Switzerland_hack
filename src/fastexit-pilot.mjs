@@ -24,7 +24,7 @@ const DEADLINE = 2_000_000_000;
 export class PilotRelayer {
   constructor({ vault, quorum, memberKeys, events = [], limits = {}, crashAfterPayout = new Set() }) {
     Object.assign(this, { vault, quorum, memberKeys, events, limits, crashAfterPayout });
-    this.stats = { duplicatesRefused: 0, recovered: 0, pausedExposure: 0, pausedReserve: 0, noLiquidity: 0, duplicateRepayments: 0 };
+    this.stats = { duplicatesRefused: 0, recovered: 0, pausedExposure: 0, pausedReserve: 0, noLiquidity: 0, duplicateRepayments: 0, repayRetriesIgnored: 0 };
   }
   journaled(exitId) { return this.events.find((e) => e.type === "advance" && e.exitId === exitId); }
   repaidOf(exitId) { return this.events.filter((e) => e.type === "repayment" && e.exitId === exitId).reduce((s, e) => s + e.repaidWei, 0n); }
@@ -68,7 +68,7 @@ export class PilotRelayer {
   async repay(exitId) {
     const adv = this.journaled(exitId);
     if (!adv) throw new Error("repay of an exit that was never advanced");
-    if (this.repaidOf(exitId) >= adv.amountWei) return { repaidWei: 0n, skipped: true };
+    if (this.repaidOf(exitId) >= adv.amountWei) { this.stats.repayRetriesIgnored++; return { repaidWei: 0n, skipped: true }; }
     this.vault.payExitAddress(adv.payout, adv.amountWei);
     const first = await this.vault.sweep(adv.payout);
     const again = await this.vault.sweep(adv.payout);
@@ -137,7 +137,7 @@ export async function runOfflineCampaign({ withdrawals = 120 } = {}) {
   const idOf = async (it) => norm(await exitIdOf(it.claim.batchIndex, it.claim.stateRoot, it.claim.withdrawalIndex));
 
   const events = [];
-  const total = { duplicatesRefused: 0, recovered: 0, pausedExposure: 0, pausedReserve: 0, noLiquidity: 0, duplicateRepayments: 0 };
+  const total = { duplicatesRefused: 0, recovered: 0, pausedExposure: 0, pausedReserve: 0, noLiquidity: 0, duplicateRepayments: 0, repayRetriesIgnored: 0 };
   const mk = (limits, crash) => new PilotRelayer({ vault, quorum: members, memberKeys, events, limits, crashAfterPayout: crash ?? new Set() });
   let relayer = mk({ maxExposureWei: 5n * 10n ** 18n });
   let restarts = 0;
@@ -168,9 +168,15 @@ export async function runOfflineCampaign({ withdrawals = 120 } = {}) {
     }
   }
   // P3: reserve breaker, set so that it trips after a few more advances
-  restart({ minReserveWei: vault.balanceWei - 6n * 10n ** 17n });
+  const floor = vault.balanceWei - 6n * 10n ** 17n;
+  restart({ minReserveWei: floor });
   const held = [];
-  for (const it of items.slice(70, 90)) { const r = await relayer.advance(it); if (r.status === "paused") held.push(it); }
+  const reserveBreaker = { floorWei: floor, paidBeforePause: 0, lowestBalanceWei: vault.balanceWei };
+  for (const it of items.slice(70, 90)) {
+    const r = await relayer.advance(it);
+    if (r.status === "paused") held.push(it); else if (r.status === "paid") reserveBreaker.paidBeforePause++;
+    if (vault.balanceWei < reserveBreaker.lowestBalanceWei) reserveBreaker.lowestBalanceWei = vault.balanceWei;
+  }
   // P4: breaker off (an operator override): the vault itself refuses once the reserve is empty
   restart({});
   held.push(...items.slice(90));
@@ -191,7 +197,7 @@ export async function runOfflineCampaign({ withdrawals = 120 } = {}) {
   const reconciliation = reconcile(events, vaultView, initialReserveWei);
   const adv = events.filter((e) => e.type === "advance");
   return {
-    initialReserveWei, vault: vaultView, events, reconciliation,
+    initialReserveWei, vault: vaultView, events, reserveBreaker, reconciliation,
     counts: {
       distinct: new Set(items.map((i) => `${i.claim.batchIndex}:${i.claim.stateRoot}:${i.claim.withdrawalIndex}`)).size,
       paid: adv.length, restarts, ...total,

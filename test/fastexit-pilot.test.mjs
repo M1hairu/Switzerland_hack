@@ -55,3 +55,18 @@ test("report: labelled OFFLINE, carries counts and the table", async () => {
   assert.match(md, /available reserve/i);
   assert.match(md, /outstanding principal/i);
 });
+
+test("breaker: the reserve floor holds — some advances went out, none took the vault below the floor", async () => {
+  const { reserveBreaker: b, counts } = await campaign();
+  assert.ok(b.paidBeforePause >= 1, "advances were paid before the breaker tripped");
+  assert.ok(counts.pausedReserve >= 1);
+  assert.ok(b.lowestBalanceWei >= b.floorWei, `${b.lowestBalanceWei} < floor ${b.floorWei}`);
+});
+
+test("repayment: one repayment event per exit, never empty; a retry is ignored, not re-swept", async () => {
+  const r = await campaign();
+  const reps = r.events.filter((e) => e.type === "repayment");
+  assert.equal(new Set(reps.map((e) => e.exitId)).size, reps.length);
+  assert.ok(reps.every((e) => e.repaidWei > 0n));
+  assert.ok(r.counts.repayRetriesIgnored >= 1);
+});
