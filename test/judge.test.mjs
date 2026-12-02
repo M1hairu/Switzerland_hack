@@ -89,3 +89,15 @@ test("summary prints the exit code the process will really use", () => {
   assert.match(s, /\(exit 1\)/);
   assert.doesNotMatch(summarize([{ kind: "chain", pass: true }]), /exit 3/);
 });
+
+test("a chain check that failed only because the transport failed counts as skipped, not FAIL", async () => {
+  const { transportSkip } = await import("../src/judge-checks.mjs");
+  const failed = { kind: "chain", pass: false, detail: "fetch failed" };
+  const s = transportSkip(failed, true);
+  assert.equal(s.pass, true);
+  assert.equal(s.skipped, true);
+  assert.deepEqual(transportSkip(failed, false), failed);
+  const file = { kind: "file", pass: false, detail: "x" };
+  assert.deepEqual(transportSkip(file, true), file);
+  assert.equal(exitCode([s]), 3);
+});
