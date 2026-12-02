@@ -163,7 +163,7 @@ code, so the documents state what the code does, not what was planned.
   and without sealed posts). Count as of this file: run `npm test` and read
   the `ℹ tests` line (221 when this rewrite was written).
 - **Live testnet**: the watchtower re-executes every based qledger rollup whose
-  history the node still serves and must reproduce the chain's roots byte for
+  history the node still serves (up to 6,000 posts) and must reproduce the chain's roots byte for
   byte. Snapshot in [`evidence/network-board.json`](evidence/network-board.json)
   (height 11114149, 2026-12-01 23:22 UTC): 14 rollups with batches, **378**
   batches verified, **0** fraud; 8 of 23 skipped (2 not based, 5 with history
