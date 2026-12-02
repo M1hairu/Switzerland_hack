@@ -129,9 +129,9 @@ const submitTx = ({ height, index, sequencer = OPERATOR, anchored = true, start 
     { type: "batch_submitted", attributes: attrs({ rollup_id: rollup, batch_index: index }) },
   ],
 });
-const fraudTx = ({ height, index, challenger = "qor1chal", rollup = "r-1" }) => ({
+const fraudTx = ({ height, index, challenger = "qor1chal", rollup = "r-1", reward = true }) => ({
   height: String(height), txhash: `F${height}`, timestamp: "2026-12-01T20:01:00Z",
-  events: [{ type: "rdk_fraud_upheld", attributes: attrs({ rollup_id: rollup, batch_index: index, submitter: OPERATOR, challenger, slashed: "1000000000uqor" }) }],
+  events: [{ type: "rdk_fraud_upheld", attributes: attrs({ rollup_id: rollup, batch_index: index, submitter: OPERATOR, challenger, slashed: "1000000000uqor", ...(reward ? { challenger_reward: "500000000uqor", burned: "500000000uqor" } : {}) }) }],
 });
 
 test("parseSubmissions: sequencer, anchor (same layer, height and index only), inbox range, root as hex", () => {
@@ -174,4 +174,18 @@ test("parseSubmissions (#217): a MsgSubmitBatch wrapped in authz MsgExec is stil
   assert.equal(s.sequencer, OPERATOR);
   assert.equal(s.stateRoot, "08".repeat(32));
   assert.deepEqual([s.inboxStart, s.inboxEnd, s.posts], [29, 31, 2]);
+});
+
+test("parseRejections (#264): the challenger's reward and the burn as Diana attributes them, and the delay in seconds", () => {
+  const sub = submitTx({ height: 100, index: 1 });
+  sub.timestamp = "2026-12-01T20:00:56Z";
+  const subs = parseSubmissions([sub], "r-1");
+  const [r, none] = parseRejections([fraudTx({ height: 102, index: 1 }), fraudTx({ height: 103, index: 1, reward: false })], subs, "r-1");
+  assert.equal(r.reward, "500000000uqor");
+  assert.equal(r.burned, "500000000uqor");
+  assert.equal(r.secondsAfter, 4);
+  assert.equal(none.reward, null, "an event without the attribute: no reward made up");
+  assert.equal(none.burned, null);
+  const [orphan] = parseRejections([fraudTx({ height: 300, index: 9 })], subs, "r-1");
+  assert.equal(orphan.secondsAfter, null);
 });
