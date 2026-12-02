@@ -4,16 +4,22 @@
 // This module answers a narrower question: can ONE natural person, with the existing name fields
 // plus a geographic address or a date and place of birth, fit a post to a single recipient?
 //
-// Estimate, not a measured envelope. Bytes are the compact JSON (UTF-8) plus one ML-KEM-1024
-// ciphertext (KEM_CIPHERTEXT_SIZE, 1568) plus the post header sealInstruction already prepends:
-// MAGIC | version | SHA-256 of the L2 transaction. QLEDGER_MAX_POST_BYTES is 6144.
-// Recipients other than 1 are refused even when that one-ciphertext estimate would fit.
+// A lower bound of the signed one-recipient post (the v2 path, the only one limited to one
+// recipient), not a measured envelope. Bytes are the compact JSON (UTF-8), the ML-DSA-44 payer
+// signature (PAYER_SIG_LEN, 2420), one ML-KEM-1024 ciphertext (KEM_CIPHERTEXT_SIZE, 1568), the
+// fixed one-recipient envelope overhead and the post header MAGIC | version | SHA-256 of the L2
+// transaction. Not counted: the fields sealInstruction adds (v, l2Tx, amount, kind, to, nonce),
+// memo/ref, and the recipient's member address. QLEDGER_MAX_POST_BYTES is 6144.
+// The function accepts exactly one recipient; any other count is refused without a size check.
 
 import { KEM_CIPHERTEXT_SIZE, QLEDGER_MAX_POST_BYTES } from "@qorechain/rdk";
-import { MAGIC } from "./sealed.mjs";
+import { MAGIC, PAYER_SIG_LEN } from "./sealed.mjs";
 
 /** BWSI | version byte | 32-byte L2 tx hash. */
 export const POST_HEADER_BYTES = MAGIC.length + 1 + 32;
+
+/** One-recipient envelope bytes beyond plaintext, KEM ciphertext and member address (wrapped key, AEAD tag, framing). */
+export const ENVELOPE_OVERHEAD_BYTES = 145;
 
 const ALPHA2 = /^[A-Z]{2}$/;
 const CONTROL = /[\u0000-\u001F\u007F]/;
@@ -112,12 +118,13 @@ export function compactIvms(record) {
  *   geographicAddress { street, postCode, town, country } and/or
  *   dateAndPlaceOfBirth { date, town, country }. Countries are ISO 3166-1 alpha-2.
  * @param {number} recipients how many ML-KEM recipients the post would carry
- * @returns {{ ok: boolean, bytes: number }} bytes is compact JSON + one ML-KEM-1024
- *   ciphertext + the sealed post header. ok is true only for exactly one recipient
- *   when that estimate is within QLEDGER_MAX_POST_BYTES. Both identifiers are kept
- *   when the same estimate fits, and refused when it does not.
+ * @returns {{ ok: boolean, bytes: number }} bytes is a lower bound of the signed post:
+ *   compact JSON + payer signature + one ML-KEM-1024 ciphertext + envelope overhead + the
+ *   sealed post header. ok is true only for exactly one recipient when that lower bound is
+ *   within QLEDGER_MAX_POST_BYTES. Both identifiers are kept when it fits, refused when not.
  */
 export function fit(record, recipients) {
-  const bytes = Buffer.byteLength(JSON.stringify(compactIvms(record))) + KEM_CIPHERTEXT_SIZE + POST_HEADER_BYTES;
+  const bytes = Buffer.byteLength(JSON.stringify(compactIvms(record))) + PAYER_SIG_LEN + KEM_CIPHERTEXT_SIZE
+    + ENVELOPE_OVERHEAD_BYTES + POST_HEADER_BYTES;
   return { ok: recipients === 1 && bytes <= QLEDGER_MAX_POST_BYTES, bytes };
 }

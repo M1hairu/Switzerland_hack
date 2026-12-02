@@ -5,10 +5,10 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import {
   KEM_CIPHERTEXT_SIZE, QLEDGER_MAX_POST_BYTES,
-  qledgerKeypairFromSeed, kemKeypairFromSeed, signQledgerTx, encodeQledgerTx,
+  qledgerKeypairFromSeed, kemKeypairFromSeed, signQledgerTx, encodeQledgerTx, sealEnvelope,
 } from "@qorechain/rdk";
-import { MAGIC, sealInstruction } from "../src/sealed.mjs";
-import { compactIvms, fit } from "../src/ivms-full.mjs";
+import { MAGIC, PAYER_SIG_LEN, sealInstruction } from "../src/sealed.mjs";
+import { compactIvms, fit, ENVELOPE_OVERHEAD_BYTES } from "../src/ivms-full.mjs";
 
 const POST_HEADER = MAGIC.length + 1 + 32; // BWSI | version | SHA-256 of the L2 tx
 const account = "qor1" + "a".repeat(39);
@@ -27,13 +27,18 @@ const withBirth = {
 const withBoth = { ...withAddress, dateAndPlaceOfBirth: birth };
 
 function expectBytes(record) {
-  return Buffer.byteLength(JSON.stringify(compactIvms(record))) + KEM_CIPHERTEXT_SIZE + POST_HEADER;
+  return Buffer.byteLength(JSON.stringify(compactIvms(record))) + PAYER_SIG_LEN + KEM_CIPHERTEXT_SIZE
+    + ENVELOPE_OVERHEAD_BYTES + POST_HEADER;
 }
 
 test("the estimate cites QLEDGER_MAX_POST_BYTES (6144) and one ML-KEM-1024 ciphertext (1568)", () => {
   assert.equal(QLEDGER_MAX_POST_BYTES, 6144);
   assert.equal(KEM_CIPHERTEXT_SIZE, 1568);
   assert.equal(POST_HEADER, 37);
+  assert.equal(PAYER_SIG_LEN, 2420);
+  const k = kemKeypairFromSeed(randomBytes(64));
+  const env = sealEnvelope({ chainId: "c", rollupId: "r", epoch: 0, recipients: [{ member: "m", encapsulationKey: k.publicKey }], plaintext: new Uint8Array(10) });
+  assert.equal(env.length - 10 - KEM_CIPHERTEXT_SIZE - 1, ENVELOPE_OVERHEAD_BYTES);
 });
 
 test("a natural person with a geographic address fits one recipient under 6144", () => {

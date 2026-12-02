@@ -340,10 +340,12 @@ THREAT_MODEL.md       assets, actors, 20 threats, residual risks
 - The record has IVMS101 shape but is not a complete IVMS101 Travel Rule dataset. One recipient
   can carry a natural-person geographic address (street, post code, town, country) or a date and
   place of birth, plus the existing name fields; countries are ISO 3166-1 alpha-2. `fit` in
-  `src/ivms-full.mjs` estimates compact JSON plus one ML-KEM-1024 ciphertext (1568 bytes) and the
-  sealed post header, and accepts that estimate only for exactly one recipient under
-  `QLEDGER_MAX_POST_BYTES` (6144). Three recipients are refused. Both identifiers are accepted
-  only when the same estimate still fits. A national ID or customer ID is still absent, and a
+  `src/ivms-full.mjs` computes a lower bound of the signed post: compact JSON, the 2420-byte
+  ML-DSA-44 payer signature, one ML-KEM-1024 ciphertext (1568 bytes), the envelope overhead and
+  the post header (memo, ref and the fields `sealInstruction` adds are not counted; the real post
+  is 200–300 bytes larger in the tests). It accepts only exactly one recipient, under
+  `QLEDGER_MAX_POST_BYTES` (6144); any other recipient count is refused outright, not measured.
+  Both identifiers are accepted only when the same lower bound still fits. A national ID or customer ID is still absent, and a
   legal person may have no LEI.
 
 ## Credits

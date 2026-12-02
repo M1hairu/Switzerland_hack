@@ -323,10 +323,12 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   The record has IVMS101 shape but is **not a complete IVMS101 Travel Rule dataset**. For one
   recipient, a natural-person originator can carry a geographic address or a date and place of
   birth (IVMS101 requires one of them) plus the name fields; countries are ISO 3166-1 alpha-2.
-  `fit` (`src/ivms-full.mjs`) estimates compact JSON plus one ML-KEM-1024 ciphertext (1568 bytes)
-  and the sealed post header, and accepts it only for exactly one recipient when that estimate is
-  within `QLEDGER_MAX_POST_BYTES` (6144). Three recipients are refused. Both identifiers are
-  accepted only when the estimate still fits. A national ID or customer ID is still absent, and
+  `fit` (`src/ivms-full.mjs`) computes a lower bound of the signed post: compact JSON, the
+  2420-byte ML-DSA-44 payer signature, one ML-KEM-1024 ciphertext (1568 bytes), the envelope
+  overhead and the post header, without memo, ref and the fields `sealInstruction` adds. The
+  function only accepts one recipient (any other count is refused without a size check) and
+  only when that lower bound is within `QLEDGER_MAX_POST_BYTES` (6144). Both identifiers are
+  accepted only when the lower bound still fits. A national ID or customer ID is still absent, and
   a legal person may come without an LEI.
   The payee learns the payer's name, which a plain on-chain transfer would not tell it.
 
