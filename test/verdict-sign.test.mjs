@@ -38,15 +38,15 @@ test("honest signature verifies after a JSON file round-trip", () => {
   assert.deepEqual(file.verdict, {
     rollupId: "bw-1", batchIndex: 3, height: 9, stateRoot: root, ok: true,
   });
-  const r = verifyVerdict(file);
+  const r = verifyVerdict(file, ana.publicKey);
   assert.equal(r.ok, true);
   assert.equal(r.reason, undefined);
-  assert.equal(verifyVerdict(signed).ok, true, "signing copies the verdict");
+  assert.equal(verifyVerdict(signed, ana.publicKey).ok, true, "signing copies the verdict");
 });
 
 test("ok false is a real boolean verdict, not rejected", () => {
   const file = signVerdict({ ...good, ok: false }, ana);
-  assert.equal(verifyVerdict(file).ok, true);
+  assert.equal(verifyVerdict(file, ana.publicKey).ok, true);
   assert.equal(file.verdict.ok, false);
 });
 
@@ -54,7 +54,7 @@ test("flipped stateRoot is rejected", () => {
   const file = signVerdict(good, ana);
   const flipped = file.verdict.stateRoot.slice(0, -1) + (file.verdict.stateRoot.endsWith("b") ? "c" : "b");
   file.verdict = { ...file.verdict, stateRoot: flipped };
-  const r = verifyVerdict(file);
+  const r = verifyVerdict(file, ana.publicKey);
   assert.equal(r.ok, false);
   assert.equal(r.reason, "bad signature");
 });
@@ -62,15 +62,24 @@ test("flipped stateRoot is rejected", () => {
 test("wrong ML-DSA-44 key is rejected", () => {
   const file = signVerdict(good, ana);
   file.publicKey = hex(eve.publicKey);
-  const r = verifyVerdict(file);
+  const r = verifyVerdict(file, ana.publicKey);
   assert.equal(r.ok, false);
-  assert.equal(r.reason, "bad signature");
+  assert.equal(r.reason, "unexpected key");
+});
+
+test("eve signs a false verdict with her own key and puts it in the file: refused (review FIX)", () => {
+  const file = JSON.parse(JSON.stringify(signVerdict({ ...good, ok: false }, eve)));
+  assert.equal(file.publicKey, hex(eve.publicKey));
+  const r = verifyVerdict(file, ana.publicKey);
+  assert.equal(r.ok, false);
+  assert.equal(r.reason, "unexpected key");
+  assert.equal(verifyVerdict(signVerdict(good, ana)).ok, false, "no expected key, no trust");
 });
 
 test("extra field is rejected and cannot be signed", () => {
   const file = signVerdict(good, ana);
   file.verdict = { ...file.verdict, watcher: "qor1eve" };
-  const r = verifyVerdict(file);
+  const r = verifyVerdict(file, ana.publicKey);
   assert.equal(r.ok, false);
   assert.equal(r.reason, "extra field");
   assert.throws(() => signVerdict({ ...good, watcher: "qor1eve" }, ana), /extra field/);
@@ -81,11 +90,11 @@ test("bit-flipped and truncated signatures are rejected without throwing", () =>
   const chars = file.signature.split("");
   chars[10] = chars[10] === "a" ? "b" : "a";
   file.signature = chars.join("");
-  const flipped = verifyVerdict(file);
+  const flipped = verifyVerdict(file, ana.publicKey);
   assert.equal(flipped.ok, false);
   assert.equal(flipped.reason, "bad signature");
   file.signature = file.signature.slice(0, 20);
-  const short = verifyVerdict(file);
+  const short = verifyVerdict(file, ana.publicKey);
   assert.equal(short.ok, false);
   assert.equal(short.reason, "bad signature");
 });
@@ -105,12 +114,12 @@ test("ok, stateRoot, integers and missing fields are refused", () => {
     [{ ...file.verdict, rollupId: 1 }, "rollupId must be a string"],
   ];
   for (const [verdict, reason] of cases) {
-    const r = verifyVerdict({ ...file, verdict });
+    const r = verifyVerdict({ ...file, verdict }, ana.publicKey);
     assert.equal(r.ok, false, reason);
     assert.equal(r.reason, reason);
   }
   const { rollupId: _drop, ...missing } = file.verdict;
-  assert.equal(verifyVerdict({ ...file, verdict: missing }).reason, "missing field");
-  assert.equal(verifyVerdict(null).reason, "bad file");
-  assert.equal(verifyVerdict({ verdict: file.verdict, publicKey: file.publicKey }).reason, "bad file");
+  assert.equal(verifyVerdict({ ...file, verdict: missing }, ana.publicKey).reason, "missing field");
+  assert.equal(verifyVerdict(null, ana.publicKey).reason, "bad file");
+  assert.equal(verifyVerdict({ verdict: file.verdict, publicKey: file.publicKey }, ana.publicKey).reason, "bad file");
 });
