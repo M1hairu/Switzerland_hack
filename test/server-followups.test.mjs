@@ -12,7 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { load, fixtureFetch } from "./fixtures/web-verify/fetch-fixture.mjs";
-import { cachedHistory } from "../src/chain-history.mjs";
+import { cachedHistory, historySignature } from "../src/chain-history.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dir = mkdtempSync(path.join(tmpdir(), "bw-followups-"));
@@ -89,4 +89,14 @@ test("the caption says what unanchored means for both cases", () => {
   const html = readFileSync(path.join(ROOT, "web/index.html"), "utf8");
   assert.ok(!html.includes("unanchored: submitted by a non-creator"));
   assert.match(html, /unanchored: no ML-DSA-87 anchor in the submitting transaction/);
+});
+
+test("historySignature changes with a new batch, a status change, a resubmission and the inbox; not otherwise", () => {
+  const b = [{ batchIndex: 0, submittedAt: 10, status: "finalized" }, { batchIndex: 1, submittedAt: 12, status: "submitted" }];
+  const sig = historySignature(5, b);
+  assert.equal(historySignature(5, b.map((x) => ({ ...x }))), sig);
+  assert.notEqual(historySignature(6, b), sig);
+  assert.notEqual(historySignature(5, [b[0], { ...b[1], status: "rejected" }]), sig);
+  assert.notEqual(historySignature(5, [b[0], { ...b[1], submittedAt: 15 }]), sig);
+  assert.notEqual(historySignature(5, [...b, { batchIndex: 2, submittedAt: 20, status: "submitted" }]), sig);
 });
