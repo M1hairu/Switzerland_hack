@@ -76,15 +76,15 @@ if (typeof document !== "undefined") {
           if (m <= 12 && r > 60) { ctx.globalAlpha = (0.25 + 0.5 * (pz + 1) / 2) * tw; ctx.fillStyle = "#ffffff99"; ctx.font = TINY; ctx.fillText(seq, px + 4, py - 3); }
         });
         ctx.globalAlpha = 1;
-        anchors[g.index] = { x: cx, y: cy, r };
+        anchors[g.index] = anchors[g.index] && g.rejected === false && anchors[g.index].rej ? anchors[g.index] : { x: cx, y: cy, r, rej: !!g.rejected }; g.anchor = { x: cx, y: cy, r };
       });
       // callouts
       const rej = [...list].reverse().find((g) => g.rejected), nw = list[n - 1], gen = list[0];
       const txt = (k) => (facts[k] == null ? "–" : String(facts[k]));
-      const kx = facts.all ? "all re-executed" : "re-executed by replay";
+      const kx = facts.all ? "all re-executed" : `${facts.ver ?? 0} of them re-executed by our replay`;
       const boxes = [];
       if (nw) boxes.push({ g: nw, side: 1, big: txt("final"), lines: [`batches final · ${kx}`, `batch ${nw.index} newest${nw.height != null ? ` · #${nw.height}` : ""}`, `root ${nw.short}`], col: "#6fb8ff" });
-      if (rej) boxes.push({ g: rej, side: -1, big: txt("rejected"), lines: ["wrong roots caught · rejected on chain", `batch ${rej.index} drill`, `root ${rej.short}`], col: "#ff7ac8" });
+      if (rej) boxes.push({ g: rej, side: -1, big: txt("rejected"), lines: ["wrong roots caught · rejected on chain", `batch ${rej.index}`, `root ${rej.short}`], col: "#ff7ac8" });
       if (gen && gen !== nw) boxes.push({ g: gen, side: 1, lines: [`batch ${gen.index} · genesis`, gen.count ? `inbox ${gen.labels[0]}…${gen.labels[gen.labels.length - 1]}` : "", `root ${gen.short}`], col: "#ffffffaa" });
       boxes.push({ g: { index: "base" }, base: true, side: -1, big: txt("escrow"), lines: ["QOR escrow on QoreChain", "held by the rollup"], col: "#ffffffcc" });
       anchors.base = { x: cx, y: base + 22, r: 0 };
@@ -93,7 +93,7 @@ if (typeof document !== "undefined") {
         ctx.font = MONO;
         const lines = b.lines.filter(Boolean), bigW = b.big ? (ctx.font = BIG, ctx.measureText(b.big).width) : 0; ctx.font = MONO;
         const w = Math.max(bigW, ...lines.map((l) => ctx.measureText(l).width)) + 22, h = lines.length * 16 + 14 + (b.big ? 52 : 0);
-        const a = anchors[b.g.index], ax = a.x + b.side * a.r, bx = b.side > 0 ? W - w - 34 : 12;
+        const a = b.g.anchor || anchors[b.g.index], ax = a.x + b.side * a.r, bx = b.side > 0 ? W - w - 34 : 12;
         const by = b.base ? H - h - 14 : Math.min(Math.max(a.y - h / 2 + (b.g.newest ? 18 : 0), 6), H - h - 6);
         const ex = b.side > 0 ? bx : bx + w, ey = by + h / 2;
         ctx.strokeStyle = "#ffffff55"; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - b.side * 24, ey); ctx.lineTo(ax, a.y); ctx.stroke();
@@ -110,7 +110,7 @@ if (typeof document !== "undefined") {
     addEventListener("resize", () => { size(); go(); });
     let last = "";
     const tick = async () => {
-      try { const o = await (await fetch("/api/overview")).json(); if (o.error) return; const fin = o.batches.filter((b) => /FINAL/i.test(b.status)); facts = { final: o.counts?.final, rejected: o.counts?.rejected, escrow: o.rollup?.escrow == null ? null : (Number(o.rollup.escrow) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }), all: fin.length > 0 && fin.every((b) => b.verified === true) };
+      try { const o = await (await fetch("/api/overview")).json(); if (o.error) return; const fin = o.batches.filter((b) => /FINAL/i.test(b.status)); facts = { final: o.counts?.final, rejected: o.counts?.rejected, escrow: o.rollup?.escrow == null ? null : (Number(o.rollup.escrow) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }), all: fin.length > 0 && fin.every((b) => b.verified === true), ver: fin.filter((b) => b.verified === true).length };
       const r = toRings(o.batches), k = JSON.stringify([r, facts]); if (k !== last) { last = k; rings = r; go(); } } catch {}
     };
     size(); tick(); setInterval(tick, 4000);

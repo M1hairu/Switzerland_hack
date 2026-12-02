@@ -80,9 +80,9 @@ transactions is in [`evidence/ONCHAIN.md`](../evidence/ONCHAIN.md).
 
 ## Short description (one line)
 
-A post-quantum payment rollup on QoreChain. Payments settle in public, and every invoice and
-Travel Rule record travels next to its payment, sealed with ML-KEM-1024. A watchtower anyone can run
-re-executes the rollup and proves fraud.
+A post-quantum payment rollup on QoreChain, built by two students in about 1.5 days. Payments settle
+in public; invoice and Travel Rule data ride next to each payment, sealed with ML-KEM-1024. A
+watchtower anyone can run re-executes the rollup and proves fraud.
 
 ## What it does
 
@@ -136,6 +136,9 @@ Live on testnet as `bergwacht-1`:
   transfer and an inbox post. The inbox post was tried on the shared rollup `setoff-1`.
 - **EVM settlement contract.** It checks the batch anchor's ML-DSA-87 signature with the
   `pqcVerify` precompile.
+- **Fast exit.** An LP pays before finality (hand cycle on `bergwacht-1`), and
+  `BergwachtExitVault` on Diana (`0x8049a4d8d44221b4f38dc20109fe723f479a6a15`) ran two automated
+  exits; hashes in [`evidence/ONCHAIN-fast-exits.md`](../evidence/ONCHAIN-fast-exits.md).
 - **Network board.** It re-executes every based `qledger-v1` rollup whose history the node still
   serves (up to 6,000 posts): 15 of 21 based rollups in the snapshot. Snapshot at
   height 11114149 (2026-12-01 23:22 UTC, `evidence/network-board.json`): 23 rollups listed, 14 with
@@ -165,7 +168,9 @@ the README.
     does not sign instructions; the signed form (one recipient) is covered by offline tests only.
   - ML-DSA-87 for batch anchors and every L1 transaction (hybrid with secp256k1).
   - All of it is listed in a CycloneDX 1.6 CBOM (`cbom.json`) that a test enforces.
-- **Built AI-native, with the process as code.**
+- **Built AI-native, with humans owning the architecture.** Agents wrote most of the files;
+  the team locked the protocol shape (public settlement + ML-KEM-sealed instructions, binding
+  rules, own-replay watchtower) and every judgement call. Details: [`AI_USAGE.md`](../AI_USAGE.md).
   - Every change is a GitHub issue, worked in its own git worktree.
   - A test is committed red first, then the code.
   - A fresh-context reviewer agent sees only the diff. A PR merges on its verdict and green CI.
@@ -184,7 +189,9 @@ the README.
   - Batches submitted by the escape hatch carry no PQC anchor.
   - The `attest` contract is permissionless.
   - The camt.054 export is not validated against the XSD.
-  - Some modules (ExitVault, instant exit) are tested offline only and not deployed.
+  - Instant-exit modules beyond the live Diana ExitVault path are tested offline; the bonded
+    exit pool has no published Diana deployment yet. Live ExitVault: `0x8049…6a15`, two exits in
+    [`evidence/ONCHAIN-fast-exits.md`](../evidence/ONCHAIN-fast-exits.md).
 
 ## Form checklist
 
