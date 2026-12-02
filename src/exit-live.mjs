@@ -40,3 +40,16 @@ export async function sweepOnChain({ chain, payout }) {
   const { txHash } = await chain.sweep(payout);
   return { action: "swept", txHash, repaidWei, toPayoutWei: bal - repaidWei };
 }
+
+/**
+ * What the unattended relayer does next, from what it can read. Fronting only while the batch is
+ * pending; once final, the ordinary exit is open and a front would only cost the fee.
+ */
+export function nextStep({ inBatch, attested, fronted, withdrawn, swept, batchFinal }) {
+  if (swept) return "done";
+  if (!inBatch) return "wait-for-batch";
+  if (batchFinal) return withdrawn ? "sweep" : "pay";
+  if (!attested) return "attest";
+  if (!fronted) return "front";
+  return "wait-for-finality";
+}

@@ -25,7 +25,7 @@ import { sealInstruction } from "../src/sealed.mjs";
 import { recipientsFromChain } from "../src/sealed.mjs";
 import { entriesBetween } from "../src/inbox.mjs";
 import { signExitClaim, attestationPosts, EVM_CHAIN_ID_DIANA } from "../src/instant-exit.mjs";
-import { relayOnChain, sweepOnChain } from "../src/exit-live.mjs";
+import { relayOnChain, sweepOnChain, nextStep } from "../src/exit-live.mjs";
 import { parseQor } from "../src/amount.mjs";
 
 const ROLLUP = process.env.BERGWACHT_ROLLUP ?? "bergwacht-1";
@@ -69,6 +69,17 @@ async function evmCall(fn, args, { gas = 4_000_000n, maxTxs = 2 } = {}) {
   const rc = await publicClient.waitForTransactionReceipt({ hash });
   if (rc.status !== "success") throw new Error(`${fn} reverted: ${hash}`);
   return { hash, rc, windowTx: h };
+}
+
+/** The batch (and withdrawal) that carries this run's exit, from our own replay; null before it is batched. */
+async function locate(s) {
+  const tip = await new Replayer(ROLLUP, { ours: new Set() }).sync();
+  let found = null;
+  for (const [bi, list] of Object.entries(tip.withdrawals)) {
+    const w = list.find((x) => x.recipient === s.exitQor && String(x.amount) === s.amountUqor);
+    if (w) found = { bi: Number(bi), w };
+  }
+  return { found, tip };
 }
 
 const cmds = {
@@ -122,7 +133,7 @@ const cmds = {
     const poster = loadAccount("ana").address;
     const res = await w.signAndBroadcast([postRollupDataMsg({ poster, rollupId: ROLLUP, data: post }), postRollupDataMsg({ poster, rollupId: ROLLUP, data: txBytes })], "auto");
     check(res, `ana withdraws ${amount} QOR on L2 to the vault exit address ${short(exitQor)} (sealed instruction + L2 tx)`);
-    save({ payout, exitAddress: exitAddr, exitQor, amountUqor: String(parseQor(amount)), requestTx: res.transactionHash, l2Nonce: String(nonce) });
+    save({ attestTx: null, frontTx: null, withdrawTx: null, sweepTx: null, batchIndex: null, replay: null, times: {}, payout, exitAddress: exitAddr, exitQor, amountUqor: String(parseQor(amount)), requestTx: res.transactionHash, l2Nonce: String(nonce) });
     stamp("requested");
     console.log("  next: node bin/bergwacht.mjs batch   (operator submits the batch), then attest");
   },
@@ -131,13 +142,7 @@ const cmds = {
   async attest() {
     const s = load();
     if (!s.exitQor) throw new Error("request first");
-    const rp = new Replayer(ROLLUP, { ours: new Set() });
-    const tip = await rp.sync();
-    let found;
-    for (const [bi, list] of Object.entries(tip.withdrawals)) {
-      const w = list.find((x) => x.recipient === s.exitQor && String(x.amount) === s.amountUqor);
-      if (w) found = { bi: Number(bi), w };
-    }
+    const { found, tip } = await locate(s);
     if (!found) throw new Error("no executed withdrawal to the exit address in any batch yet: run bergwacht batch first");
     const batch = await rest.getBatch(ROLLUP, found.bi);
     const ours = bytesToHex(tip.ledgerAt.get(found.bi).root());
@@ -163,7 +168,7 @@ const cmds = {
   async front() {
     const s = load();
     const { st, address, abi } = await vaultCtx();
-    if (s.batchIndex === undefined) throw new Error("attest first");
+    if (s.batchIndex == null) throw new Error("attest first");
     const batch = await rest.getBatch(ROLLUP, s.batchIndex);
     const head = (await rest.getInbox(ROLLUP)).headSequence;
     const entries = await entriesBetween(ROLLUP, 0, Number(head));
@@ -222,8 +227,8 @@ const cmds = {
     console.log(JSON.stringify(await sweepOnChain({ chain, payout: s.payout }), (k, v) => (typeof v === "bigint" ? String(v) : v), 1));
   },
 
-  // evidence/fastexit-live-diana.json: hashes, UTC timestamps, balances. No keys, no mnemonics.
-  async report() {
+  // evidence/exit-vault-live-diana.json: hashes, UTC timestamps, balances. No keys, no mnemonics.
+  async report(name = "exit-vault-live-diana.json") {
     const s = load();
     const { address, abi } = await vaultCtx();
     const rd = (functionName, args = []) => publicClient.readContract({ address, abi, functionName, args });
@@ -244,10 +249,38 @@ const cmds = {
       payoutPaidAtFrontWei: s.payoutDeltaAtFrontWei,
       final: { vaultBalanceWei: String(await publicClient.getBalance({ address })), totalOwedWei: String(await rd("totalOwed")), owedPayoutWei: String(await rd("owed", [s.payout])), exitAddressBalanceWei: String(await publicClient.getBalance({ address: s.exitAddress })) },
       replay: s.replay,
+      runTrace: s.runTrace,
     };
-    const f = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "evidence", "fastexit-live-diana.json");
+    const f = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "evidence", name);
     writeFileSync(f, JSON.stringify(out, null, 2) + "\n");
     console.log(`wrote ${f}`);
+  },
+
+  // The unattended relayer: one loop, no hand steps. The user's request and the operator's batch are
+  // other roles; everything after them (attest, front, pay, sweep) is decided by nextStep.
+  async run(intervalSec = "20", maxMin = "120") {
+    const t0 = Date.now();
+    const trace = [];
+    for (;;) {
+      const s = load();
+      const { found } = await locate(s);
+      let batchFinal = false, fronted = Boolean(s.frontTx);
+      if (found) {
+        batchFinal = isFinal((await rest.getBatch(ROLLUP, found.bi)).status);
+        const { address, abi } = await vaultCtx();
+        const id = await (await import("../src/exit-relayer.mjs")).exitIdOf(found.bi, (await rest.getBatch(ROLLUP, found.bi)).stateRoot, found.w.index);
+        fronted = fronted || (await publicClient.readContract({ address, abi, functionName: "fronted", args: [id] }));
+      }
+      const step = nextStep({ inBatch: Boolean(found), attested: Boolean(s.attestTx), fronted, withdrawn: Boolean(s.withdrawTx), swept: Boolean(s.sweepTx), batchFinal });
+      if (step !== "wait-for-batch" && step !== "wait-for-finality") { console.log(`[${new Date().toISOString()}] step: ${step}`); trace.push({ at: new Date().toISOString(), step }); save({ runTrace: trace }); }
+      if (step === "done") return;
+      if (step === "attest") await cmds.attest();
+      else if (step === "front") await cmds.front();
+      else if (step === "pay") { await cmds.pay(); await waitBlocks(2); }
+      else if (step === "sweep") await cmds.sweep();
+      if (Date.now() - t0 > Number(maxMin) * 60000) throw new Error("run: time limit");
+      await new Promise((r) => setTimeout(r, Number(intervalSec) * 1000));
+    }
   },
 
   async status() {
@@ -257,7 +290,7 @@ const cmds = {
     const out = {
       vault: address, vaultBalanceWei: String(await publicClient.getBalance({ address })), totalOwedWei: String(await rd("totalOwed")),
       ...(s.payout ? { owedPayoutWei: String(await rd("owed", [s.payout])), payoutBalanceWei: String(await publicClient.getBalance({ address: s.payout })), exitAddressBalanceWei: String(await publicClient.getBalance({ address: s.exitAddress })) } : {}),
-      ...(s.batchIndex !== undefined ? { batch: s.batchIndex, batchStatus: (await rest.getBatch(ROLLUP, s.batchIndex)).status } : {}),
+      ...(s.batchIndex != null ? { batch: s.batchIndex, batchStatus: (await rest.getBatch(ROLLUP, s.batchIndex)).status } : {}),
       state: s,
     };
     console.log(JSON.stringify(out, null, 1));
@@ -266,5 +299,5 @@ const cmds = {
 };
 
 const [cmd, ...args] = process.argv.slice(2);
-if (!cmds[cmd]) { console.log("usage: node scripts/fastexit-live.mjs deploy|fund|request|attest|front|pay|sweep|status"); process.exit(1); }
+if (!cmds[cmd]) { console.log("usage: node scripts/fastexit-live.mjs deploy|fund|request|attest|front|pay|sweep|run|report|status"); process.exit(1); }
 try { await cmds[cmd](...args); process.exit(0); } catch (e) { console.error(`error: ${e.message}`); process.exit(1); }
