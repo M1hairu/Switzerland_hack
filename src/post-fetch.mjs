@@ -66,10 +66,24 @@ function savePageCache(file, doc) {
 }
 
 /**
- * @param {{getPage:(page:number, limit:number)=>Promise<{txs:{hash:string}[], total:number}>, limit?:number, concurrency?:number, retries?:number, backoffMs?:number, onProgress?:(done:number,pages:number)=>void, pageCache?:{file:string}, deadline?:number}} o
- * @returns {Promise<{txs:object[], total:number, pages:number}>}
+ * Union page maps from two #291 page-cache docs (same total/limit). Used to combine IR630 + VPS shards.
+ * @returns {{ total:number, limit:number, pages:Record<string, object[]>, complete:boolean }}
  */
-export async function fetchAllPages({ getPage, limit = 100, concurrency = 6, retries = 6, backoffMs = 1000, onProgress, pageCache, deadline }) {
+export function mergePageCaches(a, b) {
+  if (!a || !b) throw new Error("mergePageCaches needs two cache docs");
+  if (a.total !== b.total || a.limit !== b.limit) throw new Error(`cache mismatch total/limit ${a.total}/${a.limit} vs ${b.total}/${b.limit}`);
+  const pages = { ...a.pages, ...b.pages };
+  const pageCount = Math.max(1, Math.ceil(a.total / a.limit));
+  let complete = true;
+  for (let p = 1; p <= pageCount; p++) if (!pages[String(p)]) { complete = false; break; }
+  return { total: a.total, limit: a.limit, pages, complete };
+}
+
+/**
+ * @param {{getPage:(page:number, limit:number)=>Promise<{txs:{hash:string}[], total:number}>, limit?:number, concurrency?:number, retries?:number, backoffMs?:number, onProgress?:(done:number,pages:number)=>void, pageCache?:{file:string}, deadline?:number, pageFrom?:number, pageTo?:number}} o
+ * @returns {Promise<{txs:object[], total:number, pages:number, partial?:boolean, have?:number}>}
+ */
+export async function fetchAllPages({ getPage, limit = 100, concurrency = 6, retries = 6, backoffMs = 1000, onProgress, pageCache, deadline, pageFrom, pageTo }) {
   const cacheFile = pageCache?.file;
   const budgetErr = () => new Error("run budget exhausted: inbox history scan unfinished");
   const withRetry = async (page) => {
@@ -101,20 +115,25 @@ export async function fetchAllPages({ getPage, limit = 100, concurrency = 6, ret
   if (!Number.isInteger(total) || total < 0) throw new Error("the node did not report a tx count");
 
   const pageCount = Math.max(1, Math.ceil(total / limit));
+  const from = pageFrom !== undefined ? Math.max(1, Number(pageFrom)) : 1;
+  const to = pageTo !== undefined ? Math.min(pageCount, Number(pageTo)) : pageCount;
+  if (from > to) throw new Error(`pageFrom ${from} > pageTo ${to}`);
+  const partial = pageFrom !== undefined || pageTo !== undefined;
   const missing = [];
-  for (let p = 1; p <= pageCount; p++) if (!pagesMap[String(p)]) missing.push(p);
+  for (let p = from; p <= to; p++) if (!pagesMap[String(p)]) missing.push(p);
+  // Always keep page 1 if we had to learn total and the caller's range skipped it — already stored above.
   savePageCache(cacheFile, { total, limit, pages: pagesMap });
 
   let next = 0;
-  let done = pageCount - missing.length;
-  onProgress?.(done, pageCount);
+  let done = (to - from + 1) - missing.length;
+  onProgress?.(done, to - from + 1);
   const worker = async () => {
     while (next < missing.length) {
       if (deadline !== undefined && Date.now() > deadline) throw budgetErr();
       const p = missing[next++];
       pagesMap[String(p)] = (await withRetry(p)).txs;
       savePageCache(cacheFile, { total, limit, pages: pagesMap });
-      onProgress?.(++done, pageCount);
+      onProgress?.(++done, to - from + 1);
     }
   };
   try {
@@ -122,6 +141,12 @@ export async function fetchAllPages({ getPage, limit = 100, concurrency = 6, ret
   } catch (e) {
     savePageCache(cacheFile, { total, limit, pages: pagesMap });
     throw e;
+  }
+
+  const have = Object.keys(pagesMap).length;
+  if (partial) {
+    savePageCache(cacheFile, { total, limit, pages: pagesMap });
+    return { txs: [], total, pages: pageCount, partial: true, have };
   }
 
   const byHash = new Map();

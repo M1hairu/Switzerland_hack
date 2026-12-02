@@ -108,3 +108,22 @@ test("#291: interrupted page fetch resumes from disk and only re-reads the rest"
   await fetchAllPages({ getPage: m3.getPage, limit: 10, concurrency: 1, backoffMs: 0, pageCache: cache });
   assert.equal([...m3.calls.keys()].length, 0, "complete cache: no RPC");
 });
+
+import { mergePageCaches, fetchAllPages as fetchPages } from "../src/post-fetch.mjs";
+
+test("#291: pageFrom-pageTo only fills that range; mergePageCaches unions", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "bw-shard-"));
+  const cache = { file: path.join(dir, "p.json") };
+  const m = mk(95);
+  await fetchAllPages({ getPage: m.getPage, limit: 10, concurrency: 2, backoffMs: 0, pageCache: cache, pageFrom: 1, pageTo: 4 });
+  const partial = JSON.parse(readFileSync(cache.file, "utf8"));
+  assert.deepEqual(Object.keys(partial.pages).map(Number).sort((a,b)=>a-b), [1,2,3,4]);
+  const m2 = mk(95);
+  const cacheB = { file: path.join(dir, "b.json") };
+  await fetchAllPages({ getPage: m2.getPage, limit: 10, concurrency: 2, backoffMs: 0, pageCache: cacheB, pageFrom: 5, pageTo: 10 });
+  const b = JSON.parse(readFileSync(cacheB.file, "utf8"));
+  // page 1 is always fetched to learn total
+  const merged = mergePageCaches(partial, b);
+  assert.equal(merged.complete, true);
+  assert.equal(Object.keys(merged.pages).length, 10);
+});
