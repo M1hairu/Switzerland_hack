@@ -14,10 +14,10 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   QledgerLedger, qledgerKeypairFromSeed, signQledgerTx, encodeQledgerTx, encodeQledgerDeposit,
   executeQledger, qledgerAccumulate, inboxRangeHash, generatePqcKeypair, pqcSign, anchorSignBytesV2,
-  bytesToHex, EMPTY_INBOX_ACC,
+  bytesToHex, hexToBytes, EMPTY_INBOX_ACC, RestClient,
 } from "@qorechain/rdk";
 import {
-  buildProofBundle, verifyProofBundle, PROOF_CHECKS, PART_NAMES, BUNDLE_TYPE,
+  buildProofBundle, verifyProofBundle, checkBundleOnChain, PROOF_CHECKS, CHAIN_CHECKS, PART_NAMES, BUNDLE_TYPE,
 } from "../src/proof-bundle.mjs";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -252,18 +252,19 @@ test("after the first failed check, nothing later is reported as passed", () => 
 
 const webBundle = () => import(pathToFileURL(path.join(ROOT, "web/verify/verify.js")).href);
 
-test("browser bundle: recognises a proof bundle and checks it offline, with no chain reads", async () => {
+test("browser bundle: chain unreachable -> offline checks pass, chain NOT CHECKED, never a plain VALID", async () => {
   const { verifyFile, kindOf } = await webBundle();
   const b = JSON.parse(JSON.stringify(honest()));
   assert.equal(kindOf(b), "bundle");
   let fetched = 0;
-  const got = await verifyFile(b, { fetch: async () => { fetched++; throw new Error("no network in this test"); } });
+  const got = await verifyFile(b, { mode: "direct", fetch: async () => { fetched++; throw new Error("no network in this test"); } });
   assert.equal(got.kind, "bundle");
-  assert.equal(got.valid, true, got.reason);
-  assert.equal(fetched, 0);
-  assert.deepEqual(got.reads, []);
-  assert.deepEqual(got.rows.map((r) => r.key), PROOF_CHECKS.map(([k]) => k));
-  assert.ok(got.rows.every((r) => r.status === "valid"));
+  assert.equal(got.valid, false, "not VALID without the chain");
+  assert.equal(got.verdict, "offline-only");
+  assert.ok(fetched > 0, "it tried the chain");
+  assert.match(got.reason, /chain NOT CHECKED/);
+  assert.deepEqual(got.rows.map((r) => r.key), [...PROOF_CHECKS, ...CHAIN_CHECKS].map(([k]) => k));
+  for (const r of got.rows) assert.equal(r.status, PROOF_CHECKS.some(([k]) => k === r.key) ? "valid" : "not-checked", r.key);
 });
 
 test("browser bundle: the page's one-bit flip of a bundle gives NOT VALID at the part hash", async () => {
@@ -326,4 +327,166 @@ test("build takes the inbox accumulator as bytes too (the empty inbox before pos
   const asBytes = buildProofBundle({ ...f, accFrom: Uint8Array.from(Buffer.from(f.accFrom, "hex")) });
   assert.equal(JSON.parse(asBytes.parts["inputs.json"]).accFrom, f.accFrom);
   assert.equal(verifyProofBundle(asBytes).valid, true);
+});
+
+// --- #216 rework: the anchor signs only the new state root; the rest of the claim is bound only by
+// comparing it with the chain's batch record, and the bundled key with the chain's creator key ---
+
+const CHAIN = JSON.parse(readFileSync(path.join(ROOT, "test/fixtures/proof-bundle/chain.json"), "utf8"));
+
+/** A fetch that answers from the recorded testnet responses (read-only GETs, recorded once). */
+function recordedFetch(overrides = {}) {
+  const calls = [];
+  const f = async (url) => {
+    const p = String(url).replace(/^https?:\/\/[^/]+/, "");
+    calls.push(p);
+    const r = overrides[p] ?? CHAIN.responses[p];
+    if (!r) return new Response(JSON.stringify({ code: 5, message: "not found" }), { status: 404 });
+    return new Response(JSON.stringify(r.body), { status: r.status, headers: { "content-type": "application/json" } });
+  };
+  f.calls = calls;
+  return f;
+}
+const recordedRest = (overrides) => new RestClient(CHAIN.rest, { fetch: recordedFetch(overrides) });
+
+/** The chain's view of a bundle's own claim, as RestClient maps it (for the fixture rollup). */
+function mockRest(b, { claim = {}, publicKey, fail } = {}) {
+  const c = { ...JSON.parse(b.parts["batch.json"]), ...claim };
+  const a = JSON.parse(b.parts["anchor.json"]);
+  const reject = async () => { throw new TypeError("fetch failed"); };
+  return {
+    getBatch: fail ? reject : async (id, i) => ({ rollupId: id, batchIndex: i, ...c }),
+    getRollup: fail ? reject : async (id) => ({ rollupId: id, creator: a.receipt.creator, layerId: a.receipt.layerId }),
+    getPqcAccount: fail ? reject : async (addr) => ({ address: addr, publicKey: publicKey ?? a.creatorPublicKey }),
+  };
+}
+
+/**
+ * The reviewer's forgery: genuine receipt and key, pre-state := the real post-batch state, zero
+ * posts, prevStateRoot = stateRoot, no withdrawals. Self-consistent, so every offline check passes.
+ */
+function emptyHistoryForgery(b) {
+  const f = clone(b);
+  const claim = JSON.parse(f.parts["batch.json"]);
+  const inputs = JSON.parse(f.parts["inputs.json"]);
+  const env = { chainId: f.chainId, rollupId: f.rollupId };
+  const ledger = new QledgerLedger();
+  for (const a of JSON.parse(f.parts["pre-state.json"]).accounts) ledger.set(hexToBytes(a.id), BigInt(a.balance), BigInt(a.nonce));
+  executeQledger(env, ledger, inputs.entries.map((e) => ({ seq: e.seq, height: BigInt(e.height), poster: e.poster, payload: hexToBytes(e.payload) })));
+  const acc = inputs.accFrom;
+  const at = BigInt(claim.inboxEnd);
+  const forged = {
+    ...claim, inboxStart: claim.inboxEnd, prevStateRoot: claim.stateRoot, withdrawalsRoot: "",
+    dataHash: bytesToHex(inboxRangeHash({ ...env, from: at, to: at, accFrom: acc, accTo: acc })),
+  };
+  f.parts["batch.json"] = JSON.stringify(forged);
+  f.parts["pre-state.json"] = JSON.stringify({ accounts: ledger.accounts().map((a) => ({ id: bytesToHex(a.id), balance: String(a.balance), nonce: String(a.nonce) })) });
+  f.parts["inputs.json"] = JSON.stringify({ accFrom: acc, entries: [] });
+  f.roots = { prevStateRoot: forged.prevStateRoot, stateRoot: forged.stateRoot, withdrawalsRoot: "" };
+  for (const m of f.manifest) { m.sha256 = sha(f.parts[m.path]); m.bytes = Buffer.byteLength(f.parts[m.path]); }
+  return f;
+}
+
+const realBundle = (n) => JSON.parse(readFileSync(path.join(ROOT, "evidence", `proof-bundle-bergwacht-1-batch${n}.json`), "utf8"));
+
+test("forgery: genuine key, empty history, prevStateRoot = stateRoot passes OFFLINE (the residual is real)", () => {
+  for (const b of [honest(), realBundle(0), realBundle(8)]) {
+    const f = emptyHistoryForgery(b);
+    const v = verifyProofBundle(f);
+    assert.equal(v.valid, true, `offline cannot see it: ${v.reason}`);
+    assert.equal(v.reexec.withdrawals, 0);
+  }
+});
+
+test("forgery: the chain-claim check refuses it (mocked chain, fixture batch)", async () => {
+  const b = honest();
+  const f = emptyHistoryForgery(b);
+  const c = await checkBundleOnChain(f, mockRest(b), { chainId: f.chainId });
+  assert.equal(c.unreachable, undefined);
+  assert.equal(c.checks.chainClaim, false);
+  assert.match(c.reason, /prevStateRoot|inbox/);
+  assert.equal(c.checks.chainKey, true, "the key is genuine: only the claim comparison catches it");
+});
+
+test("forgery on the real batches 0 (erases its 2 withdrawals) and 8: refused against the recorded chain", async () => {
+  for (const n of [0, 8]) {
+    const f = emptyHistoryForgery(realBundle(n));
+    const c = await checkBundleOnChain(f, recordedRest(), { chainId: "qorechain-diana" });
+    assert.equal(c.checks.chainClaim, false, `batch ${n}`);
+    assert.equal(c.checks.chainKey, true, `batch ${n}`);
+  }
+});
+
+test("chain checks: the honest real bundles equal the recorded chain record and creator key", async () => {
+  for (const n of [0, 8]) {
+    const c = await checkBundleOnChain(realBundle(n), recordedRest(), { chainId: "qorechain-diana" });
+    assert.deepEqual(c.checks, { chainClaim: true, chainKey: true }, `batch ${n}: ${c.reason}`);
+  }
+});
+
+test("chain checks: each claim field, a non-final batch, another chain or another key is refused", async () => {
+  const b = honest();
+  const ok = await checkBundleOnChain(b, mockRest(b), { chainId: b.chainId });
+  assert.deepEqual(ok.checks, { chainClaim: true, chainKey: true }, ok.reason);
+  const c = JSON.parse(b.parts["batch.json"]);
+  for (const [field, value] of [
+    ["prevStateRoot", flipLast(c.prevStateRoot)], ["stateRoot", flipLast(c.stateRoot)],
+    ["withdrawalsRoot", flipLast(c.withdrawalsRoot)], ["dataHash", flipLast(c.dataHash)],
+    ["inboxStart", c.inboxStart + 1], ["inboxEnd", c.inboxEnd + 1], ["status", "submitted"],
+    ["withdrawalsRootReduced", true],
+  ]) {
+    const r = await checkBundleOnChain(b, mockRest(b, { claim: { [field]: value } }), { chainId: b.chainId });
+    assert.equal(r.checks.chainClaim, false, field);
+  }
+  const other = await checkBundleOnChain(b, mockRest(b), { chainId: "qorechain-other" });
+  assert.equal(other.checks.chainClaim, false);
+  const key = await checkBundleOnChain(b, mockRest(b, { publicKey: bytesToHex(generatePqcKeypair(seed(6)).publicKey) }), { chainId: b.chainId });
+  assert.equal(key.checks.chainKey, false);
+  assert.match(key.reason, /key/);
+});
+
+test("chain checks: an unreachable chain is 'not checked', a missing batch is refused", async () => {
+  const b = honest();
+  const down = await checkBundleOnChain(b, mockRest(b, { fail: true }), { chainId: b.chainId });
+  assert.equal(down.unreachable, true);
+  assert.deepEqual(down.checks, {});
+  // a batch the chain does not have (404 from the node): refused, not "not checked"
+  const gone = await checkBundleOnChain(realBundle(8), recordedRest({ "/qorechain/rdk/v1/batch/bergwacht-1/8": { status: 404, body: { code: 5, message: "batch not found" } } }), { chainId: "qorechain-diana" });
+  assert.equal(gone.unreachable, undefined);
+  assert.equal(gone.checks.chainClaim, false);
+  assert.match(gone.reason, /no batch|not found/i);
+});
+
+test("browser bundle: a real bundle against the recorded chain is VALID with the two chain rows", async () => {
+  const { verifyFile } = await webBundle();
+  const fetch = recordedFetch();
+  const got = await verifyFile(realBundle(8), { fetch, mode: "direct" });
+  assert.equal(got.valid, true, got.reason);
+  assert.equal(got.verdict, "valid");
+  assert.deepEqual(got.rows.map((r) => r.key), [...PROOF_CHECKS, ...CHAIN_CHECKS].map(([k]) => k));
+  assert.ok(got.rows.every((r) => r.status === "valid"));
+  assert.ok(fetch.calls.includes("/qorechain/rdk/v1/batch/bergwacht-1/8"));
+  assert.ok(fetch.calls.some((p) => p.startsWith("/qorechain/pqc/v1/account/")));
+  assert.ok(got.reads.length >= 3);
+});
+
+test("browser bundle: the empty-history forgery is NOT VALID at the chain claim", async () => {
+  const { verifyFile } = await webBundle();
+  const got = await verifyFile(emptyHistoryForgery(realBundle(0)), { fetch: recordedFetch(), mode: "direct" });
+  assert.equal(got.valid, false);
+  assert.equal(got.verdict, "not-valid");
+  assert.equal(got.rows.find((r) => r.key === "reexec").status, "valid");
+  assert.equal(got.rows.find((r) => r.key === "chainClaim").status, "not-valid");
+});
+
+test("inputs: posts labelled with the wrong inbox sequence are refused (the accumulator does not hash the label)", () => {
+  const v = rehashed((p) => { for (const e of p["inputs.json"].entries) e.seq += 1; });
+  assert.equal(failedAt(v), "inputsCommit");
+  assert.match(v.reason, /sequence/);
+});
+
+test("root chain: an anchor receipt for another chain id is refused", () => {
+  const v = rehashed((p) => { p["anchor.json"].receipt.chainId = "qorechain-other"; });
+  assert.equal(failedAt(v), "rootChain");
+  assert.match(v.reason, /chain/);
 });

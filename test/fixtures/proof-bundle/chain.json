@@ -1,0 +1,101 @@
+{
+ "recordedAt": "2026-12-02T11:00:49.164Z",
+ "rest": "https://api-testnet.qore.host",
+ "responses": {
+  "/qorechain/rdk/v1/rollup/bergwacht-1": {
+   "status": 200,
+   "body": {
+    "rollup": {
+     "rollup_id": "bergwacht-1",
+     "creator": "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx",
+     "profile": "nft",
+     "settlement_mode": "optimistic",
+     "da_backend": "native",
+     "block_time_ms": "2000",
+     "max_tx_per_block": "5000",
+     "vm_type": "cosmwasm",
+     "status": "active",
+     "stake_amount": "10000000000",
+     "layer_id": "bergwacht-1",
+     "created_height": "11106443",
+     "escrow_balance": "9900000000",
+     "challenge_window_sec": "3600",
+     "challenge_bond": "1000000000",
+     "proof_system": "fraud",
+     "has_verification_key": false,
+     "sequencing": "based",
+     "execution_vm": "qledger-v1",
+     "privacy": "",
+     "members": [],
+     "members_epoch": "0",
+     "deposit_pool": "8450000"
+    }
+   }
+  },
+  "/qorechain/pqc/v1/account/qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx": {
+   "status": 200,
+   "body": {
+    "found": true,
+    "account": {
+     "address": "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx",
+     "public_key": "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",
+     "algorithm_id": 1,
+     "algorithm_name": "dilithium5",
+     "ecdsa_pubkey": "Aoe1DL7w5Tocb0vGJOcDXyZVjXSlkJ2B1iLuqlPtNj53",
+     "key_type": "hybrid",
+     "created_at_height": "11104509",
+     "migration_public_key": null,
+     "migration_algorithm_id": 0,
+     "classical_key_source": "stored",
+     "possession_proven": true
+    }
+   }
+  },
+  "/qorechain/rdk/v1/batch/bergwacht-1/0": {
+   "status": 200,
+   "body": {
+    "batch": {
+     "rollup_id": "bergwacht-1",
+     "batch_index": "0",
+     "state_root": "b9697ddeacbb70a289aecf00f4bea2914c6a3164b792baef2f74c90d78742afc",
+     "prev_state_root": "ff51bb4bc870040363b3db566d324c5b4aba906fd0c0511ba6131b4f2a3b4536",
+     "tx_count": "10",
+     "data_hash": "a75d777207c5533c43391d9352b141b3af16122228494a37908e6b19c07166d1",
+     "proof_type": "fraud",
+     "status": "finalized",
+     "submitted_at": "11106528",
+     "finalized_at": "11109000",
+     "withdrawals_root": "31490e021c02bb51cd826f24c988175ebd168af5402fd64fced2a0cbf0648e9c",
+     "submitted_time": "1796156177",
+     "withdrawals_bound": true,
+     "inbox_start": "0",
+     "inbox_end": "10",
+     "withdrawals_root_reduced": false
+    }
+   }
+  },
+  "/qorechain/rdk/v1/batch/bergwacht-1/8": {
+   "status": 200,
+   "body": {
+    "batch": {
+     "rollup_id": "bergwacht-1",
+     "batch_index": "8",
+     "state_root": "4bf6288243e2764b91d025199c6300a540fec4ddb2cf3b1a676a48201923849b",
+     "prev_state_root": "4c769058fedfd8a750775b25673acc7e92eeee90b37686656ebfea555cb9f4b6",
+     "tx_count": "2",
+     "data_hash": "1c96841bf1dca3cabb2aa4c2857e93c2af7bcf95bbcef9dadbe7e2ade4881450",
+     "proof_type": "fraud",
+     "status": "finalized",
+     "submitted_at": "11140147",
+     "finalized_at": "11142609",
+     "withdrawals_root": "",
+     "submitted_time": "1796205244",
+     "withdrawals_bound": true,
+     "inbox_start": "29",
+     "inbox_end": "31",
+     "withdrawals_root_reduced": false
+    }
+   }
+  }
+ }
+}
