@@ -1,0 +1,17 @@
+[Unit]
+Description=Bergwacht network board: re-execute every based rollup on the testnet (~9 min)
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/apps/bergwacht
+# Its own key-less directory: the per-rollup replay snapshots it keeps never race the dashboard's.
+Environment=NODE_ENV=production BERGWACHT_DIR=%h/.local/share/bergwacht-site/board
+# Node sizes its heap from the cgroup limit (~half of MemoryMax), too small for the first download
+# of a 3–4k-post inbox; later runs only fetch new blocks. The cgroup cap and the OOM score keep a
+# runaway board from touching anything else on this shared host: it is the first to be killed.
+Environment=NODE_OPTIONS=--max-old-space-size=1280
+ExecStart=/usr/bin/bash %h/apps/bergwacht/deploy/vps/board.sh
+TimeoutStartSec=28min
+Nice=10
+MemoryMax=1600M
+OOMScoreAdjust=1000

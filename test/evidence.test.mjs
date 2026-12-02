@@ -70,3 +70,13 @@ test("a tx row without a chain time is marked (logged); resolved and hash-less r
   assert.match(win, /^\| 2026-12-01 20:51 \(logged\) \|/);
   for (const r of rows.filter((r) => r !== win)) assert.doesNotMatch(r, /\(logged\)/);
 });
+
+test("an EVM row prints the full hash and says there is no EVM explorer (no invented link)", () => {
+  const md = evidenceRows(evs, chain).join("\n");
+  for (const h of [DEPLOY, ATTEST]) {
+    assert.ok(md.includes(h), "full 66-char hash present");
+    assert.ok(!md.includes(`${h.slice(0, 18)}…`), "no truncation");
+    assert.ok(!md.includes(`](https://explore.qore.network/qorechain-diana/tx/${h}`), "no native-explorer link for an EVM hash");
+  }
+  assert.match(md, /no EVM explorer/i);
+});
