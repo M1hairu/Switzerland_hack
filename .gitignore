@@ -4,7 +4,8 @@ node_modules
 keys/
 *.mnemonic
 .DS_Store
-media/out/
+media/out/*
+!media/out/bergwacht-demo-draft.mp4
 
 # per-issue worktrees and hook state
 .claude/worktrees/
