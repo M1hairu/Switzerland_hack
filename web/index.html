@@ -192,7 +192,13 @@
   .fig .k { font-size: 18px; margin-top: 14px; }
   .reg { font-size: 17px; gap: 10px 22px; } .reg b { font-size: 15px; }
   .legend { font-size: 16px; line-height: 1.6; border-top: 0; padding-top: 0; margin-top: 18px; max-width: 60em; }
-  .cipher { display: none; }
+  .cipher { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; opacity: .85; }
+  .audoff { max-width: 62em; }
+  .audoff p { margin: 0 0 18px; font-size: 19px; line-height: 1.55; color: var(--parchment-dim); }
+  .audoff p b { color: var(--parchment); }
+  .audoff figure { margin: 6px 0 22px; border: 1px solid var(--hair); }
+  .audoff img { display: block; width: 100%; height: auto; }
+  .audoff figcaption { padding: 10px 14px; font-size: 15px; color: var(--silver); border-top: 1px solid var(--hair); }
   .row { grid-template-columns: 64px 150px 1fr; gap: 20px; padding: 18px 0; }
   .tag { font-size: 18px; } .who { font-size: 14.5px; } .seq { font-size: 14px; }
   .err { border: 0; background: none; padding: 0; color: var(--silver); font: 400 16px/1.4 var(--text); }
@@ -412,8 +418,18 @@ function inboxRow(r) {
   return `<div class="row"><div class="seq">#${r.seq}</div><div><span class="tag ${r.type}">${r.type === "l2" ? "L2 tx" : r.type}</span><div class="who">${r.settled ? "in a batch" : "pending"} · ${esc(r.posterRole ?? short(r.poster, 6, 4))}</div></div><div>${body}</div></div>`;
 }
 
+// #245: on the public site the auditor view is refused (403): say why, show the real view as recorded on
+// the auditor's machine, and let the visitor open one payment themselves with its public disclosure ticket
+const AUDITOR_OFF = `<div class="audoff">
+  <p><b>The auditor view opens each payment with the auditor's ML-KEM-1024 key, and that key never leaves the auditor's machine.</b>
+    This public site holds no key, so here the instructions stay sealed for everyone, us included.</p>
+  <figure><img src="auditor-view.jpg" alt="The same inbox in the auditor view: post #23 opens to RF18539007547034, ana to ben, 0.03 QOR, the memo, reconciled with the L2 transaction" loading="lazy">
+    <figcaption>The same inbox in the auditor view, recorded on the auditor's machine on 2 Dec 2026.</figcaption></figure>
+  <p>Open one payment yourself: <a href="/verify.html?file=ticket-bergwacht-1-23.json">check the disclosure ticket for post #23 in your browser</a>. It opens that payment and nothing else.</p>
+</div>`;
 async function loadInbox() {
   const d = await (await fetch(`/api/inbox?view=${view}`)).json();
+  if (d.error && view === "auditor") { if (!$("inbox").querySelector(".audoff")) $("inbox").innerHTML = AUDITOR_OFF; return; } // the public site holds no key (#245)
   if (d.error) throw new Error(d.error);
   $("inbox").innerHTML = (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
     + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : "");
