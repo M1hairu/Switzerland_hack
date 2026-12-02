@@ -272,6 +272,13 @@ bw board --only bergwacht-1 --batch 3      # reproduce one batch of that count (
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 
+Keep the same `BERGWACHT_DIR` when you restart `bw watch`. It loads
+`replay-<rollup>.json` and re-checks batches after the saved final batch.
+Watch alerts go to the terminal or service journal and to `events.jsonl`
+in that directory. The event kinds are `batch-delay`, `fraud-detected`
+and `solvency-breach`. The delay limit is 120 blocks by default.
+Set `--takeover <blocks>` to change that limit and enable takeover.
+
 Run a second watchtower from a separate cache directory to monitor batch roots and solvency without
 wallet keys. Add `--once` for a single poll that exits with status 1 if batch replay fails or finds a
 root mismatch in a batch still on chain.
@@ -319,6 +326,16 @@ What a bank or a VASP needs next to a payment, carried in the sealed instruction
   may not be ours), prints `TR INVALID: …` for a record that fails, flags one whose originator
   wallet is not the wallet that signed the post, and replaces control characters in any sealed
   text before printing it.
+- **Invoice reconciliation** — `bw audit --invoice RF73INV20260042 ben 0.75` checks one invoice
+  on the selected rollup using the auditor's keys. Supply a valid RF, the recipient (`ana`,
+  `ben`, or a 64-digit hex L2 account ID), and the invoice total in QOR. The command replays
+  the full inbox and matches the normalized RF and the actual L2 recipient. Each distinct
+  executed transfer from another account can pay an installment, even when two installments
+  have the same amount.
+  A repost of the same signed L2 transaction is shown as a duplicate when the original matches
+  the invoice. The repost adds zero. The report shows the final total, pending total and balance
+  due in integer uQOR. The invoice closes when transfers in their own final covering batches
+  meet the total. Any excess is shown as overpaid.
 - **ISO 20022 camt.054** — `bw audit --iso20022` writes the reconciled payments as a
   `BkToCstmrDbtCdtNtfctn` (camt.054.001.08 element names), one `Ntfctn` per user account: `Ntry`
   with `Amt Ccy="QOR"`, `CdtDbtInd` from that account's side, `Sts` BOOK (final) or PDNG,
