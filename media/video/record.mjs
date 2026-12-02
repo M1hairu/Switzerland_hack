@@ -102,6 +102,7 @@ function rig(page) {
   // scroll the window (sel = null) or an element to `top`, eased, in `ms`
   const scroll = (top, ms = 1400, sel = null) => page.evaluate(({ top, ms, sel }) => new Promise((res) => {
     const el = sel ? document.querySelector(sel) : document.scrollingElement;
+    if (top === "max") top = el.scrollHeight - el.clientHeight;
     const from = el.scrollTop, t0 = performance.now();
     const e = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
     const step = (now) => { const k = Math.min(1, (now - t0) / ms); el.scrollTop = from + (top - from) * e(k); k < 1 ? requestAnimationFrame(step) : res(); };
@@ -167,7 +168,7 @@ const RECIPES = {
   ]),
   "term-settle": term("check-settlement · read-only, 2 Dec 2026", [{
     note: "media/video/live/check-settlement.txt · no key, no transaction",
-    cmd: "bergwacht check-settlement bergwacht-1 0", out: capture("media/video/live/check-settlement.txt"), cps: 22, lineMs: 380, before: 250,
+    cmd: "bergwacht check-settlement bergwacht-1 0", out: capture("media/video/live/check-settlement.txt"), cps: 26, lineMs: 300, noteWait: 200, before: 200, think: 300,
   }]),
   "term-qday": term("qday · testnet run", [{
     note: "media/captures/05-qday.txt",
@@ -214,33 +215,39 @@ const RECIPES = {
     await at(7.3); await r.glide("#inbox >> text=cheese order, Travel Rule demo", 1600, { fx: 0.8 });
   }),
 
+  // rows are newest first; a rejected root sits under the finalized batch of the same index
   "web-batches": (take) => record(take, WEB, async (p) => {
     await p.goto(LIVE + "/", { waitUntil: "networkidle" });
     await p.waitForSelector("#batches tr td");
+    await p.waitForSelector("#events .ev");
     const r = rig(p); p.r = r;
     await r.scroll(await r.docTop("section.batches", 19), 1);
     await r.park(1300, 225);
   }, async (p, at) => {
     const r = p.r;
-    await at(0.2); await r.glide("#batches tr:nth-child(1) td:nth-child(2)", 1100, { fx: 0.35 });
-    await at(1.5); await r.glide("#batches tr:last-child td:nth-child(2)", 3600, { fx: 0.35 });
+    const rej = (n) => `#batches tr:has(td:text-is("${n}")):has-text("rejected") td:nth-child(2)`;
+    await at(0.2); await r.glide(rej(5), 1300, { fx: 0.3 });
+    await at(1.9); await r.glide(rej(2), 1200, { fx: 0.3 });
+    await at(3.2); await r.scroll("max", 1200, "section.batches .scroll");
+    await at(4.5); await r.glide(rej(1), 900, { fx: 0.3 });
+    await at(5.6); await r.scroll(await r.docTop("section.events", 19), 1500);
+    await at(7.2); await r.glide("#events .ev >> nth=0", 1600, { fx: 0.55, fy: 0.3 });
   }),
 
   "web-watchlog": (take) => record(take, WEB, async (p) => {
-    await p.goto(LOCAL + "/", { waitUntil: "networkidle" });
+    await p.goto(LIVE + "/", { waitUntil: "networkidle" });
     await p.waitForSelector("#batches tr td");
-    await p.waitForSelector("#events .ev");
+    await p.waitForSelector("#parties tr td");
     const r = rig(p); p.r = r;
     await r.scroll(await r.docTop("section.batches", 19), 1);
     await r.park(1420, 260);
   }, async (p, at) => {
     const r = p.r;
-    // rows are newest first: batch 7, 6, 5, 4, 3 → hover 7, 6, 4, 3 (the watcher's batches)
-    for (const [t, row] of [[0.2, 1], [1.1, 2], [2.0, 4], [2.9, 5]]) {
-      await at(t); await r.glide(`#batches tr:nth-child(${row}) td:nth-child(2)`, 750, { fx: 0.35 });
-    }
-    await at(3.9); await r.scroll(await r.docTop("section.events", 19), 1500);
-    await at(5.5); await r.glide("#events .ev:has-text('batch 3') >> nth=0", 1200, { fx: 0.4 });
+    // batches 7, 6, 4, 3: submitted by the watcher, unanchored, finalized
+    const fin = (n) => `#batches tr:has(td:text-is("${n}")):has-text("finalized") td:nth-child(2)`;
+    for (const [t, n] of [[0.2, 7], [1.0, 6], [1.8, 4], [2.6, 3]]) { await at(t); await r.glide(fin(n), 700, { fx: 0.45 }); }
+    await at(3.6); await r.scroll("max", 1500);
+    await at(5.0); await r.glide("#parties tr:has-text('watcher') td:last-child", 1200, { fx: 0.45 });
   }),
 
   "web-ticket": (take) => record(take, WEB, async (p) => {
@@ -293,8 +300,9 @@ const RECIPES = {
     await at(1.9); await p.mouse.down(); await p.mouse.up();
     await p.waitForSelector("#board tr td");
     await at(3.0); await r.glide("#board tr:has-text('bergwacht-1') td:last-child", 1400, { fx: 0.15 });
-    await at(4.8); await r.scroll(await r.docTop("#board", -112), 2600);
-    await at(7.6); await r.glide("#board tr:nth-child(8) td:last-child", 1800, { fx: 0.15 });
+    await at(4.6); await r.scroll(await r.docTop("section.board", 19), 1500);
+    await at(6.2); await r.scroll(240, 2000, "section.board .scroll");
+    await at(8.3); await r.glide("#board tr:nth-child(9) td:last-child", 1400, { fx: 0.15 });
   }),
 };
 

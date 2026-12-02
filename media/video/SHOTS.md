@@ -21,7 +21,7 @@ caption length (≤ 12 words) and that every file named here exists.
 | 04b | 10 | web-auditor | 03 · Auditor view · dashboard run locally with the auditor's key | `BERGWACHT_ROLLUP=bergwacht-1 PORT=8795 node src/server.mjs` → http://127.0.0.1:8795, Public view → Auditor view, row #23 | The auditor's own machine opens the same payment: reference, amount, memo. |
 | 05a | 9 | card-fraud | 04 · Fraud on the live testnet · `evidence/ONCHAIN.md` | card `media/video/card.html` (`#fraud`), the fixed wording of the claim | — |
 | 05b | 10 | term-fraud | 04 · Fraud · CLI output from the testnet run | `bergwacht cheat` → `media/captures/22-cheat.txt`; `bergwacht cheat` → `media/captures/24-cheat5.txt`; `bergwacht watch` → `media/captures/23-race.txt` | Batches published with a wrong root, then proved wrong by another watchtower. |
-| 05c | 6 | web-batches | 04 · Fraud · live site | https://bergwacht.5-129-231-165.sslip.io settlement batches table | Every batch re-executed by our own replay; three wrong roots rejected. |
+| 05c | 9 | web-batches | 04 · Fraud · live site | https://bergwacht.5-129-231-165.sslip.io settlement batches (rejected roots of batches 5, 2, 1) + watchtower log | Every batch re-executed by our own replay; three wrong roots rejected. |
 | 06a | 8 | web-ticket | 05 · Disclosure · live /verify.html | https://bergwacht.5-129-231-165.sslip.io/verify.html → `evidence/ticket-bergwacht-1-23.json` | The regulator gets one payment. No key is handed over. |
 | 06b | 7 | web-ticket | 05 · Disclosure · live /verify.html | same take, the six checks and the disclosed payment | Six checks against QoreChain, in the browser: VALID. |
 | 06c | 7 | web-ticket | 05 · Disclosure · live /verify.html | same take, "Flip one bit and re-check" | Flip one bit of the ticket: NOT VALID. |
@@ -29,11 +29,12 @@ caption length (≤ 12 words) and that every file named here exists.
 | 07b | 6 | term-settle | 06 · Settlement · read-only, run 2 Dec 2026 | `bergwacht check-settlement bergwacht-1 0` → `media/video/live/check-settlement.txt` | The EVM contract checks the anchor with pqcVerify; a one-bit forgery reverts. |
 | 08 | 10 | term-qday | 07 · Q-Day · CLI output from the testnet run | `bergwacht qday` → `media/captures/05-qday.txt` | A stolen secp256k1 key moves nothing: classical-only transactions are refused. |
 | 09a | 8 | term-escape | 08 · The watch batches too · CLI output | `bergwacht watch` → `media/captures/28-escape-live.txt` | The watcher account submitted batches 3, 4, 6 and 7 itself — |
-| 09b | 7 | web-watchlog | 08 · The watch batches too · dashboard, same chain | http://127.0.0.1:8795 (local, same chain) batches table + watchtower log | — all final. |
+| 09b | 4 | web-watchlog | 08 · The watch batches too · live site | https://bergwacht.5-129-231-165.sslip.io batches 7, 6, 4, 3 (unanchored, finalized) | — all final. |
+| 09c | 3 | web-watchlog | 08 · The watch batches too · live site | same take: Parties, watcher "submitted batches without the creator's anchor: 3, 4, 6, 7" (no caption: the row is the caption) | — |
 | 10 | 10 | web-board | 09 · Network board · live site | https://bergwacht.5-129-231-165.sslip.io → Network board tab (`evidence/network-board.json`) | Our watchtower re-executes every based rollup on the testnet. |
 | 11 | 8 | card-outro | Build Before Q-Day · Protocol Builders | card `media/video/card.html` (`#outro`) | — |
 
-Total: 152 s.
+Total: 155 s.
 
 ## Live read-only output used above
 
