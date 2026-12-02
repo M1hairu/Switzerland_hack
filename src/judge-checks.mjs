@@ -18,7 +18,7 @@ export function summarize(results) {
     return `${kind}: ${ok} ${okWord}${kind === "chain" ? `, ${skipped} skipped (offline)` : ""}, ${fail} FAIL`;
   };
   const skipped = results.some((r) => r.pass && r.skipped);
-  return `${part("chain", "PASS")} | ${part("file", "present")}${skipped ? " | NOT VERIFIED: chain checks skipped offline (exit 3)" : ""}`;
+  return `${part("chain", "PASS")} | ${part("file", "present")}${skipped ? ` | NOT VERIFIED: chain checks skipped offline (exit ${exitCode(results)})` : ""}`;
 }
 
 // 1 = a check failed; 3 = nothing failed but a chain check was skipped offline; 0 = clean.
