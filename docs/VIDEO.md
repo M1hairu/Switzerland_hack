@@ -129,7 +129,7 @@ node bin/bergwacht.mjs status
 
 ## 11 · The live dashboard · 12 s
 
-Caption: Live dashboard: every batch re-executed by our replay, the drill batches' wrong roots rejected.
+Caption: Live dashboard: drill batch 8 rejected, every batch re-executed by our replay, inbox sealed.
 Evidence: output of the page (2 Dec 2026, #315 layout): the watch-tower drawing, one ring per batch, callouts "15 batches final · all re-executed" and "4 wrong roots caught · rejected on chain"; in Settlement batches, row `8 REJECTED — our replay agrees 4bf6288243…1923849a` under `8 FINAL ✓ re-executed anchored …1923849b`; the same batches in the output of `status` (shot 10).
 URL: https://bergwacht.nedovost.org/
 
