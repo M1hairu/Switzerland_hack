@@ -317,7 +317,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-sha-256",
       "name": "SHA-256",
-      "description": "L2 transaction ids and instruction binding, key commitments and KEM key fingerprints, inbox accumulator and posted-data hashes, qledger account ids, the qledger-v1 account state tree and fraud-proof roots, and the Solidity state witness",
+      "description": "L2 transaction ids and instruction binding, key commitments and KEM key fingerprints, inbox accumulator and posted-data hashes, qledger account ids, the qledger-v1 account state tree and fraud-proof roots, the Solidity state witness, and the audit-layer hashlock preimage",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -343,8 +343,8 @@
             "additionalContext": "key commitment, post hash in tickets, HKDF hash"
           },
           {
-            "location": "src/inbox.mjs",
-            "additionalContext": "qledgerAccumulate/postedDataHash: the inbox accumulator that binds each batch to its posts (threat T2)"
+            "location": "src/inbox-read.mjs",
+            "additionalContext": "qledgerAccumulate/postedDataHash: the inbox accumulator that binds each batch to its posts (threat T2); shared by the CLI index and the browser verifier (web/verify)"
           },
           {
             "location": "src/replay.mjs",
@@ -387,8 +387,16 @@
             "additionalContext": "offline fraud drill roots and proofs"
           },
           {
+            "location": "src/hashlock.mjs",
+            "additionalContext": "audit-layer hashlock: SHA-256 of the preimage that releases a held payment. The chain still executed the transfer"
+          },
+          {
             "location": "src/inbox-hash.mjs",
             "additionalContext": "posted data hash recovery"
+          },
+          {
+            "location": "src/invoice-commit.mjs",
+            "additionalContext": "SHA-256 of an off-chain invoice file bound into the sealed instruction"
           },
           {
             "location": "src/recipient-bind.mjs",
@@ -397,6 +405,10 @@
           {
             "location": "src/withdraw-passport.mjs",
             "additionalContext": "passport digest"
+          },
+          {
+            "location": "src/evidence-manifest.mjs",
+            "additionalContext": "sha256 of each file in a directory, so a changed byte fails the manifest check"
           }
         ]
       },
