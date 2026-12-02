@@ -111,6 +111,8 @@ From its createRollup transaction on.
 | 2026-12-02 09:53 | #217 drill: grant revoked | [6E99DB5C54…](https://explore.qore.network/qorechain-diana/tx/6E99DB5C543BCF7744F82D233F327E87C83D03EDD977771A457EAF7B9AB62360) | – |
 | 2026-12-02 09:53 | bond +1,000 QOR (operator re-bonds after the slash) | [09B7B5BF4F…](https://explore.qore.network/qorechain-diana/tx/09B7B5BF4F2D5BF74B3153A0B552231A468DA300DB2B8DFA78516F4DB8F92823) | `bergwacht-1` |
 | 2026-12-02 09:54 | batch 8 resubmitted honestly: 2 posts (1 L2 txs, 1 sealed instructions), anchor signed with ML-DSA-87 | [56A2FA34FF…](https://explore.qore.network/qorechain-diana/tx/56A2FA34FFBC5867DE23B44EE3220FF9B46C0D3B81E5352E7467637C0F2E25EC) | `bergwacht-1` |
+| 2026-12-02 18:15 | ana pays ben 0.02 QOR, RF69EVE20261202 (sealed instruction + L2 tx) | [320FFEA0E8…](https://explore.qore.network/qorechain-diana/tx/320FFEA0E82826B179272B46E3D132CFDD621CBC2E92C37BA74BC9FB61A8879A) | `bergwacht-1` |
+| 2026-12-02 18:15 | batch 9: 2 posts (1 L2 tx, 1 sealed instruction), anchor signed with ML-DSA-87; re-executed by the VPS watchtower 1 s later (`evidence/vps-watch-2026-12-02.txt`) | [F71A281DA8…](https://explore.qore.network/qorechain-diana/tx/F71A281DA8258BF5B06BD58FD4DF80ACB4FDD6710D1C31788A6A04DFD71AE8AD) | `bergwacht-1` |
 
 ## Verify yourself
 

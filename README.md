@@ -45,11 +45,11 @@ npm run dashboard             # http://127.0.0.1:8787 : batches, verdicts, inbox
 
 What to expect:
 
-- `status`: batches 0…N of `bergwacht-1` (N = 8 on 2 Dec 2026), each
+- `status`: batches 0…N of `bergwacht-1` (N = 9 on 2 Dec 2026, 18:15 UTC), each
   `✓ re-executed` by your own replay from the inbox on QoreChain, the L2 balances, and a line
   `solvency: escrow X ≥ liabilities X`. Every batch of our own rollup is listed; on a shared host
   (`bergwacht use <rollup>`) only the last 8 batches holding our posts, with a line counting the earlier ones.
-  The last activity in `evidence/ONCHAIN.md` is the honest batch 8 at 2026-12-02 09:54 UTC; the inbox
+  The last activity in `evidence/ONCHAIN.md` is batch 9 at 2026-12-02 18:15 UTC, re-executed by the VPS watchtower a second later; the inbox
   is open (based sequencing), so a later post and batch would raise N and the amounts.
 - `verify`: the settlement receipt of batch 0 checked against the chain (anchor on chain, creator's
   ML-DSA-87 key read from the chain, signature, chain id). Change one hex digit of `stateRoot` in a

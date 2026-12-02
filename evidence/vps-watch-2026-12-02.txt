@@ -5,3 +5,11 @@
 2026-12-02T17:18:26+00:00   events: subscribed (wss://rpc-testnet.qore.host/websocket)
 2026-12-02T17:18:26+00:00   solvency: escrow 8.45 QOR ≥ liabilities 8.45 QOR (balances 8.45 QOR + unpaid withdrawals 0 QOR)
 2026-12-02T17:18:26+00:00   escape hatch: nothing pending
+
+# Live check 2026-12-02 18:15 UTC (#241): a payment, then the operator's anchored batch 9 (block 11160720). The VPS watchtower
+# counts the escape-hatch window, gets the batch event and re-executes it about a second later.
+2026-12-02T18:15:09+00:00   escape hatch: nothing pending
+2026-12-02T18:15:44+00:00   escape hatch: operator has 58 more blocks
+2026-12-02T18:15:55+00:00   event: batch 9 submitted in block 11160720 (F71A281D…D71AE8AD)
+2026-12-02T18:15:56+00:00   batch 9: 2 posts re-executed, root f5abb260…8e72f588 matches
+2026-12-02T18:15:57+00:00   escape hatch: nothing pending
