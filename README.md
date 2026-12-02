@@ -468,6 +468,7 @@ batches with `executeQledger` only.
   [`@qorechain/sdk`](https://www.npmjs.com/package/@qorechain/sdk) (Apache-2.0), which use
   [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) and
   [`@noble/ciphers`](https://github.com/paulmillr/noble-ciphers) (MIT).
+- `web/waves.js` is a dependency-free WebGL port of the `silk` preset of React Bits PatternWaves (David Haz, MIT + Commons Clause; [`web/LICENSE-react-bits.md`](web/LICENSE-react-bits.md)).
 - Built with AI assistance: see [`AI_USAGE.md`](AI_USAGE.md).
 
 ## License
