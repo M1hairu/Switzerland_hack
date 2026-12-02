@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -18,8 +18,10 @@ const {
   qledgerWithdrawalsRoot, inboxAccumulate, inboxRangeHash, postedDataHash, EMPTY_INBOX_ACC,
   bytesToHex, bytesToBase64, hexToBech32,
 } = await import("@qorechain/rdk");
-const { rest, CHAIN } = await import("../src/lib.mjs");
-const { Replayer } = await import("../src/watchtower.mjs");
+const { rest, CHAIN, LOG_FILE } = await import("../src/lib.mjs");
+const watchtower = await import("../src/watchtower.mjs");
+const { Replayer } = watchtower;
+const { rollupSolvency } = await import("../src/solvency.mjs");
 const { replayDetailed, QledgerLedger } = await import("../src/replay.mjs");
 
 const ana = qledgerKeypairFromSeed(randomBytes(32));
@@ -141,19 +143,102 @@ test("honest batches: replayed roots equal the posted roots and every batch is v
   assert.deepEqual(again, []);
 });
 
-test("final state is saved: a new replayer resumes after the last final batch and still reaches the same tip", async () => {
+test("restart resumes after the saved final batch, including a pending batch at the same height", async () => {
   const id = freshId();
   const env = { chainId: CHAIN, rollupId: id };
-  const c = new FakeChain(id, [dep(ana, 3_000_000), pay(env, 0, 500_000), pay(env, 1, 200_000)]).install();
-  const b0 = c.batch({ index: 0, from: 0, to: 2, parent: new QledgerLedger(), status: FINAL, submittedAt: 10 });
-  const b1 = c.batch({ index: 1, from: 2, to: 3, parent: b0.ledger, status: PENDING, submittedAt: 20 });
-  await new Replayer(id).sync();
+  const c = new FakeChain(id, [dep(ana, 3_000_000), exit(env, 0, 500_000, ADDR_A), exit(env, 1, 200_000, ADDR_B)]).install();
+  const b0 = c.batch({ index: 0, from: 0, to: 2, parent: new QledgerLedger(), status: FINAL, submittedAt: 30 });
+  const b1 = c.batch({ index: 1, from: 2, to: 3, parent: b0.ledger, status: PENDING, submittedAt: 30 });
+  const original = new Replayer(id);
+  await original.sync();
+  const checkpoint = JSON.parse(readFileSync(original.file, "utf8"));
+  assert.equal(checkpoint.batchIndex, 0);
+  assert.equal(checkpoint.inboxEnd, 2);
+  assert.deepEqual(checkpoint.withdrawals, { 0: [{ index: "0", recipient: ADDR_A, amount: "500000" }] });
+
   const resumed = new Replayer(id);
-  assert.equal(resumed.final.batchIndex, 0);
-  assert.equal(resumed.final.inboxEnd, 2);
-  const tip = await resumed.sync();
+  const seen = [];
+  const tip = await resumed.sync({ onBatch: (b) => seen.push(b.batchIndex) });
+  assert.deepEqual(seen, [1]);
+  assert.equal(tip.inboxEnd, 3);
   assert.equal(rootOf(tip.ledger), b1.b.stateRoot);
+  assert.deepEqual(tip.withdrawals[1], [{ index: "1", recipient: ADDR_B, amount: "200000" }]);
   assert.equal(resumed.verdicts.has(key(b0.b)), false, "the final batch is not replayed again");
+
+  // A checkpoint written by the previous version can contain pending withdrawals.
+  writeFileSync(original.file, JSON.stringify({ ...checkpoint, withdrawals: tip.withdrawals }));
+  assert.deepEqual(new Replayer(id).final.withdrawals, checkpoint.withdrawals);
+});
+
+const alertsFor = (id) => {
+  const file = LOG_FILE();
+  if (!existsSync(file)) return [];
+  return readFileSync(file, "utf8").trim().split("\n").map(JSON.parse).filter((event) => event.rollup === id);
+};
+
+test("watchtower alerts once when the oldest unbatched post reaches the delay limit", async () => {
+  const id = freshId();
+  const c = new FakeChain(id, [dep(ana, 3_000_000), dep(ana, 1), dep(ana, 1)]).install();
+  let height = 129;
+  let head = 1;
+  let consumed = 0;
+  rest.getLatestHeight = async () => height;
+  rest.getInbox = async () => ({ headSequence: head, consumedSequence: consumed });
+  const alerts = watchtower.watchAlerts(id);
+  const rp = new Replayer(id);
+  const staleTip = await rp.sync();
+  assert.equal((await alerts.delay(staleTip, 120)).alert, false);
+
+  c.batch({ index: 0, from: 0, to: 1, parent: new QledgerLedger(), status: PENDING, submittedAt: 130 });
+  height = 130;
+  consumed = 1;
+  const moved = await alerts.delay(staleTip, 120);
+  assert.deepEqual([moved.alert, moved.takeOver], [false, false], "the chain batched the post after replay");
+
+  const tip = await rp.sync();
+  head = 2;
+  height = 140;
+  assert.equal((await alerts.delay(tip, 120)).alert, true);
+  height++;
+  head++;
+  assert.equal((await alerts.delay(tip, 120)).alert, false);
+  assert.deepEqual(alertsFor(id).map(({ kind, firstSequence, waitedBlocks }) => [kind, firstSequence, waitedBlocks]), [
+    ["batch-delay", 2, 120],
+  ]);
+});
+
+test("watchtower alerts once for a withdrawals-root mismatch even when the state root matches", async () => {
+  const id = freshId();
+  const env = { chainId: CHAIN, rollupId: id };
+  const c = new FakeChain(id, [dep(ana, 3_000_000), exit(env, 0, 500_000, ADDR_A)]).install();
+  c.batch({ index: 0, from: 0, to: 2, parent: new QledgerLedger(), status: PENDING, submittedAt: 20, tamper: { withdrawals: true } });
+  const rp = new Replayer(id);
+  const alerts = watchtower.watchAlerts(id);
+  await rp.sync({ onBatch: alerts.roots });
+  await rp.sync({ onBatch: alerts.roots });
+  assert.deepEqual(alertsFor(id).map(({ kind, index, stateMismatch, withdrawalsMismatch }) =>
+    [kind, index, stateMismatch, withdrawalsMismatch]), [["fraud-detected", 0, false, true]]);
+});
+
+test("watchtower alerts once for a confirmed reserve deficit until recovery", async () => {
+  const id = freshId();
+  new FakeChain(id, [dep(ana, 3_000_000)]).install();
+  const rp = new Replayer(id);
+  const alerts = watchtower.watchAlerts(id);
+  const check = async (...pools) => {
+    rest.get = async () => ({ rollup: { deposit_pool: pools.shift() } });
+    return alerts.reserve(await rollupSolvency(rest, rp, id, async () => new Set(), { wait: async () => {} }));
+  };
+  assert.equal(await check("2999999", "3000000"), false, "the second reading cancels a temporary shortage");
+  assert.equal(await check("2999999", "2999999"), true);
+  assert.equal(await check(undefined), false, "missing data is not a confirmed recovery");
+  assert.equal(await check("2999998", "2999998"), false, "a changing amount is still the same deficit");
+  assert.equal(await check("3000000"), false);
+  assert.equal(await check("2999998", "2999998"), true, "a new deficit after recovery is reported");
+  assert.deepEqual(alertsFor(id).map(({ kind, escrow, liabilities }) => [kind, escrow, liabilities]), [
+    ["solvency-breach", "2999999", "3000000"],
+    ["solvency-breach", "2999998", "3000000"],
+  ]);
 });
 
 // ---------------------------------------------------------------- fraud

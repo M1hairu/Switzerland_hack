@@ -10,7 +10,7 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(path.join(ROOT, "web/index.html"), "utf8");
 
 test("#245 a refused auditor view renders the explanation panel, the capture and the ticket link", () => {
-  assert.match(html, /if \(d\.error && view === "auditor" && \/auditor view is off\/\.test\(d\.error\)\)[^\n]*AUDITOR_OFF/);
+  assert.match(html, /if \(d\.error && requestedView === "auditor" && \/auditor view is off\/\.test\(d\.error\)\)\s*\{\s*paint\("inbox", AUDITOR_OFF\)/);
   assert.match(html, /never leaves the auditor's machine/);
   assert.match(html, /src="auditor-view\.jpg"/);
   assert.ok(existsSync(path.join(ROOT, "web/auditor-view.jpg")), "capture committed");
