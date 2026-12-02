@@ -16,6 +16,7 @@
     "redteam": "node redteam/run.mjs --write",
     "redteam:eth": "node redteam/eth-call.mjs",
     "judge": "node scripts/judge.mjs",
+    "check:live": "node scripts/check-live.mjs",
     "archive": "node scripts/archive-receipts.mjs",
     "metrics": "node scripts/metrics.mjs",
     "evidence-check": "node scripts/evidence-check.mjs",
@@ -39,6 +40,7 @@
     "viem": "^2.58.8"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "solc": "^0.8.28"
   }
 }

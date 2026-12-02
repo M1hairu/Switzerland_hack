@@ -111,6 +111,7 @@ export const REVIEWED_DEPS = {
   "@qorechain/sdk": "HD derivation, ML-DSA-87, hybrid signing",
   "viem": "EVM client; privateKeyToAccount (alg-secp256k1, alg-keccak-256)",
   "solc": "dev only: compiles the contract",
+  "esbuild": "dev only: bundles src/verify-core.mjs into web/verify/verify.js, no primitive of its own",
 };
 export const unreviewedDeps = (pkg) => [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})].filter((d) => !(d in REVIEWED_DEPS));
 
