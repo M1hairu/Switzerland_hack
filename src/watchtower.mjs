@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync, existsSync } from "node:fs";
 import path from "node:path";
 import {
-  buildQledgerFraudProof, checkQledgerFraud, isRestNotFound, withdrawalsRootMatches, QledgerLedger, bytesToHex, hexToBytes,
+  buildQledgerFraudProof, checkQledgerFraud, qledgerAccumulate, inboxRangeHash, isRestNotFound, withdrawalsRootMatches, QledgerLedger, bytesToHex, hexToBytes,
 } from "@qorechain/rdk";
 import { CHAIN, DIR, rest, ensureDir, ledgerFrom, ledgerToJson } from "./lib.mjs";
 import { batchEntries, accAt, entriesBetween } from "./inbox.mjs";
@@ -55,7 +55,8 @@ export class Replayer {
    * @param {{ ours?: Set<string>, resume?: boolean, prepareProofs?: boolean }} [opts] `ours`: addresses whose batches we remember;
    *   `resume: false` ignores a saved snapshot, so every batch is re-executed by this process (public dashboard)
    */
-  constructor(rollupId, { ours = new Set(), listBatches = allBatches, resume = true, prepareProofs = true } = {}) {
+  constructor(rollupId, { ours = new Set(), listBatches = allBatches, resume = true, prepareProofs = true, commitCheck = false } = {}) {
+    this.commitCheck = commitCheck; // also recompute each batch's inbox range hash (network coverage)
     this.rollupId = rollupId;
     this.ours = ours;
     this.listBatches = listBatches;
@@ -78,6 +79,17 @@ export class Replayer {
 
   /** Check one batch against `ledger`/`links` (mutated only when the batch is valid). */
   async check(b, ledger, links) {
+    const v = await this.checkState(b, ledger, links);
+    if (!this.commitCheck) return v;
+    // The committed inbox range hash, recomputed from the posts and the chain's accumulator at inboxStart.
+    const from = BigInt(b.inboxStart), accFrom = await accAt(this.rollupId, b.inboxStart);
+    const entries = v.entries ?? await batchEntries(this.rollupId, b);
+    const accTo = qledgerAccumulate({ ...this.env, from, accFrom, entries });
+    const replayedDataHash = bytesToHex(inboxRangeHash({ ...this.env, from, to: BigInt(b.inboxEnd), accFrom, accTo }));
+    return { ...v, commit: { dataHash: b.dataHash, replayedDataHash } };
+  }
+
+  async checkState(b, ledger, links) {
     const entries = await batchEntries(this.rollupId, b);
     const next = ledger.clone();
     const nextLinks = new Map(links);
@@ -88,7 +100,7 @@ export class Replayer {
       return { valid: true, entries, executed: r.executed, withdrawals: r.withdrawals, ledger: next, links: nextLinks, honestRoot: bytesToHex(r.stateRoot) };
     }
     if (!this.prepareProofs) {
-      return { valid: false, stateOk, withdrawalsOk: wOk, honestRoot: bytesToHex(r.stateRoot) };
+      return { valid: false, entries, stateOk, withdrawalsOk: wOk, honestRoot: bytesToHex(r.stateRoot) };
     }
     const accFrom = await accAt(this.rollupId, b.inboxStart);
     const { proof, honest } = buildQledgerFraudProof(this.env, ledger.clone(), accFrom, entries);
