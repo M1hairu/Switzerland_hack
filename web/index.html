@@ -105,7 +105,7 @@
   .ev:first-child { border-top: 0; }
   .ev > div { min-width: 0; overflow-wrap: anywhere; }
   .ev time { color: var(--silver-dim); font: 400 11.5px/1 var(--mono); padding-top: 5px; letter-spacing: .02em; }
-  .ev .mono { font-size: 11.5px; }
+  .ev .mono { font-size: 15px; }
   .qday { border-left: 1px solid var(--gold); padding: 2px 0 2px 12px; }
   .qday.bad { border-left-color: var(--coral); color: inherit; }
   .qday .why { font-size: 13.5px; color: var(--silver); }
@@ -131,7 +131,7 @@
   .board .scroll { max-height: 640px; }
   .tab-board .board { display: block; } .tab-board .dash { display: none; }
   .err { grid-column: 1 / -1; border: 1px solid var(--coral); color: var(--coral); padding: 10px 14px; font: 400 13px/1.4 var(--mono); display: none; background: rgba(255,122,102,.06); }
-  .tagm { margin-left: 8px; font: 400 12px/1 var(--mono); color: var(--gold); }
+  .tagm { margin-left: 10px; font: 400 15px/1 var(--text); color: var(--parchment-dim); }
   .legend { font: 400 14.5px/1.5 var(--text); color: var(--silver); margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--faint); }
   #board-meta { font-size: 14px; }
 
@@ -214,6 +214,20 @@
     .fig .v { font-size: 56px; }
     .row { grid-template-columns: 1fr; }
   }
+  /* ── #247 UI critic: proof as legible as the pitch ─────────────────────────────────────── */
+  .figs { align-items: start; }
+  .fig.alarm .v { color: var(--gold); }              /* four wrong roots caught is the product working, not a failure */
+  .reg { align-items: baseline; } .reg span, .reg b { white-space: nowrap; }
+  .side tbody tr:first-child td { border-top: 0; }
+  .side td.mono { white-space: nowrap; }
+  .ev a, td.mono { white-space: nowrap; }
+  tr.same td { border-top: 0; padding-top: 2px; }
+  mark.diff { background: rgba(255,122,102,.22); color: var(--parchment); outline: 1px solid var(--coral); padding: 0 1px; }
+  .toggle button { padding: 14px 0 12px; }
+  .nofraud th:nth-child(5), .nofraud td:nth-child(5) { display: none; }
+  #board tr.dim td { color: var(--silver-dim); } #board tr.dim td .ok, #board tr.dim td .warn { color: var(--silver-dim); }
+  #board tr.ours td { color: var(--parchment); } #board tr.ours td.mono { color: var(--gold); }
+  .atmos .grain { animation: none; }
 </style>
 </head>
 <body>
@@ -367,10 +381,22 @@ async function loadOverview() {
   $("s-final").textContent = String(o.counts.final);
   const finals = o.batches.filter((b) => cls(b.status) === "ok"), checked = finals.filter((b) => b.verified === true).length;
   $("s-final-k").textContent = (finals.length && checked === finals.length ? "batches final, all re-executed by our replay" : `batches final, ${checked} of them re-executed by our replay`) + (o.counts.pending ? `; ${o.counts.pending} more in the challenge window` : "");
-  $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr>
+  // #247: a wrong root and its honest resubmission share an index: read them as a pair and mark where
+  // the two roots differ (the drills flip the last bit, so the difference is in the tail shown)
+  const byIndex = new Map();
+  for (const b of o.batches) byIndex.set(b.index, [...(byIndex.get(b.index) ?? []), b.root]);
+  const rootCell = (b) => {
+    const twin = (byIndex.get(b.index) ?? []).find((r) => r && r !== b.root), s = short(b.root, 10, 8);
+    if (!twin || !b.root) return esc(s);
+    let k = 0; while (k < b.root.length && b.root[k] === twin[k]) k++;
+    const tail = b.root.length - k; // characters after the common prefix
+    return tail > 0 && tail <= 8 ? `${esc(s.slice(0, s.length - tail))}<mark class="diff">${esc(s.slice(s.length - tail))}</mark>` : esc(s);
+  };
+  const seen = new Set();
+  $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr${seen.has(b.index) ? ' class="same"' : (seen.add(b.index), "")}>
     <td class="mono">${b.index}</td>
     <td><span class="st ${cls(b.status)}">${esc(nice(b.status).replace(/^finalized$/, "final"))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by this server") + '">✓</span>' + (b.verifiedBy === "snapshot" ? ' <span class="mute">from snapshot</span>' : ' <span class="mute">re-executed</span>') : b.verified === false ? (cls(b.status) === "bad" ? ' <span class="mute">— our replay agrees</span>' : ` ${X} <span class="bad">fraud</span>`) : ""}${b.anchored === true ? ' <span class="tagm">anchored</span>' : ""}</td>
-    <td class="mono">${esc(short(b.root, 10, 8))}</td><td class="num">${b.posts}</td>
+    <td class="mono">${rootCell(b)}</td><td class="num">${b.posts}</td>
     <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`;
   $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;
   $("l2").innerHTML = o.accounts.map((a) => `<tr><td>${a.owner ? `<b>${esc(a.owner)}</b> ` : ""}<span class="mono${a.owner ? " mute" : ""}">${esc(short(a.id, 6, 4))}</span></td><td class="num">${q(a.balance)} QOR</td><td class="mute num">nonce ${a.nonce}</td></tr>`).join("") || `<tr><td class="mute">after the first batch</td></tr>`;
@@ -379,23 +405,27 @@ async function loadOverview() {
     <td class="mono">${o.public ? `<span class="mute">${esc(p.note ?? "")}${p.batches && p.batches.length ? `: ${esc(p.batches.join(", "))}` : ""}</span>` : p.kem ? `<span class="${p.kem.matchesLocal === false ? "bad" : "ok"}">${p.kem.fp.slice(0, 10)}…</span>` : p.role === "operator" || p.role === "watcher" ? '<span class="mute">—</span>' : '<span class="warn">not registered</span>'}</td></tr>`).join("");
 }
 
-const ago = (n) => (n == null ? "–" : `${Number(n).toLocaleString("en-US")} blocks`);
+const ago = (n) => (n == null || Number(n) < 0 ? "–" : `${Number(n).toLocaleString("en-US")} blocks`);
 async function loadBoard() {
   const r = await fetch("/api/board"), b = await r.json();
   if (b.error) { $("board-meta").textContent = b.error; $("board").innerHTML = ""; return; }
   $("board-meta").textContent = `${b.totals.reexecuted} of ${b.totals.rollups} rollups re-executed, ${b.totals.verified} batches, ${b.totals.fraud} frauds`;
   $("board-note").textContent = `Snapshot at height ${b.height}, ${new Date(b.at).toLocaleString()}: ${b.totals.rootsChecked} of the ${b.totals.reexecuted} with roots checked, ${b.totals.pruned} pruned, ${b.totals.skipped} skipped.${b.ids ? ` ${b.ids.charAt(0).toUpperCase()}${b.ids.slice(1)}` : ""}`;
-  $("board").innerHTML = b.rows.map((r) => `<tr><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
+  $("board").closest("table").classList.toggle("nofraud", b.rows.every((r) => !r.fraud)); // an all-zero column is not data (#247)
+  $("board").innerHTML = b.rows.map((r) => `<tr class="${r.rollup === "bergwacht-1" ? "ours" : r.pruned || r.noBatches || r.state === "skipped" || (r.verified == null && !r.fraud) ? "dim" : ""}"><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
     <td class="num">${r.verified ?? "–"}</td><td class="num ${r.fraud ? "bad" : ""}">${r.fraud ?? "–"}</td><td class="num mute">${ago(r.lastBatchAgo)}</td>
     <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? `${CK} <span class="ok">all roots match</span>` : r.state === "fraud" ? `${X} <span class="bad">fraud</span>` : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join("");
 }
 function tab(t) { $("main").classList.toggle("tab-board", t === "board"); $("t-dash").classList.toggle("on", t === "dash"); $("t-board").classList.toggle("on", t === "board"); if (t === "board") loadBoard().catch((e) => { $("board-meta").textContent = e.message; }); }
 $("t-dash").onclick = () => tab("dash"); $("t-board").onclick = () => tab("board");
 
+// #247 review: the poster is the payer's linked wallet only for a sealed (bound) payment; otherwise it is
+// whoever relayed the tx, so it is labelled as that
+const who = (r) => (r.from ? esc(r.from) : r.sealed ? `wallet <span class="mono">${esc(short(r.poster, 9, 5))}</span>` : `posted by <span class="mono">${esc(short(r.poster, 9, 5))}</span>`);
 function inboxRow(r) {
   let body = "";
   if (r.type === "sealed") {
-    body = `<div>Sealed instruction · ${(r.size / 1024).toFixed(1)} KB · ML-KEM-1024 → ${r.recipients.map(esc).join(", ")}
+    body = `<div>Sealed instruction · ${(r.size / 1024).toFixed(1)} KB · ML-KEM-1024 → ${r.recipients.map((x) => (String(x).startsWith("qor1") ? `<span class="mono">${esc(short(x, 9, 5))}</span>` : esc(x))).join(", ")}
       · for L2 tx <span class="mono">${esc(short(r.txHash))}</span> ${r.bound ? `<span class="ok">bound</span> ${CK}` : `<span class="warn">unbound: ${esc(r.unboundReason)}</span>`}</div>`;
     if (view === "public" || (!r.opened && !r.openError)) body += `<div class="cipher">…${esc(r.tail)}</div>`;
     if (r.opened) {
@@ -406,7 +436,7 @@ function inboxRow(r) {
     }
     if (r.openError) body += `<div class="opened badopen">cannot open: ${esc(r.openError)}</div>`;
   } else if (r.type === "l2") {
-    body = `<div><b>${q(r.amount)} QOR</b> ${r.kind === "transfer" ? `${esc(r.from ?? "?")} → ${esc(r.toOwner ?? short(r.to))} <span class="mute">(L2)</span>` : `${esc(r.from ?? "?")} → withdraw to ${esc(r.toOwner ?? short(r.to, 9, 5))} on QoreChain`}
+    body = `<div><b>${q(r.amount)} QOR</b> ${r.kind === "transfer" ? `${who(r)} → ${esc(r.toOwner ?? short(r.to))} <span class="mute">(L2)</span>` : `${who(r)} → withdraw to ${esc(r.toOwner ?? short(r.to, 9, 5))} on QoreChain`}
       · nonce ${r.nonce} · <span class="mono">${esc(short(r.txHash))}</span> ${r.executed === false ? '<span class="mute">not executed (replay or invalid)</span>' : r.sealed ? `<span class="ok">sealed</span> ${CK}` : r.bare ? '<span class="warn">no sealed instruction</span>' : ""}</div>`;
   } else if (r.type === "link") {
     body = `<div>Wallet <span class="mono">${esc(short(r.poster, 9, 5))}</span> linked to its L2 account · ML-DSA-44 signature over the wallet address ${r.linked ? CK : '<span class="warn">invalid</span>'}</div>`;
@@ -415,7 +445,7 @@ function inboxRow(r) {
   } else {
     body = `<div class="mute">${r.size} B post, not a transaction: ignored by execution</div>`;
   }
-  return `<div class="row"><div class="seq">#${r.seq}</div><div><span class="tag ${r.type}">${r.type === "l2" ? "L2 tx" : r.type}</span><div class="who">${r.settled ? "in a batch" : "pending"} · ${esc(r.posterRole ?? short(r.poster, 6, 4))}</div></div><div>${body}</div></div>`;
+  return `<div class="row"><div class="seq">#${r.seq}</div><div><span class="tag ${r.type}">${r.type === "l2" ? "L2 tx" : r.type}</span><div class="who">${r.settled ? "in a batch" : "pending"}</div></div><div>${body}</div></div>`;
 }
 
 // #245: on the public site the auditor view is refused (403): say why, show the real view as recorded on
