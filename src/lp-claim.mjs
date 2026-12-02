@@ -16,13 +16,13 @@
  */
 export function claim({ withdrawalSeq, user, lp, amountUqor, agreedAtHeight, nowHeight, deadlineBlocks, receipt }) {
   // No claim while nowHeight is strictly below agreedAtHeight + deadlineBlocks.
-  if (nowHeight < agreedAtHeight + deadlineBlocks) return { claim: false };
+  if (BigInt(nowHeight) < BigInt(agreedAtHeight) + BigInt(deadlineBlocks)) return { claim: false };
   if (receipt == null) {
     return { claim: true, reason: `receipt missing after deadline from ${lp}` };
   }
-  if (receipt.withdrawalSeq !== withdrawalSeq) {
+  if (BigInt(receipt.withdrawalSeq) !== BigInt(withdrawalSeq)) {
     return { claim: true, reason: `receipt names a different seq than ${withdrawalSeq}` };
   }
-  if (receipt.amountUqor === amountUqor && receipt.user === user) return { claim: false };
+  if (BigInt(receipt.amountUqor) === BigInt(amountUqor) && receipt.user === user) return { claim: false };
   return { claim: true, reason: `receipt from ${lp} does not match amount and user` };
 }
