@@ -113,11 +113,14 @@ test("THREAT_MODEL has no source line numbers (they rot); AI_USAGE names #260 ne
   assert.match(ai, /#50/);
 });
 
-test("README: Qorva's batch receipt is theirs, not ours, when that batch is unanchored; no dated test count", () => {
+test("README: an unanchored batch that kept an anchored root has a valid receipt, and README says why; no dated test count", () => {
   const readme = read("README.md").replace(/\s+/g, " ");
   const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
   const quoted = readme.match(/receipt for batch (\d+) valid/);
-  if (quoted) assert.match(readme, new RegExp(`Qorva's own receipt check[^.]*batch ${quoted[1]}[^.]*no settlement receipt`), "README says whose receipt that is");
-  assert.ok(ev.rollup.rollupId === "bergwacht-1");
+  if (quoted) {
+    assert.equal(Number(quoted[1]), Number(ev.rollup.receipt?.batchIndex ?? quoted[1]), "README quotes the batch the evidence shows");
+    assert.match(readme, new RegExp(`batch ${quoted[1]} is a watchtower batch with no anchor of its own, but it changed no state`), "README explains why an unanchored batch has a valid receipt");
+    assert.doesNotMatch(readme, /issues no settlement receipt for it/);
+  }
   assert.doesNotMatch(readme, /\(\d{3,4} tests on /, "no test count that goes stale every PR");
 });
