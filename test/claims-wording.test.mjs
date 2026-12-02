@@ -66,3 +66,61 @@ test("SUBMISSION opens with the pitch and states the network board snapshot it q
   assert.ok(flat.includes(`${verified} batches`), `${verified} batches re-executed`);
   assert.ok(flat.includes(`${fraud} fraud`), `${fraud} fraud found`);
 });
+
+test("the Qorva board excerpt is dated and README quotes it; README credits Wicketgate's challengers", () => {
+  const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
+  assert.match(ev.fetched_at_utc, /^2026-12-02T/);
+  assert.equal(ev.rollup.rollupId, "bergwacht-1");
+  assert.equal(ev.rollup.diverged, 0);
+  assert.equal(ev.rollup.matched, ev.rollup.batchCount);
+  const readme = read("README.md");
+  assert.ok(readme.includes(`${ev.rollup.matched}/${ev.rollup.batchCount} batches reproduced`));
+  assert.ok(readme.includes("evidence/qorva-board-bergwacht-1.json"));
+  assert.match(readme, /Wicketgate/);
+  assert.doesNotMatch(readme, /3 of 3/);
+  const submission = read("docs/SUBMISSION.md").replace(/\s+/g, " ");
+  assert.ok(submission.includes(`${ev.rollup.matched}/${ev.rollup.batchCount}`), "SUBMISSION quotes the same Qorva figure");
+});
+
+// #277: the network board re-executes the based rollups whose history the node still serves, not "every" one.
+test("no doc says the board re-executes every based rollup without the pruned-history qualifier", () => {
+  for (const name of [...DOCS, "web/index.html"]) {
+    const flat = read(name).replace(/\s+/g, " ");
+    for (const m of flat.matchAll(/re-execut\w* every based[^.|]{0,60}/gi)) {
+      assert.match(m[0], /still serves?/i, `${name}: "${m[0]}"`);
+    }
+  }
+});
+
+test("SUBMISSION and README state the board coverage the snapshot holds (re-executed of based)", () => {
+  const board = JSON.parse(read("evidence/network-board.json"));
+  const based = board.rows.filter((r) => !/^not based/.test(r.note ?? "")).length;
+  const done = board.rows.filter((r) => r.ok === true).length;
+  const phrase = `${done} of ${based}`;
+  for (const name of ["README.md", "docs/SUBMISSION.md"]) {
+    assert.ok(read(name).replace(/\s+/g, " ").includes(`${phrase}`), `${name} says "${phrase}"`);
+  }
+});
+
+test("README: the disclosure ticket lists the three addresses it was sealed to, not 'auditor addresses'", () => {
+  assert.doesNotMatch(read("README.md").replace(/\s+/g, " "), /three auditor addresses/);
+});
+
+test("THREAT_MODEL has no source line numbers (they rot); AI_USAGE names #260 next to #50", () => {
+  assert.doesNotMatch(read("THREAT_MODEL.md"), /src\/\w+\.mjs:\d+/);
+  const ai = read("AI_USAGE.md");
+  assert.match(ai, /#260/);
+  assert.match(ai, /#50/);
+});
+
+test("README: an unanchored batch that kept an anchored root has a valid receipt, and README says why; no dated test count", () => {
+  const readme = read("README.md").replace(/\s+/g, " ");
+  const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
+  const quoted = readme.match(/receipt for batch (\d+) valid/);
+  if (quoted) {
+    assert.equal(Number(quoted[1]), Number(ev.rollup.receipt.batchIndex), "README quotes the batch the evidence shows");
+    assert.match(readme, new RegExp(`batch ${quoted[1]} is a watchtower batch with no anchor of its own, but it changed no state`), "README explains why an unanchored batch has a valid receipt");
+    assert.doesNotMatch(readme, /issues no settlement receipt for it/);
+  }
+  assert.doesNotMatch(readme, /\(\d{3,4} tests on /, "no test count that goes stale every PR");
+});

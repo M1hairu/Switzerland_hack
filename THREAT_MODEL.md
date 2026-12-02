@@ -47,7 +47,7 @@ This document lists what we protect, against whom, how, and what we do **not** p
   On restart it resumes from its saved final batch and re-checks batches after that checkpoint.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
 - **Live result:** we published three wrong roots on `bergwacht-1` (batches 1, 2 and 5). Three
-  different testnet watchtowers not run by us proved them wrong one or two blocks later (txs
+  testnet watchtowers of the Wicketgate team, not run by us, proved them wrong one or two blocks later (txs
   `3F0EBF0B…`, `A07740C7…`, `198EA429…` in `evidence/ONCHAIN.md`); the chain rejected each,
   rolled the inbox back and slashed 1,000 QOR of bond each time. Our watchtower reached the same
   verdict with a locally checked proof; with `watch --subscribe` the event for batch 5 arrived in
@@ -168,8 +168,8 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   instruction. Ana re-posts her instruction for the record.
 - **The BWSI version byte is not AEAD-bound.** Rewriting a v2 post as v1 yields a plaintext that
   does not parse (the 2420-byte signature comes first), so the post fails to open (`not valid JSON`;
-  version byte written at `src/sealed.mjs:97`, plaintext split in `splitPlaintext`, `src/sealed.mjs:125`,
-  surfaced as `openError` at `src/server.mjs:166`). A v1 post is only as authentic as its pairing
+  version byte written by `sealInstruction`, plaintext split in `splitPlaintext` (both `src/sealed.mjs`),
+  surfaced as `openError` in `inboxRows` in `src/server.mjs`). A v1 post is only as authentic as its pairing
   (same linked wallet, executed tx), and only the payer can produce that.
 - **Before this design:** an earlier version checked only rules 1–4; a reviewer showed that a
   replayed copy let anyone attach an annotation. That is fixed and covered by tests.
@@ -278,6 +278,29 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   address after finality. Checked against `ExitVaultMirror` in tests, not on chain; the contract
   is not deployed.
 
+- **Bonded vault variant (#280, local EVM):** Deploy the matching `contracts/out` vault artifact.
+  Fund LP liquidity by sending QOR to the vault. Each of the two watchers funds its own bond with
+  `depositBond`. Choose a fresh request ID and compute the dedicated repayment address with
+  `bondedExitRoute` in `src/bonded-exit.mjs`. Check it against the deployed vault's
+  `repaymentAddress`, then use its `qor1` encoding as the L2 withdrawal recipient. Each watcher
+  independently replays the canonical Diana inbox from
+  its own verified checkpoint and uses `attestBondedExit` to sign only the matching executed
+  withdrawal. Submit the signatures in constructor watcher order to `front`. The current registered
+  public keys must differ. An advance reserves
+  its full net payout, split between the watchers. The LP cannot spend their reserve. The
+  non-advanced withdrawal still pays the user in full through `sweep` after chain execution.
+- **Covered amount:** The advance carries principal risk until its unique repayment address receives
+  funds. Anyone can call `sweep` after full payment or after the configured repayment window expires.
+  Missing principal comes out of the signed watchers' bonds. A delayed reimbursement first restores
+  the charged bonds. Full coverage applies to the advance, excluding the fee. The role accounts and the
+  user payout address must accept native QOR.
+- **Residual:** This contract sees EVM receipts at the repayment address, not Diana finality or
+  inbox ordering. It depends on both watchers validating those inputs off chain and on someone calling
+  `sweep`. A prolonged rollup or network delay can charge honest watchers temporarily. The repayment
+  window must allow time for the configured challenge window and ordinary withdrawal processing.
+  Local EVM tests mock the two PQC precompiles. Node tests use real ML-DSA-87 signatures for the
+  watcher message. The bonded vault and signer path have no live Diana evidence yet.
+
 ### T16. The EVM settlement contract trusting a wrong root
 
 - **Mitigation:** `BergwachtSettlement.attest` stores a root only if the batch anchor's ML-DSA-87
@@ -287,7 +310,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   only target) opened by a hybrid-signed native transaction, so a leaked ECDSA key of the settler
   can do almost nothing.
 - **Residual:** the anchor proves *who signed* the root, not that it is *final*. Callers must use
-  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal`, src/settle.mjs:10, called at bin/bergwacht.mjs:680 before anything is signed or simulated);
+  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal` in `src/settle.mjs`, called by the `settle` command in `bin/bergwacht.mjs` before anything is signed or simulated);
   a contract-side finality check would need a chain query precompile that the testnet lacks.
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.
@@ -301,6 +324,19 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   compiled ABI have no such guard); it is not proof of on-chain behaviour. Fix: an `AlreadyAttested`
   revert when the slot is already filled. That changes the contract, so it needs a redeploy; not
   done, nothing was deployed for this.
+
+- **Staged fix (#265), not deployed:** a per-record key `(creator, layerId, batchIndex, stateRoot)`
+  (two signed roots at one index become two records; `key` and `proveBalance` take the root) is
+  written, compiled and tested on branch `worktree-265-settle-contract`. It changes the ABI, so it
+  waits for a redeploy by a human; until then the overwrite above stays a residual of the deployed
+  contract and `check-settlement` is unchanged.
+- **Finality is read from Diana, not from the contract:** the web verifier (`web/verify.html`,
+  `verifyReceipt` in src/verify-core.mjs; not the CLI `bergwacht verify`) shows a receipt's anchor as
+  final (row `anchorFinal`) only when its root equals the root of the chain's finalized batch
+  (`anchorFinality`, src/settle.mjs). A different root at that index is `root-mismatch` (NOT VALID);
+  the same root with the window open or the batch rejected is `not-final` (headline "VALID · not
+  final yet"); a failed or empty read is `unavailable` (headline "VALID · finality not checked").
+  Only `final` reads as plain VALID. Tests: `test/settle.test.mjs`, `test/web-verify.test.mjs`.
 
 ### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
 
@@ -341,7 +377,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   (`24269A4E…`, `media/captures/17-escape.txt`). Its replay verified both. Later the persistent
   watchtower (`watch --subscribe --takeover 60`) batched posts #23–#24 the same way as batch 6
   (`894C0114…`, `media/captures/28-escape-live.txt`), and posts #25–#29 as batch 7 (`AD8520E6…`,
-  submitted at height 11111589, `finalized_at` 11114050). All four watcher batches are unanchored;
+  submitted at height 11111589, `finalized_at` 11114050). All six watcher batches (3, 4, 6, 7, 10, 12) are unanchored;
   the public dashboard marks each batch anchored / unanchored from the chain's `state_anchored` events.
 - **Why it grants no extra power:** a watchtower batch is an ordinary batch: anyone can challenge
   it for a full window and the watchtower's bond is slashed if it is wrong.
@@ -350,8 +386,18 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   the creator's ML-DSA-87 anchor signature, and the RDK signs one only when the sender is the
   creator: for batch 3 `buildSettlementReceipt` answers "no anchor commits batch 3's state root
   yet (latest anchored height 2)". A watchtower batch therefore settles on QoreChain (fraud
-  window, then final) but has no ML-DSA-87 anchor, so no settlement receipt and no EVM
-  attestation until the creator's next anchored batch covers the same state.
+  window, then final) but has no ML-DSA-87 anchor of its own. A batch whose root is new has no
+  settlement receipt and no EVM attestation until the creator anchors that root; a batch that keeps
+  an already-anchored root (batch 12 repeats batch 11's) verifies through the earlier anchor.
+- **Residual, a withdrawal inside a takeover batch (drill, #263):** ben's 0.1 QOR was withdrawn in
+  batch 10, submitted by the VPS standby 64 blocks / 94 s after the post. Until the one-hour window
+  ended (batch 10 `finalized` at block 11168218) the user could not be paid by anyone: the chain
+  refuses a withdrawal from a batch that is not final, and nothing shortens the window for a takeover
+  batch. After that the user executed the withdrawal with its own Merkle proof (tx `B943BCF2…`), no
+  operator batch needed. What the user can do meanwhile is a fast exit through a liquidity provider,
+  which pays at once and collects later. What the user cannot do is ask the standby to hurry: the
+  standby's batch is as challengeable as any other, so a wrong one would be rolled back and the
+  withdrawal would wait for the next batch (`evidence/ONCHAIN.md`, "Failover drill").
 
 ### T19. Travel Rule data: who reads it, and what it proves
 

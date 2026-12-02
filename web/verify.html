@@ -179,6 +179,7 @@
     <div class="ours" id="ours">
       <div class="grp"><h3>Settlement receipts</h3>
         <button type="button" data-file="receipt-bergwacht-1-batch0.json"><span>bergwacht-1, batch 0</span><code>receipt-bergwacht-1-batch0.json</code></button>
+        <button type="button" data-file="receipt-bergwacht-1-batch9.json"><span>bergwacht-1, batch 9</span><code>receipt-bergwacht-1-batch9.json</code></button>
         <button type="button" data-file="receipt-setoff-1-batch142.json"><span>setoff-1, batch 142</span><code>receipt-setoff-1-batch142.json</code></button>
       </div>
       <div class="grp"><h3>Disclosure tickets</h3>
@@ -335,8 +336,8 @@ const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 
 function showResult(r) {
   const [word, cls] = r.valid ? ["VALID", "valid"] : r.verdict === "offline-only" ? ["OFFLINE CHECKS PASSED · CHAIN NOT CHECKED", "skip"] : ["NOT VALID", "bad"];
-  $("verdict").textContent = word;
-  $("verdict").className = `big ${cls}`;
+  $("verdict").textContent = r.headline ?? word;
+  $("verdict").className = `big ${r.headline && r.headline !== "VALID" && r.valid ? "skip" : cls}`;
   if (motion.matches) {
     $("verdict").animate([
       { opacity: 0.65, transform: "translateY(6px)" },

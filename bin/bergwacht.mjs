@@ -18,7 +18,7 @@ import {
   kemKeyFingerprint, QledgerLedger,
 } from "@qorechain/rdk";
 import {
-  DIR, CHAIN, EXPLORER, rdk, rest, c, short, qor, sleep, ROLES, USERS, createAccount, loadAccount, hasAccount,
+  DIR, CHAIN, explorerTx, rdk, rest, c, short, qor, sleep, ROLES, USERS, createAccount, loadAccount, hasAccount,
   kemKeys, kemKeyring, rotateKemSeed, l2Keys, connect, check, waitBlocks, state, save, rollupId, log, bytesToHex, stripAnsi,
 } from "../src/lib.mjs";
 import { sealInstruction, parseInstructionPost, openInstruction, pairInstructions, recipientsFromChain, l2TxHash, sha256 } from "../src/sealed.mjs";
@@ -39,6 +39,7 @@ import { coverRollup, skipRollup, tallyCoverage } from "../src/net-coverage.mjs"
 const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
 import { takeOverPlanMatches } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
+import { batchHistory, historyLines } from "../src/chain-history.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { parseQor } from "../src/amount.mjs";
@@ -123,7 +124,7 @@ async function postPair(from, id, post, txBytes, what) {
   } catch (e) {
     throw new Error(`${what} refused: ${e.message}`);
   }
-  console.log(`  ${c.g("ok")}  ${what}  ${c.d(`block ${res.height}  ${EXPLORER}${res.transactionHash}`)}`);
+  console.log(`  ${c.g("ok")}  ${what}  ${c.d(`block ${res.height}  ${explorerTx(res.transactionHash)}`)}`);
   console.log(c.d(`      one tx, two posts: sealed instruction (${post.length} B, ML-KEM-1024) + L2 tx ${short(bytesToHex(l2TxHash(txBytes)))} (ML-DSA-44)`));
   log({ kind: "tx", what: stripAnsi(what), height: res.height, hash: res.transactionHash });
   return res;
@@ -363,7 +364,7 @@ const cmds = {
       const have = BigInt(await rest.getBalance(addr(role)).catch(() => "0"));
       if (have >= BigInt(toUqor(amount)) / 2n) { console.log(`  ${role.padEnd(9)} has ${qor(have)}: skip`); continue; }
       const res = await w.bankSend(addr(role), [{ denom: "uqor", amount: String(toUqor(amount)) }], { fee: "auto" });
-      console.log(`  ${c.g("ok")}  ${amount} QOR → ${role}  ${c.d(`${EXPLORER}${res.transactionHash}`)}`);
+      console.log(`  ${c.g("ok")}  ${amount} QOR → ${role}  ${c.d(`${explorerTx(res.transactionHash)}`)}`);
       log({ kind: "tx", what: `operator → ${role} ${amount} QOR (fees)`, hash: res.transactionHash });
     }
   },
@@ -400,6 +401,8 @@ const cmds = {
     const id = state.rollupId ?? name ?? `bergwacht-${Date.now().toString(36).slice(-5)}`;
     console.log(c.b(`operator ${tx.address}, rollup ${id}`));
     if (!state.rollupId) {
+      // profile "nft" is the RDK preset name for optimistic + fraud proofs (the other is "custom"); we need the
+      // fraud-proof path for the watchtower. Nothing NFT-specific is used. No other reason is recorded.
       check(await tx.createRollup({ rollupId: id, profile: "nft", vmType: "native", stakeAmount: params.minStakeForRollup, executionVm: "qledger-v1", sequencing: "based" }, { fee: "auto" }),
         `createRollup: optimistic, qledger-v1, based sequencing (stake ${qor(params.minStakeForRollup)})`);
       state.rollupId = id;
@@ -456,7 +459,7 @@ const cmds = {
       const w = await wallet(u);
       const payload = encodeLink({ chainId: CHAIN, rollupId: id, poster: addr(u), publicKey: k.publicKey, secretKey: k.secretKey });
       const res = await w.signAndBroadcast([postRollupDataMsg({ poster: addr(u), rollupId: id, data: payload })], "auto");
-      console.log(`  ${c.g("ok")}  ${u}: wallet ${short(addr(u))} ↔ L2 ${short(bytesToHex(k.accountId))} (ML-DSA-44 link, ${payload.length} B)  ${c.d(`${EXPLORER}${res.transactionHash}`)}`);
+      console.log(`  ${c.g("ok")}  ${u}: wallet ${short(addr(u))} ↔ L2 ${short(bytesToHex(k.accountId))} (ML-DSA-44 link, ${payload.length} B)  ${c.d(`${explorerTx(res.transactionHash)}`)}`);
       log({ kind: "tx", what: `${u} links wallet to L2 account`, height: res.height, hash: res.transactionHash });
     }
   },
@@ -562,7 +565,7 @@ const cmds = {
       writeFileSync(path.join(EVIDENCE, `fastexit-${id}-${receipt.inboxSeq}.json`), JSON.stringify({ receipt, mldsa87: bytesToHex(sig), lpPublicKey: bytesToHex(pqc.keypair.publicKey) }, null, 2));
       state.lpPaid[key] = { index: String(w.index), amount: String(tx.amount), paid: String(pay), payTx: res.transactionHash };
       save();
-      console.log(`  ${c.g("ok")}  LP paid ${qor(pay)} to ${short(o.body.fastExit.payTo)} now (withdrawal #${w.index} of ${qor(tx.amount)} pending)  ${c.d(EXPLORER + res.transactionHash)}`);
+      console.log(`  ${c.g("ok")}  LP paid ${qor(pay)} to ${short(o.body.fastExit.payTo)} now (withdrawal #${w.index} of ${qor(tx.amount)} pending)  ${c.d(explorerTx(res.transactionHash))}`);
       console.log(c.d(`      ML-DSA-87 receipt from the LP ${ok ? "verifies" : "FAILS"}; LP collects #${w.index} with  bergwacht withdraw  after the window`));
       log({ kind: "tx", what: `LP pays fast exit ${qor(pay)} (withdrawal #${w.index})`, hash: res.transactionHash });
       paid++;
@@ -602,6 +605,17 @@ const cmds = {
     check(await tx.submitBatch({ ...plan.input, stateRoot: wrong }, { fee: "auto", anchor: "off" }), c.y(`batch ${plan.input.batchIndex}: published with a WRONG state root`));
     log({ kind: "batch", index: Number(plan.input.batchIndex), honest: false });
     console.log(c.d("  the operator's bond is now at stake: anyone may prove the root wrong during the challenge window"));
+  },
+
+  // Keyless, read-only: every batch submission (who, anchored or not) and every rejection with the
+  // challenger and reward as the chain's events name them (#263, #264).
+  async history() {
+    const id = rollupId();
+    const r = await rest.getRollup(id);
+    const names = { operator: r.creator, watcher: hasAccount("watcher") ? addr("watcher") : undefined };
+    const lines = historyLines(await batchHistory(rest, id), names);
+    if (!lines.length) console.log("  no batches yet");
+    for (const l of lines) console.log(l);
   },
 
   async status() {
@@ -859,12 +873,12 @@ const cmds = {
     if (have < 3_000_000n) {
       const w = await wallet("operator");
       const res = await w.bankSend(acc.cosmos, [{ denom: "uqor", amount: String(toUqor(amount)) }], { fee: "auto" });
-      console.log(`  ${c.g("ok")}  operator → settler ${amount} QOR  ${c.d(EXPLORER + res.transactionHash)}`);
+      console.log(`  ${c.g("ok")}  operator → settler ${amount} QOR  ${c.d(explorerTx(res.transactionHash))}`);
       log({ kind: "tx", what: `operator → EVM settler ${amount} QOR`, hash: res.transactionHash });
       await waitBlocks(2);
     } else console.log(`  balance ${qor(have)}`);
     const h = await registerPqc(acc);
-    console.log(h ? `  ${c.g("ok")}  ML-DSA-87 key registered with proof of possession  ${c.d(EXPLORER + h)}` : "  ML-DSA-87 key already registered");
+    console.log(h ? `  ${c.g("ok")}  ML-DSA-87 key registered with proof of possession  ${c.d(explorerTx(h))}` : "  ML-DSA-87 key already registered");
     if (h) log({ kind: "tx", what: "EVM settler registers its ML-DSA-87 key (proof of possession)", hash: h });
     const w = await windowStatus(acc);
     console.log(`  EVM window: ${w.found ? (w.live ? c.g("live") : "closed") : "none"}`);
@@ -876,7 +890,7 @@ const cmds = {
     if (acc.contract) { console.log(`already deployed: ${acc.contract}`); return; }
     const art = ARTIFACT();
     const h = await openWindow(acc, { blocks: 300, maxTxs: 1, maxValueUqor: 800_000 });
-    console.log(`  ${c.g("ok")}  EVM window opened (300 blocks, 1 tx, 0.8 QOR incl. fees), hybrid-signed  ${c.d(EXPLORER + h)}`);
+    console.log(`  ${c.g("ok")}  EVM window opened (300 blocks, 1 tx, 0.8 QOR incl. fees), hybrid-signed  ${c.d(explorerTx(h))}`);
     log({ kind: "tx", what: "open EVM window for the deploy (hybrid-signed, 1 tx)", hash: h });
     await waitBlocks(3);
     const wc = walletFor(acc);
@@ -906,7 +920,7 @@ const cmds = {
     try { await publicClient.simulateContract({ address: acc.contract, abi: art.abi, functionName: "attest", args: forged, account: acc.evm }); console.log(c.r("  forged root accepted (should not happen)")); }
     catch (e) { console.log(`  ${c.g("✓")} the same anchor with one hex digit of the root changed: ${c.g("REVERTED")} (${e.shortMessage ?? "BadAnchorSignature"})`); }
     const h = await openWindow(acc, { blocks: 300, maxTxs: 2, maxValueUqor: 1_600_000, allowedTargets: [acc.contract] });
-    console.log(`  ${c.g("ok")}  scoped EVM window: only ${short(acc.contract)}, 2 txs  ${c.d(EXPLORER + h)}`);
+    console.log(`  ${c.g("ok")}  scoped EVM window: only ${short(acc.contract)}, 2 txs  ${c.d(explorerTx(h))}`);
     log({ kind: "tx", what: `open scoped EVM window (only ${acc.contract}, 2 txs)`, hash: h });
     await waitBlocks(3);
     const hash = await walletFor(acc).writeContract({ address: acc.contract, abi: art.abi, functionName: "attest", args, gas: 1_500_000n });
@@ -977,7 +991,7 @@ const cmds = {
     const tip = await rest.getLatestHeight();
     const all = (await rest.listRollups()).filter((r) => /^(ROLLUP_STATUS_)?ACTIVE$/i.test(r.status));
     if (f.coverage || f.only) return boardCoverage({ f, all, tip, jobs, idHash });
-    console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes each one`));
+    console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes every based one whose history the node still serves (up to ${maxPosts} posts)`));
     const rows = await scanBoardRows(all, jobs, async (r) => {
       const row = { rollup: r.rollupId, idHash: idHash(r.rollupId) };
       try {
@@ -1257,6 +1271,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     exit <user> <QOR> --ref R    L2 withdrawal to the user's qor1 address + sealed instruction
     batch                        re-execute the inbox, submit the next batch (ML-DSA-87 anchor)
     status                       rollup, bond, inbox, batches, L2 balances
+    history                      keyless: each batch's submitter, anchored or not, and each rejection's challenger and reward
     withdraw [batch] [i]         pay withdrawal i of a final batch with a Merkle proof
     receipt [batch]              build + verify a settlement receipt (saved to evidence/)
     verify <receipt.json>        verify a receipt against the chain

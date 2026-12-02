@@ -76,7 +76,7 @@ test("an EVM row prints the full hash and says there is no EVM explorer (no inve
   for (const h of [DEPLOY, ATTEST]) {
     assert.ok(md.includes(h), "full 66-char hash present");
     assert.ok(!md.includes(`${h.slice(0, 18)}…`), "no truncation");
-    assert.ok(!md.includes(`](https://explore.qore.network/qorechain-diana/tx/${h}`), "no native-explorer link for an EVM hash");
+    assert.ok(!md.includes(`](https://explore.qore.network/tx/${h}`), "no native-explorer link for an EVM hash");
   }
   assert.match(md, /no EVM explorer/i);
 });
@@ -164,4 +164,13 @@ test("fetchChainTimes: rollups only for txs the chain returned; an error answer 
   const times = await fetchChainTimes([H("a"), H("b")], { rest: "http://x", evm: async () => undefined, rollups });
   assert.deepEqual(rollups, { [H("a")]: ["setoff-1"] });
   assert.deepEqual(Object.keys(times), [H("a")]);
+});
+
+test("fraud-upheld rows name the challenger as the Wicketgate team's watchtower only for its known addresses (#263)", () => {
+  const row = (challenger) => evidenceRows([{ t: "2026-12-01T20:17:16Z", kind: "fraud-upheld", index: 1, submittedAt: 10, height: 12, hash: "AB".repeat(32), challenger }])[0];
+  assert.match(row("qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5"), /challenger qor1ua2d…7qczvdj5 \(Wicketgate's watchtower, not run by us\)/);
+  assert.match(row("qor1ratyegj6gxuvdaqjzh7f7x2ufs5f5rgmpu79vw"), /Wicketgate's watchtower/);
+  assert.match(row("qor1v5npuskzymj2xsjk7hc5ft3w5c7mtwhyzv8fwp"), /Wicketgate's watchtower/);
+  assert.match(row("qor1unknownunknownunknownunknownunknownunk"), /\(a watchtower not run by us\)/);
+  assert.doesNotMatch(row("qor1unknownunknownunknownunknownunknownunk"), /Wicketgate|independent/);
 });
