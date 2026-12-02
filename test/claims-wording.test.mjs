@@ -29,6 +29,20 @@ for (const name of DOCS) {
   });
 }
 
+// The live dashboard is the first link a judge opens; its markup is checked raw (no markdown).
+test("web/index.html: no \"always-on\" watchtower, no \"Q-Day drill\" label", () => {
+  const html = read("web/index.html");
+  assert.doesNotMatch(html, /always[- ]on/i);
+  assert.doesNotMatch(html, /Q-Day drill/i);
+});
+
+test("AI_USAGE quotes the board snapshot with the rollups it skipped", () => {
+  const board = JSON.parse(read("evidence/network-board.json"));
+  const skipped = board.rows.filter((r) => r.note).length;
+  const flat = read("AI_USAGE.md").replace(/\s+/g, " ");
+  assert.ok(flat.includes(`${skipped} of ${board.rows.length} skipped`), `${skipped} of ${board.rows.length} skipped`);
+});
+
 test("README says where the armed watchtower runs and that batch txs are hybrid-signed", () => {
   const readme = read("README.md");
   assert.match(readme, /watch --subscribe --takeover 60/);
