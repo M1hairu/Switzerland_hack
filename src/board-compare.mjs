@@ -32,18 +32,18 @@ export function compareBoard(snapshot, live) {
     else if (c.kind === "differ") out.differ.push({ rollup: s.rollup, why: c.why });
   }
   for (const l of lRows) if (!l.idHash || !sHashes.has(l.idHash)) out.missingSnapshot.push(l.rollup ?? null);
-  out.ok = out.matched === out.total && out.differ.length === 0 && out.missingSnapshot.length === 0 && out.total > 0;
+  out.ok = out.matched === out.total && out.differ.length === 0 && out.missingLive.length === 0 && out.total > 0;
   return out;
 }
 
 export function formatCompare(r) {
   const lines = [];
   if (!r.snapshotHasHashes) lines.push("snapshot has no idHash on its rows: nothing can be matched; regenerate it with `bergwacht board`");
-  lines.push(`${r.matched}/${r.total} rows matched, ${r.advanced.length} advanced, ${r.differ.length} roots differ`);
+  lines.push(`${r.matched}/${r.total} rows matched, ${r.advanced.length} advanced, ${r.differ.length} roots differ, ${r.missingSnapshot.length} new`);
   for (const d of r.differ) lines.push(`  differs   ${d.rollup}: ${d.why}`);
   for (const a of r.advanced) lines.push(`  advanced  ${a.rollup}: ${a.why}`);
   if (r.missingLive.length) lines.push(`  missing in live: ${r.missingLive.join(", ")}`);
-  if (r.missingSnapshot.length) lines.push(`  missing in snapshot: ${r.missingSnapshot.length} live row(s) not in the file`);
+  if (r.missingSnapshot.length) lines.push(`  new: ${r.missingSnapshot.length} live row(s) not in the snapshot (not a failure)`);
   lines.push(`  ${r.verifiedRows} rows verified with batches; ${r.noBatches} with 0 batches (nothing to verify)`);
   return lines.join("\n");
 }
