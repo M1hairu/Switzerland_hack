@@ -1,4 +1,6 @@
-# CI (#13, #188): npm test, offline evidence-check and the web/verify bundle drift check on every PR and on main. The tests are offline.
+# CI (#13, #188, #206): npm test, offline evidence-check, the web/verify bundle drift check and both mutation
+# passes on every PR and on main. Everything is offline. A mutation that survives (LIVED) or no longer
+# applies (SKIP) fails the job.
 name: CI
 on:
   pull_request:
@@ -22,6 +24,10 @@ jobs:
           cache: npm
       - run: npm ci --no-fund --no-audit
       - run: npm test
+      - name: Mutation pass, process guard (12)
+        run: bash scripts/mutations.sh
+      - name: Mutation pass, security code (20)
+        run: bash scripts/mutations-security.sh
       - name: Evidence integrity (offline)
         run: node scripts/evidence-check.mjs
       - name: Verifier bundle drift check
