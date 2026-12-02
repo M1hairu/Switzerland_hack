@@ -33,6 +33,7 @@ export function tallyCoverage({ at, height, rollups = [] } = {}) {
   const out = { at, height, rollupsListed: rollups.length, rollupsCovered: 0, total: 0, reproduced: 0, divergent: 0, unchecked: 0, reasons: {}, rollups: [] };
   for (const r of rollups) {
     const row = { rollup: r.rollup, ...(r.idHash ? { idHash: r.idHash } : {}), total: 0, reproduced: 0, divergent: 0, unchecked: 0, ranges: [] };
+    if (r.replayedAtHeight) row.replayedAtHeight = r.replayedAtHeight;
     if (r.reason) row.unreadable = r.reason;
     if (r.rejected) row.rejected = r.rejected;
     const seen = new Set();

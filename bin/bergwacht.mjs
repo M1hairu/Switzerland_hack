@@ -285,9 +285,18 @@ async function boardCoverage({ f, all, tip, jobs, idHash }) {
   const deadline = f.minutes ? Date.now() + Number(f.minutes) * 60_000 : Infinity;
   console.log(c.b(`Bergwacht network coverage at height ${tip}: ${list.length} active rollups, every batch replayed, no post cap`));
   const rows = await scanBoardRows(list, jobs, async (r) => {
-    const out = Date.now() > deadline
-      ? await skipRollup(r, { rest }, "run time budget exhausted before this rollup started")
-      : await coverRollup(r, { rest, newReplayer });
+    // --cache <dir>: each finished rollup is kept (with the height it was replayed at), so a crash loses one rollup, not the run
+    const cacheFile = f.cache && f.cache !== true ? path.join(f.cache, `${idHash(r.rollupId)}.json`) : undefined;
+    let skipped = false;
+    let out = cacheFile && existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : undefined;
+    if (!out) {
+      skipped = Date.now() > deadline;
+      out = skipped
+        ? await skipRollup(r, { rest }, "run budget exhausted: the replay of this rollup did not complete")
+        : await coverRollup(r, { rest, newReplayer });
+      out.replayedAtHeight = await rest.getLatestHeight().catch(() => undefined);
+      if (cacheFile && !skipped) { mkdirSync(f.cache, { recursive: true }); writeFileSync(cacheFile, JSON.stringify(out)); }
+    }
     const n = (st) => out.batches.filter((b) => b.state === st).length;
     console.log(`  ${(only ? r.rollupId : idHash(r.rollupId).slice(0, 12)).padEnd(24)} ${String(out.batches.length).padStart(5)} batches  ${n("reproduced")} reproduced, ${n("divergent")} divergent, ${n("unchecked")} unchecked${out.reason ? `  (${out.reason})` : ""}`);
     return { ...out, idHash: idHash(r.rollupId), rollupId: r.rollupId };
@@ -316,7 +325,7 @@ async function boardCoverage({ f, all, tip, jobs, idHash }) {
   const doc = {
     ...t,
     scope: "active rollups on the testnet; total counts non-rejected batches (rejected ones are listed per rollup); reproduced = inbox range hash and state root both match",
-    command: `node bin/bergwacht.mjs board --coverage --jobs ${jobs}${f.minutes ? ` --minutes ${f.minutes}` : ""}`,
+    command: `node bin/bergwacht.mjs board --coverage --jobs ${jobs}`,
     ids: BOARD_IDS_NOTE, ...(sample ? { sample } : {}),
   };
   mkdirSync(EVIDENCE, { recursive: true });

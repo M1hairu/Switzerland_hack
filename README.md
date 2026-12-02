@@ -269,6 +269,7 @@ bw board                                   # re-execute every based rollup on th
 bw board --coverage --jobs 8               # dated count of independently replayed batches, no post cap (read-only, no key):
                                            #   reproduced = inbox range hash AND state root match; see evidence/net-coverage.json
 bw board --only bergwacht-1 --batch 3      # reproduce one batch of that count (any rollup id, or sha256(id) for a net-NN row)
+                                           #   dated counts, reasons for every unchecked range: evidence/net-coverage.md
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 
