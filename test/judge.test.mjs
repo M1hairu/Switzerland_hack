@@ -142,7 +142,12 @@ test("row 1 refuses an anchor for the right index with a different root", async 
 });
 
 test("row 1 refuses an invalid creator signature", async () => {
-  const client = anchorClient((response) => { response.body.anchors[0].pqc_signature = "00".repeat(4627); });
+  const client = anchorClient((response) => {
+    const anchor = response.body.anchors[0];
+    const signature = Buffer.from(anchor.pqc_aggregate_signature, "base64");
+    signature[0] ^= 1;
+    anchor.pqc_aggregate_signature = signature.toString("base64");
+  });
   await assert.rejects(checkFinalAnchors("bergwacht-1", client), /batch 0.*signature/);
 });
 
