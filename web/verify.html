@@ -133,6 +133,14 @@
     .big { font-size: 40px; }
     .reads th:nth-child(3), .reads td:nth-child(3) { display: none; }
   }
+  /* issue 243 calm: no dot field, bigger reading type, the setoff-1 note folded */
+  .atmos .silk { display: none; }
+  body { font-size: 18px; }
+  .lede { font-size: 20px; max-width: 38em; }
+  .note { font-size: 16px; }
+  .ours button span { font-size: 18px; } .ours button code { font-size: 12.5px; }
+  .drop > .label { font-size: 19px; }
+  footer { font-size: 15.5px; }
 </style>
 </head>
 <body>
@@ -181,10 +189,12 @@
         <button type="button" data-file="proof-bundle-bergwacht-1-batch0.json"><span>bergwacht-1, batch 0</span><code>proof-bundle-bergwacht-1-batch0.json</code></button>
       </div>
     </div>
+    <details class="how"><summary>Why a setoff-1 ticket can take minutes</summary>
     <p class="note">setoff-1 is a busy shared rollup (3,200+ posts). A ticket reads only its two posts by
       inbox sequence; if a node does not answer that query, the page falls back to reading every post of
       the rollup, which takes minutes. The <code>-tampered</code> ticket is our negative control: one hex
       digit of its key differs.</p>
+    </details>
     <details id="cfg">
       <summary>Endpoints</summary>
       <div class="grid">
