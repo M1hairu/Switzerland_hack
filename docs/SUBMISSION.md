@@ -10,10 +10,10 @@ Bergwacht is a payment rollup on QoreChain: every payment settles in public, so 
 re-execute it and prove fraud, while its invoice reference and Travel Rule data ride in the same
 transaction, sealed with ML-KEM-1024 to payer, payee and auditor. On testnet we lied four times on
 purpose: every wrong root was rejected within two blocks with 1,000 QOR slashed, the chain upheld our
-watchtower's own fraud proof for batch 8 in a drill we set up, and when the operator went idle the
-watchtower batched by itself. The claims check in five minutes with no keys: the browser verifier
-re-executes a batch and checks its ML-DSA-87 anchor against the chain, and an EVM contract checks a
-batch anchor through `pqcVerify`.
+watchtower's own fraud proof for batch 8 in a drill we set up, and when posts waited 30–60 blocks
+with no operator batch, the watchtower batched them itself. The claims check in five minutes with
+no keys: the browser verifier re-executes a batch and checks its ML-DSA-87 anchor against the chain,
+and an EVM contract checks a batch anchor through `pqcVerify`.
 
 ## Links
 
@@ -114,9 +114,9 @@ Live on testnet as `bergwacht-1`:
   watchtower alone), so nobody could land in between. The chain named our watchtower as challenger
   and paid it 500 QOR of the slashed bond (`evidence/atomic-drill-bergwacht-1-batch8.json`). It
   proves the proof path end to end, not that we win a race.
-  Where it runs on 2 Dec 2026: the armed watchtower (`bergwacht watch --subscribe --takeover 60`,
-  which holds the watcher key) runs on the operator's machine; the public server runs only the
-  keyless replay behind the dashboard and the network board.
+- **Where the watchtower runs (2 Dec 2026).** The armed watchtower (`bergwacht watch --subscribe
+  --takeover 60`, which holds the watcher key) runs on the operator's machine; the public server
+  runs only the keyless replay behind the dashboard and the network board.
 - **Hybrid signatures.** Every transaction that submitted a batch, the watchtower's included,
   carries an ML-DSA-87 signature next to secp256k1; the testnet runs
   `hybrid_signature_mode=required`. "Unanchored" means a batch has no creator's multilayer anchor,
@@ -125,8 +125,8 @@ Live on testnet as `bergwacht-1`:
   someone else's hybrid tx either: the chain checks the ML-DSA-87 signature of every
   PQC-registered signer (`evidence/cosigner-probe.json`).
 - **Watchtower: liveness (escape hatch).** Batching went on without the operator: the watchtower
-  account submitted batch 3 by hand and, with the operator idle, batches 4, 6 and 7 from its own
-  replay (unanchored, THREAT_MODEL T18). All four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415 and 11114050; check
+  account submitted batch 3 by hand, then batches 4, 6 and 7 from its own replay, each after posts
+  had waited 30 or 60 blocks (`--takeover`) with no operator batch (unanchored, THREAT_MODEL T18). All four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415 and 11114050; check
   them with `curl https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/3`, and /4, /6,
   /7).
 - **Disclosure ticket.** It opens exactly one payment for a regulator. The other payments stay
