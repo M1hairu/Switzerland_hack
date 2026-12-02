@@ -24,8 +24,8 @@ if (typeof document !== "undefined") {
     cv.setAttribute("aria-label", "Settlement batches drawn as rings on a vertical spine, newest on top");
     host.appendChild(cv);
     const ctx = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const TILT = 0.26, MONO = "11px 'JetBrains Mono', ui-monospace, monospace", TINY = "8px 'JetBrains Mono', ui-monospace, monospace";
-    let rings = [], W = 0, H = 520, dpr = 1, raf = 0, t0 = performance.now();
+    const BIG = "500 56px 'EB Garamond', 'Cormorant Garamond', Georgia, serif", TILT = 0.26, MONO = "11px 'JetBrains Mono', ui-monospace, monospace", TINY = "8px 'JetBrains Mono', ui-monospace, monospace";
+    let facts = {}, rings = [], W = 0, H = 620, dpr = 1, raf = 0, t0 = performance.now();
 
     const size = () => {
       dpr = Math.min(devicePixelRatio || 1, 1.5); W = host.clientWidth || 900;
@@ -41,9 +41,22 @@ if (typeof document !== "undefined") {
       if (!n) return;
       const step = Math.min(30, (base - top) / Math.max(1, n - 1)), R = Math.min(W * 0.2, 175);
       const y = (i) => base - i * step;
+      // measurement grid: perspective floor lines to a vanishing point above the tower, plus faint verticals
+      ctx.strokeStyle = "#ffffff0d"; ctx.lineWidth = 1; ctx.beginPath();
+      for (let gx = 0; gx <= W; gx += 60) { ctx.moveTo(gx, 0); ctx.lineTo(gx, H); }
+      for (let k = -14; k <= 14; k++) { ctx.moveTo(cx + k * 14, top - 10); ctx.lineTo(cx + k * 110, H); }
+      for (let k = 0; k < 8; k++) { const gy = base + 22 + Math.pow(k / 7, 1.8) * (H - base - 22); ctx.moveTo(0, gy); ctx.lineTo(W, gy); }
+      ctx.stroke();
       // spine
       ctx.strokeStyle = "#ffffff66"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, y(n - 1) - 26); ctx.lineTo(cx, base + 22); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(cx - 6, base + 22); ctx.lineTo(cx + 6, base + 22); ctx.stroke();
+      ctx.font = TINY; ctx.fillStyle = "#ffffff77"; ctx.strokeStyle = "#ffffff55";
+      list.forEach((g, i) => { ctx.beginPath(); ctx.moveTo(cx - 5, y(i)); ctx.lineTo(cx, y(i)); ctx.stroke(); if (g.height != null && (i % 2 === 0 || i === n - 1)) { ctx.textAlign = "right"; ctx.fillText(`#${g.height}`, cx - 9, y(i) + 3); ctx.textAlign = "left"; } });
+      // dimension line, right edge
+      const dx = W - 14, d0 = y(n - 1) - 26, d1 = base + 22; ctx.strokeStyle = "#ffffff55"; ctx.beginPath();
+      ctx.moveTo(dx, d0); ctx.lineTo(dx, d1); ctx.moveTo(dx - 5, d0); ctx.lineTo(dx + 5, d0); ctx.moveTo(dx - 5, d1); ctx.lineTo(dx + 5, d1); ctx.stroke();
+      ctx.save(); ctx.translate(dx - 6, (d0 + d1) / 2); ctx.rotate(-Math.PI / 2); ctx.textAlign = "center"; ctx.fillStyle = "#ffffff99"; ctx.font = MONO;
+      ctx.fillText(`${rings.length} batches · ${rings.reduce((s, g) => s + g.count, 0)} inbox entries`, 0, 0); ctx.restore(); ctx.textAlign = "left";
       const anchors = {};
       list.forEach((g, i) => {
         const r = g.radius * R, cy = y(i), col = g.rejected ? "#ff7ac8" : g.newest ? "#6fb8ff" : g.final ? "#ffffff55" : "#ffffff99";
@@ -67,22 +80,29 @@ if (typeof document !== "undefined") {
       });
       // callouts
       const rej = [...list].reverse().find((g) => g.rejected), nw = list[n - 1], gen = list[0];
+      const txt = (k) => (facts[k] == null ? "–" : String(facts[k]));
+      const kx = facts.all ? "all re-executed" : "re-executed by replay";
       const boxes = [];
-      if (nw) boxes.push({ g: nw, side: 1, lines: [`batch ${nw.index} · newest`, nw.height != null ? `height #${nw.height}` : "", `root ${nw.short}`], col: "#6fb8ff" });
-      if (rej) boxes.push({ g: rej, side: -1, lines: [`batch ${rej.index} · drill`, "wrong root rejected", `root ${rej.short}`], col: "#ff7ac8" });
+      if (nw) boxes.push({ g: nw, side: 1, big: txt("final"), lines: [`batches final · ${kx}`, `batch ${nw.index} newest${nw.height != null ? ` · #${nw.height}` : ""}`, `root ${nw.short}`], col: "#6fb8ff" });
+      if (rej) boxes.push({ g: rej, side: -1, big: txt("rejected"), lines: ["wrong roots caught · rejected on chain", `batch ${rej.index} drill`, `root ${rej.short}`], col: "#ff7ac8" });
       if (gen && gen !== nw) boxes.push({ g: gen, side: 1, lines: [`batch ${gen.index} · genesis`, gen.count ? `inbox ${gen.labels[0]}…${gen.labels[gen.labels.length - 1]}` : "", `root ${gen.short}`], col: "#ffffffaa" });
-      ctx.font = MONO; ctx.lineWidth = 1;
+      boxes.push({ g: { index: "base" }, base: true, side: -1, big: txt("escrow"), lines: ["QOR escrow on QoreChain", "held by the rollup"], col: "#ffffffcc" });
+      anchors.base = { x: cx, y: base + 22, r: 0 };
+      ctx.lineWidth = 1;
       for (const b of boxes) {
-        const lines = b.lines.filter(Boolean), w = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 20, h = lines.length * 16 + 12;
-        const a = anchors[b.g.index], ax = a.x + b.side * a.r, bx = b.side > 0 ? W - w - 12 : 12, by = Math.min(Math.max(a.y - h / 2 + (b.g.newest ? 18 : 0), 6), H - h - 6);
+        ctx.font = MONO;
+        const lines = b.lines.filter(Boolean), bigW = b.big ? (ctx.font = BIG, ctx.measureText(b.big).width) : 0; ctx.font = MONO;
+        const w = Math.max(bigW, ...lines.map((l) => ctx.measureText(l).width)) + 22, h = lines.length * 16 + 14 + (b.big ? 52 : 0);
+        const a = anchors[b.g.index], ax = a.x + b.side * a.r, bx = b.side > 0 ? W - w - 34 : 12;
+        const by = b.base ? H - h - 14 : Math.min(Math.max(a.y - h / 2 + (b.g.newest ? 18 : 0), 6), H - h - 6);
         const ex = b.side > 0 ? bx : bx + w, ey = by + h / 2;
         ctx.strokeStyle = "#ffffff55"; ctx.beginPath(); ctx.moveTo(ex, ey); ctx.lineTo(ex - b.side * 24, ey); ctx.lineTo(ax, a.y); ctx.stroke();
         ctx.fillStyle = b.col; ctx.beginPath(); ctx.arc(ax, a.y, 2.5, 0, 7); ctx.fill();
         ctx.fillStyle = "#000"; ctx.fillRect(bx, by, w, h); ctx.strokeStyle = "#ffffff33"; ctx.strokeRect(bx + .5, by + .5, w, h);
-        lines.forEach((l, k) => { ctx.fillStyle = k === 0 ? b.col : "#ffffffbb"; ctx.fillText(l, bx + 10, by + 18 + k * 16); });
+        let ty = by + 18;
+        if (b.big) { ctx.font = BIG; ctx.fillStyle = b.col; ctx.fillText(b.big, bx + 11, by + 50); ctx.font = MONO; ty = by + 70; }
+        lines.forEach((l, k) => { ctx.fillStyle = k === 0 ? b.col : "#ffffffbb"; ctx.fillText(l, bx + 11, ty + k * 16); });
       }
-      ctx.fillStyle = "#ffffff77"; ctx.font = MONO; ctx.textAlign = "center";
-      ctx.fillText(`bergwacht-1 · ${rings.length} batches · ${rings.reduce((s, g) => s + g.count, 0)} inbox entries`, cx, H - 8); ctx.textAlign = "left";
       if (!still && !document.hidden) raf = requestAnimationFrame(frame);
     }
     const go = () => { if (!raf) raf = requestAnimationFrame(frame); };
@@ -90,7 +110,8 @@ if (typeof document !== "undefined") {
     addEventListener("resize", () => { size(); go(); });
     let last = "";
     const tick = async () => {
-      try { const o = await (await fetch("/api/overview")).json(); if (o.error) return; const r = toRings(o.batches), k = JSON.stringify(r); if (k !== last) { last = k; rings = r; go(); } } catch {}
+      try { const o = await (await fetch("/api/overview")).json(); if (o.error) return; const fin = o.batches.filter((b) => /FINAL/i.test(b.status)); facts = { final: o.counts?.final, rejected: o.counts?.rejected, escrow: o.rollup?.escrow == null ? null : (Number(o.rollup.escrow) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 2 }), all: fin.length > 0 && fin.every((b) => b.verified === true) };
+      const r = toRings(o.batches), k = JSON.stringify([r, facts]); if (k !== last) { last = k; rings = r; go(); } } catch {}
     };
     size(); tick(); setInterval(tick, 4000);
   }
