@@ -220,10 +220,11 @@ export class Replayer {
         continue;
       }
       const v = await this.check(b, ledger, links);
-      this.verdicts.set(key, { ...v, status: b.status });
+      // commitCheck (network coverage over thousands of batches): keep the verdict, not the state it was built from
+      this.verdicts.set(key, this.commitCheck ? { valid: v.valid, honestRoot: v.honestRoot, commit: v.commit, status: b.status } : { ...v, status: b.status });
       if (v.valid) {
         ledger = v.ledger; links = v.links; inboxEnd = b.inboxEnd;
-        ledgerAt.set(b.batchIndex, ledger);
+        if (!this.commitCheck) ledgerAt.set(b.batchIndex, ledger);
         if (v.withdrawals.length) withdrawals[b.batchIndex] = wJson(v.withdrawals);
         if (v.entries.some((e) => this.ours.has(e.poster.replace(/^deposit:/, "")))) {
           ourBatches.push({ index: b.batchIndex, submittedAt: b.submittedAt, final: isFinal(b.status) });
