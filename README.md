@@ -248,6 +248,14 @@ bw evidence                                # evidence/ONCHAIN.md from the event 
 ```
 
 ExitVault, instant-exit and exit-relayer are modules with tests, not deployed and not in the CLI.
+`src/scenario-cycle.mjs` runs the whole instant-exit cycle **offline, on fixtures** (no chain, no
+keys; `node --test test/scenario-cycle.test.mjs`): a sealed L2 withdrawal to the vault's exit
+address → a data receipt showing the ciphertext and its L2 payment in one batch (inclusion only, no
+plaintext, no key) → two watchtowers replay the batch and sign → a relayer fronts it before
+finality → after finality one sweep repays the vault. A second relayer pass is refused
+(`AlreadyFronted`); with one signature or an empty reserve nothing is fronted and the exit address
+pays the user in full after finality. The vault there is `ExitVaultMirror`, a JS mirror of the
+contract's checks, not the deployed contract.
 
 `bw demo` runs pay → exit → peek → audit → batch → status in one go.
 
