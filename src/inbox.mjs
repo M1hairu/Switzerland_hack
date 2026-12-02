@@ -65,7 +65,8 @@ class InboxIndex {
     from = Number(from); to = Number(to);
     if (to <= from) return [];
     const missing = () => { for (let s = from + 1; s <= to; s++) if (!this.bySeq.has(s)) return true; return false; };
-    if (missing()) await this.refresh();
+    // one scan at a time: concurrent range reads (replay prefetch, #291) share it instead of each paging the whole history
+    if (missing()) await (this.scanning ??= this.refresh().finally(() => { this.scanning = undefined; }));
     return checkedRange({ rest, chainId: CHAIN, rollupId: this.rollupId, from, to, bySeq: this.bySeq });
   }
 }

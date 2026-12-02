@@ -37,7 +37,8 @@ import { createStreamObserver, pickCheckpoint } from "../src/stream-observer.mjs
 import { postsFromTx, depositsFromTx } from "../src/inbox-read.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 import { compareBoard, formatCompare, boardRoot, boardStatus, scanBoardRows } from "../src/board-compare.mjs";
-import { coverRollup, skipRollup, tallyCoverage } from "../src/net-coverage.mjs";
+import { coverRollup, skipRollup, tallyCoverage, mergeCoverage } from "../src/net-coverage.mjs";
+import { prefillInbox } from "../src/post-fetch.mjs";
 const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
 import { takeOverPlanMatches } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
@@ -281,7 +282,15 @@ async function solvency(rp, id, alerts) {
  */
 async function boardCoverage({ f, all, tip, jobs, idHash }) {
   const rp = new Map();
-  const newReplayer = (id) => { const r = new Replayer(id, { resume: false, commitCheck: true, prepareProofs: false }); rp.set(id, r); return r; };
+  const budgetAt = f.minutes ? Date.now() + Number(f.minutes) * 60_000 : undefined;
+  const conc = f.concurrency && f.concurrency !== true ? Number(f.concurrency) : 8; // batches whose RPC reads are in flight at once
+  // --cache <dir> also keeps a validated checkpoint per rollup (#291): an interrupted run resumes where it stopped
+  const newReplayer = (id) => {
+    const cp = f.cache && f.cache !== true ? { file: path.join(f.cache, `${Buffer.from(sha256(new TextEncoder().encode(id))).toString("hex")}.checkpoint.json`), every: 100 } : undefined;
+    if (cp) mkdirSync(f.cache, { recursive: true });
+    const r = new Replayer(id, { resume: false, commitCheck: true, prepareProofs: false, checkpoint: cp, concurrency: conc, deadline: budgetAt });
+    rp.set(id, r); return r;
+  };
   const only = f.only === true ? (() => { throw new Error("usage: board --only <rollup id | sha256(rollup id)> [--batch N]"); })() : f.only;
   const list = only ? all.filter((r) => r.rollupId === only || idHash(r.rollupId) === String(only).toLowerCase()) : all;
   if (!list.length) throw new Error(`no active rollup matches ${only}`);
@@ -294,16 +303,47 @@ async function boardCoverage({ f, all, tip, jobs, idHash }) {
     let out = cacheFile && existsSync(cacheFile) ? JSON.parse(readFileSync(cacheFile, "utf8")) : undefined;
     if (!out) {
       skipped = Date.now() > deadline;
-      out = skipped
+      // --parallel-posts N: download this rollup's posts in N parallel pages first (coverage path only; the index file is the one `watch` uses).
+      // With --cache, each page is checkpointed so a budget stop resumes the history scan without re-reading finished pages (#291).
+      const pp = Number(f["parallel-posts"]);
+      if (!skipped && f["parallel-posts"] && r.executionVm === "qledger-v1") {
+        const t0 = Date.now();
+        try {
+          const res = await prefillInbox({
+            rest, rollupId: r.rollupId, dir: DIR, concurrency: pp, deadline,
+            pageCacheDir: f.cache && f.cache !== true ? path.join(f.cache, "pages") : undefined,
+            log: (m) => console.log(c.d(`    ${idHash(r.rollupId).slice(0, 8)} ${m} (${Math.round((Date.now() - t0) / 1000)}s)`)),
+          });
+          console.log(c.d(`    posts ready: head ${res.head}${res.reused ? " (index reused)" : ""}, ${Math.round((Date.now() - t0) / 1000)}s`));
+        } catch (e) {
+          if (!/budget|deadline|unfinished/i.test(String(e?.message || e))) throw e;
+          skipped = true;
+          out = await skipRollup(r, { rest }, "run budget exhausted: inbox history scan unfinished");
+          console.log(c.d(`    posts scan paused under budget (${Math.round((Date.now() - t0) / 1000)}s): ${e.message}`));
+        }
+      }
+      if (!out) out = skipped
         ? await skipRollup(r, { rest }, "run budget exhausted: the replay of this rollup did not complete")
         : await coverRollup(r, { rest, newReplayer });
       out.replayedAtHeight = await rest.getLatestHeight().catch(() => undefined);
-      if (cacheFile && !skipped) { mkdirSync(f.cache, { recursive: true }); writeFileSync(cacheFile, JSON.stringify(out)); }
+      if (cacheFile && !skipped && !rp.get(r.rollupId)?.stopped && !out.batches.some((b) => b.state === "unchecked" && /RPC failure/.test(b.reason))) { mkdirSync(f.cache, { recursive: true }); writeFileSync(cacheFile, JSON.stringify(out)); }
     }
     const n = (st) => out.batches.filter((b) => b.state === st).length;
     console.log(`  ${(only ? r.rollupId : idHash(r.rollupId).slice(0, 12)).padEnd(24)} ${String(out.batches.length).padStart(5)} batches  ${n("reproduced")} reproduced, ${n("divergent")} divergent, ${n("unchecked")} unchecked${out.reason ? `  (${out.reason})` : ""}`);
     return { ...out, idHash: idHash(r.rollupId), rollupId: r.rollupId };
   });
+  if (only && f["merge-prev"] && f.batch === undefined) {
+    // --merge-prev <evidence json>: keep the other rollups' rows (each with its own replayedAtHeight), replace this one's
+    if (f["merge-prev"] === true) throw new Error("usage: --merge-prev <evidence/net-coverage.json>");
+    const prev = JSON.parse(readFileSync(f["merge-prev"], "utf8"));
+    const fresh = tallyCoverage({ at: "", height: tip, rollups: anonymizeBoardRows(rows.map(({ rollupId, ...x }) => x)) }).rollups;
+    const doc = mergeCoverage(prev, fresh, { at: new Date().toISOString(), height: tip });
+    doc.command = `node bin/bergwacht.mjs board --coverage --only ${rows[0].idHash} --parallel-posts ${f["parallel-posts"] || 1} --merge-prev evidence/net-coverage.json`;
+    writeFileSync(f["merge-prev"], JSON.stringify(doc, null, 2) + "\n");
+    console.log(c.b(`  total ${doc.total}: ${doc.reproduced} reproduced, ${doc.divergent} divergent, ${doc.unchecked} unchecked; ${doc.rollupsCovered}/${doc.rollupsListed} rollups with a reproduced batch; updated ${f["merge-prev"]}`));
+    if (!doc.reconciled) throw new Error("totals do not reconcile");
+    return;
+  }
   if (only) {
     const row = rows[0], batchArg = f.batch;
     if (batchArg !== undefined) {

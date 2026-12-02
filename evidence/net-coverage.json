@@ -1,16 +1,16 @@
 {
-  "at": "2026-12-02T21:49:59.530Z",
-  "height": 11169487,
+  "at": "2026-12-02T23:26:48.923Z",
+  "height": 11173317,
   "rollupsListed": 26,
   "rollupsCovered": 16,
-  "total": 4861,
+  "total": 4878,
   "reproduced": 616,
   "divergent": 0,
-  "unchecked": 4245,
+  "unchecked": 4262,
   "reasons": {
     "not qledger-v1 (unknown)": 20,
     "history pruned by the node: cannot re-execute from genesis": 282,
-    "run budget exhausted: the replay of this rollup did not complete": 3943
+    "run budget exhausted: inbox history scan unfinished": 3960
   },
   "rollups": [
     {
@@ -204,18 +204,18 @@
     {
       "rollup": "net-16",
       "idHash": "8d693857c1c02a82fcfc98a75f9278e3c5632be0e0289e88072aa1c122867a1b",
-      "total": 3943,
+      "total": 3960,
       "reproduced": 0,
       "divergent": 0,
-      "unchecked": 3943,
+      "unchecked": 3960,
       "ranges": [
         {
           "from": 0,
-          "to": 3942,
-          "reason": "run budget exhausted: the replay of this rollup did not complete"
+          "to": 3959,
+          "reason": "run budget exhausted: inbox history scan unfinished"
         }
       ],
-      "replayedAtHeight": 11169494
+      "replayedAtHeight": 11173466
     },
     {
       "rollup": "setoff-1",
@@ -334,12 +334,19 @@
   ],
   "reconciled": true,
   "scope": "active rollups on the testnet; total counts non-rejected batches (rejected ones are listed per rollup); reproduced = inbox range hash and state root both match",
-  "command": "node bin/bergwacht.mjs board --coverage --jobs 8 --cache <dir>, then the same command with --minutes -1 (budget already spent: rollups without a finished replay are listed unchecked with reason \"run budget exhausted\")",
+  "command": "node bin/bergwacht.mjs board --coverage --only <idHash> --parallel-posts 1 --cache <dir> --minutes M --merge-prev evidence/net-coverage.json",
   "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch",
   "sample": {
     "rollup": "bergwacht-1",
     "batch": 12,
     "command": "node bin/bergwacht.mjs board --only bergwacht-1 --batch 12"
   },
-  "runNote": "net-16 (3,943 batches) did not finish: two full replay attempts (~16 and ~39 min) ended without a result before the deadline, so all its batches are unchecked and none counted as reproduced. The other rollups were replayed in full by the same command; a re-run with a working net-16 replay fills it in."
+  "runNote": "#291 keyless Diana run, 2026-12-02T23:20:40Z\u201323:26:48Z (wall ~6 min across an interrupt + resume). Command: board --coverage --only <net-16 idHash> --parallel-posts 1 --cache <dir> --minutes 3 --merge-prev evidence/net-coverage.json. Inbox tx-search page cache resumed after kill: 8 pages on disk \u2192 continued at page 10/265 (no re-read of finished pages); ended with 13/265 rdk_data_posted pages cached. net-16: 0 reproduced, 0 divergent, 3960 unchecked (reason: run budget exhausted: inbox history scan unfinished). Node still ~20\u201325 s per 100-tx page; ~265 pages \u2248 90+ min before replay starts. Counts for other rollups kept from the prior snapshot via --merge-prev; net-16 total grew 3943\u21923960 as the chain advanced.",
+  "largestUnchecked": {
+    "rollup": "net-16",
+    "from": 0,
+    "to": 3959,
+    "batches": 3960,
+    "why": "inbox history scan page-cached under --cache (resumed live: 8\u219213/265 pages) but still unfinished inside the RPC budget; replay never started (~20\u201325 s/page on the public node)"
+  }
 }
