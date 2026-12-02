@@ -34,9 +34,9 @@ import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
-import { compareBoard, formatCompare, boardRoot, boardStatus } from "../src/board-compare.mjs";
+import { compareBoard, formatCompare, boardRoot, boardStatus, scanBoardRows } from "../src/board-compare.mjs";
 const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
-import { takeOverDecision } from "../src/escape.mjs";
+import { takeOverDecision, takeOverPlanMatches } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
@@ -859,33 +859,43 @@ const cmds = {
     const idHash = (x) => Buffer.from(sha256(new TextEncoder().encode(x))).toString("hex");
     const f = flags(args);
     const maxPosts = Number(f["max-posts"] ?? 6000);
+    const jobs = Number(f.jobs ?? 3);
+    if (f.jobs === true || !Number.isInteger(jobs) || jobs < 1 || jobs > 8) throw new Error("usage: --jobs <1–8>");
     const tip = await rest.getLatestHeight();
-    const all = (await rest.listRollups()).filter((r) => String(r.status).toUpperCase().includes("ACTIVE"));
-    const rows = [];
+    const all = (await rest.listRollups()).filter((r) => /^(ROLLUP_STATUS_)?ACTIVE$/i.test(r.status));
     console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes each one`));
-    for (const r of all) {
+    const rows = await scanBoardRows(all, jobs, async (r) => {
       const row = { rollup: r.rollupId, idHash: idHash(r.rollupId) };
       try {
-        const inbox = await rest.getInbox(r.rollupId).catch(() => null);
-        if (!inbox || inbox.sequencing !== "based") { row.note = "not based (zk/private): skipped"; rows.push(row); continue; }
-        row.posts = inbox.headSequence; row.lag = inbox.headSequence - inbox.consumedSequence;
-        if (inbox.headSequence > maxPosts) { row.note = `>${maxPosts} posts: skipped (use --max-posts)`; rows.push(row); continue; }
-        const rp = new Replayer(r.rollupId);
-        let verified = 0, fraud = 0, rejected = 0;
-        await rp.sync({ onBatch: (b, v, fresh) => { if (!fresh) return; if (v.rejected) rejected++; else if (v.valid) verified++; else fraud++; } });
-        const bs = await rest.listBatches(r.rollupId);
-        const last = bs.reduce((m, b) => Math.max(m, b.submittedAt), 0);
-        Object.assign(row, { batches: bs.length, verified: verified + (rp.final.lastSubmittedAt >= 0 ? 0 : 0), fraud, rejected, lastBatchAgo: last ? tip - last : null, ok: fraud === 0 });
-        // batches already in the persisted final snapshot were verified in an earlier run
-        row.verified = bs.filter((b) => !isRejected(b.status)).length - fraud;
-        Object.assign(row, boardRoot(bs, rp.final.batchIndex)); // the chain's own root for that batch; verified batches matched it
+        const inbox = await rest.getInbox(r.rollupId);
+        if (inbox.sequencing !== "based") return { ...row, note: "not based (zk/private): skipped" };
+        row.posts = inbox.headSequence;
+        row.lag = inbox.headSequence - inbox.consumedSequence;
+        if (inbox.headSequence > maxPosts) return { ...row, note: `>${maxPosts} posts: skipped (use --max-posts)` };
+        const rp = new Replayer(r.rollupId, { prepareProofs: false });
+        const checkpoint = rp.final.lastSubmittedAt;
+        await rp.sync();
+        const active = rp.batches.filter((b) => !isRejected(b.status));
+        const last = active.reduce((height, b) => Math.max(height, b.submittedAt), 0);
+        let verified = 0, fraud = 0;
+        for (const batch of active) {
+          const verdict = rp.verdicts.get(batchKey(batch));
+          if (verdict?.valid === false) fraud++;
+          else if (verdict?.valid === true || (isFinal(batch.status) && batch.submittedAt <= checkpoint)) verified++;
+        }
+        if (verified + fraud < active.length) return { ...row, note: "batch history changed: re-run the board" };
+        Object.assign(row, {
+          batches: active.length, verified, fraud, rejected: rp.batches.length - active.length,
+          lastBatchAgo: last ? Math.max(0, tip - last) : null, ok: fraud === 0,
+        }, boardRoot(active, rp.final.batchIndex));
       } catch (e) {
-        // never let an error message carry the rollup id into the committed evidence
         row.note = /no longer holds/.test(e.message) ? "history pruned by the node: cannot re-execute from genesis" : e.message.split(r.rollupId).join("<rollup>").slice(0, 80);
       }
-      rows.push(row);
+      return row;
+    });
+    for (const row of rows) {
       const txt = boardStatus(row), st = row.fraud ? c.r(txt) : row.batches && !row.note ? c.g(txt) : c.d(txt);
-      console.log(`  ${r.rollupId.padEnd(24)} ${String(row.posts ?? "").padStart(6)} posts  lag ${String(row.lag ?? "").padStart(4)}  ${st}`);
+      console.log(`  ${row.rollup.padEnd(24)} ${String(row.posts ?? "").padStart(6)} posts  lag ${String(row.lag ?? "").padStart(4)}  ${st}`);
     }
     if (f.compare) {
       if (f.compare === true) throw new Error("usage: bergwacht board --compare <file>");
@@ -938,15 +948,20 @@ const cmds = {
   async watch(...args) {
     const f = flags(args);
     const id = rollupId();
-    const tx = await connect("watcher");
-    const rp = replayer(id);
-    const auditorKey = hasAccount("auditor") ? await rest.getKemKey(addr("auditor")).catch(() => undefined) : undefined;
+    const observe = Boolean(f.observe);
+    if (observe && f.takeover !== undefined) throw new Error("--observe cannot be combined with --takeover");
+    const stallBlocks = f.takeover === undefined ? undefined : Number(f.takeover === true ? 120 : f.takeover);
+    if (stallBlocks !== undefined && !(Number.isInteger(stallBlocks) && stallBlocks > 0)) throw new Error("usage: --takeover <blocks>, a positive whole number");
+    const tx = observe ? null : await connect("watcher");
+    const rp = observe ? new Replayer(id, { prepareProofs: false }) : replayer(id);
+    const auditorKey = !observe && hasAccount("auditor") ? await rest.getKemKey(addr("auditor")).catch(() => undefined) : undefined;
     const auditorFp = auditorKey ? bytesToHex(kemKeyFingerprint(auditorKey.publicKey)) : undefined;
     const quiet = Boolean(f.quiet);
-    console.log(c.b(`watchtower ${tx.address} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
-    log({ kind: "watch-start", watcher: tx.address, rollup: id });
+    const title = observe ? "observer" : `watchtower ${tx.address}`;
+    console.log(c.b(`${title} on ${id}`) + c.d(`  (independent re-execution every ${f.interval ?? 4}s; Ctrl-C to stop)`));
+    log({ kind: "watch-start", watcher: tx?.address, rollup: id, ...(observe ? { mode: "observe" } : {}) });
     let before = 0n;
-    const challenger = makeChallenger({
+    const challenger = observe ? null : makeChallenger({
       keyOf: batchKey, isRejected, isFinal, fetchBatch: (i) => rest.getBatch(id, i),
       send: async (b, v) => {
         before = BigInt(await rest.getBalance(tx.address));
@@ -968,10 +983,10 @@ const cmds = {
     const onBatch = async (b, v, fresh) => {
       const tag = `batch ${b.batchIndex}`;
       if (v.rejected) {
-        const why = v.valid === false ? `: our replay agrees, published root ${short(b.stateRoot)} ≠ honest ${short(v.honestRoot)}`
+        const why = v.valid === false ? `: our replay agrees, ${v.stateOk ? "withdrawals root differs" : `published root ${short(b.stateRoot)} ≠ replayed ${short(v.honestRoot)}`}`
           : v.valid === true ? c.y(": our replay found this batch HONEST") : "";
-        console.log(`  ${tag}: ${c.r(b.status)}${c.d(why)}${v.valid === false ? c.d(" (another watchtower challenged first)") : ""}`);
-        if (v.valid === false) console.log(c.d(`    our fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
+        console.log(`  ${tag}: ${c.r(b.status)}${c.d(why)}${v.valid === false && !observe ? c.d(" (another watchtower challenged first)") : ""}`);
+        if (v.proof) console.log(c.d(`    our fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
         log({ kind: "batch-status", index: b.batchIndex, status: b.status });
         return;
       }
@@ -981,16 +996,19 @@ const cmds = {
         return;
       }
       if (v.valid) {
-        const ours = v.entries.filter((e) => ROLES.some((r) => hasAccount(r) && e.poster.replace(/^deposit:/, "") === addr(r))).length;
+        const ours = observe ? 0 : v.entries.filter((e) => ROLES.some((r) => hasAccount(r) && e.poster.replace(/^deposit:/, "") === addr(r))).length;
         if (!quiet || ours) console.log(`  ${tag}: ${v.entries.length} posts re-executed, root ${short(b.stateRoot)} ${c.g("matches")}${ours ? c.cy(`  (${ours} of ours)`) : ""}`);
         log({ kind: "verified", index: b.batchIndex, posts: v.entries.length, ours });
       } else {
-        console.log(`  ${tag}: published root ${c.r(short(b.stateRoot))}, honest root ${c.g(short(v.honestRoot))}  ${c.r("FRAUD")}`);
-        console.log(c.d(`    fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
+        const mismatch = v.stateOk ? "withdrawals root differs"
+          : `published state root ${c.r(short(b.stateRoot))}, replayed root ${c.g(short(v.honestRoot))}`;
+        console.log(`  ${tag}: ${mismatch}  ${c.r("FRAUD")}`);
+        if (v.proof) console.log(c.d(`    fraud proof ${v.proof.length} B, local check: ${v.proofChecks ? "holds" : "FAILS"}`));
         log({ kind: "fraud-detected", index: b.batchIndex, root: b.stateRoot, honest: v.honestRoot });
-        await challenger.handle(b, v);
+        await challenger?.handle(b, v);
         return;
       }
+      if (observe) return;
       // confidentiality coverage of OUR payments, without decrypting anything
       const { pairs, unbound, bareTxs } = pairInstructions(v.entries, { executed: v.executed, links: v.links });
       const mine = (p) => ROLES.some((r) => hasAccount(r) && p.poster === addr(r));
@@ -1008,11 +1026,13 @@ const cmds = {
     };
     // Escape hatch (--takeover <blocks>): if posts wait longer than that and no wrong batch is
     // standing, the watchtower bonds itself and submits the batch its own replay computed.
-    const stallBlocks = f.takeover === undefined ? undefined : Number(f.takeover === true ? 120 : f.takeover);
-    if (stallBlocks !== undefined && !(Number.isInteger(stallBlocks) && stallBlocks > 0)) throw new Error("usage: --takeover <blocks>, a positive whole number");
     let lastReason = "";
     const escape = async (tip) => {
       const inbox = await rest.getInbox(id);
+      if (Number(inbox.consumedSequence) !== Number(tip.inboxEnd)) {
+        console.log(c.d("  escape hatch: the chain moved; re-sync first"));
+        return;
+      }
       const head = Number(inbox.headSequence);
       const unresolvedFraud = Boolean(tip.standingFraud);
       let oldestPendingHeight;
@@ -1034,23 +1054,34 @@ const cmds = {
         check(await tx.bondRollupSubmitter({ rollupId: id, amount: (BigInt(params.minSubmitterBond) - have).toString() }, { fee: "auto" }),
           `watchtower bonds as a submitter (${qor(BigInt(params.minSubmitterBond) - have)})`);
       }
-      // build only on the exact state we verified: the chain must have consumed what our tip did
-      const now = await rest.getInbox(id);
-      if (Number(now.consumedSequence) !== Number(tip.inboxEnd)) { console.log(c.d(`  escape hatch: the chain moved (consumed #${now.consumedSequence}, our tip #${tip.inboxEnd}); re-sync first`)); return; }
       const plan = await planQledgerBatch(rest, { chainId: CHAIN, rollupId: id, submitter: tx.address, ledger: tip.ledger.clone() });
       if (!plan.entries.length) return;
+      if (!takeOverPlanMatches(inbox, await rest.getInbox(id), plan)) {
+        console.log(c.d("  escape hatch: the chain moved during planning; re-sync first"));
+        return;
+      }
       check(await tx.submitBatch(plan.input, { fee: "auto" }),
         `watchtower submits batch ${plan.input.batchIndex}: ${plan.entries.length} posts from its own replay (unanchored: not the creator, see THREAT_MODEL T18)`);
       log({ kind: "escape", index: Number(plan.input.batchIndex), posts: plan.entries.length, submitter: tx.address, reason: d.reason });
       lastReason = "";
     };
-    // One sync at a time: the poll loop and WebSocket events share the replayer.
+    // Polls and WebSocket events share one loop and one signing account.
     let syncing = null, rerun = false;
     const runSync = async () => {
       if (syncing) { rerun = true; return syncing; }
       syncing = (async () => {
         try {
-          do { rerun = false; await rp.sync({ onBatch }); await challenger.retry(rp.verdicts); } while (rerun);
+          let tip;
+          do {
+            rerun = false;
+            tip = await rp.sync({ onBatch });
+            await challenger?.retry(rp.verdicts);
+            if (stallBlocks !== undefined) {
+              try { await escape(tip); }
+              catch (e) { console.log(c.d(`  (takeover error: ${e.message.slice(0, 160)})`)); }
+            }
+          } while (rerun);
+          return tip;
         } catch (e) {
           console.log(c.d(`  (sync error: ${e.message.slice(0, 160)})`));
         } finally { syncing = null; }
@@ -1061,16 +1092,16 @@ const cmds = {
     if (f.subscribe && !f.once) {
       const wsUrl = `${rdk.network.endpoints.rpc.replace(/^http/, "ws")}/websocket`;
       subscribeBatches(wsUrl, id, (ev) => {
-        eventAt.set(`${ev.batchIndex}@${ev.height}`, Date.now());
+        if (challenger) eventAt.set(`${ev.batchIndex}@${ev.height}`, Date.now());
         console.log(c.d(`  event: batch ${ev.batchIndex} submitted in block ${ev.height} (${short(ev.txHash)})`));
         runSync();
       }, { onState: (st) => console.log(c.d(`  events: ${st} (${wsUrl})`)) });
     }
     for (;;) {
       try {
-        await runSync();
-        await solvency(rp, id, true);
-        if (stallBlocks !== undefined && rp.tip) await escape(rp.tip);
+        const tip = await runSync();
+        if (observe && f.once && (!tip || tip.standingFraud)) process.exitCode = 1;
+        if (tip) await solvency(rp, id, true);
       } catch (e) {
         console.log(c.d(`  (poll error: ${e.message.slice(0, 160)})`));
       }
@@ -1128,7 +1159,8 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
                                  --iso20022 writes camt.054 XML (evidence/ or stdout with -)
   watchtower
     watch [--once]               re-execute every batch, prove fraud, check sealed coverage
-    board [--max-posts N]        re-execute every based rollup on the testnet (evidence/network-board.json)
+    watch --observe [--subscribe] [--once]  monitor batch roots and solvency without keys
+    board [--max-posts N] [--jobs N]  re-execute based rollups on the testnet (default: 3 workers)
     board --compare <file>       same run, read-only: diff the live board against a saved snapshot
     cheat                        the operator publishes a batch with a wrong state root
     disclose <seq> [--as role]   ticket opening ONE payment for a regulator (evidence/ticket-*.json)
