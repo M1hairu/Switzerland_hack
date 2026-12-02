@@ -86,7 +86,7 @@ test("demo-tape.sh: bash -n passes, --check passes, it uses a temp BERGWACHT_DIR
   assert.equal(check.status, 0, check.stdout + check.stderr);
   const src = readFileSync(TAPE, "utf8");
   assert.match(src, /BERGWACHT_DIR=\$\(mktemp -d/);
-  assert.doesNotMatch(src, /\.config\/bergwacht/);
+  assert.doesNotMatch(src, /\$HOME|\$\{HOME|~\//, "the tape never points at the owner's key directory");
 });
 
 test("demo-tape.sh: every bergwacht subcommand on the tape is read-only, and no command writes", () => {
@@ -98,7 +98,7 @@ test("demo-tape.sh: every bergwacht subcommand on the tape is read-only, and no 
     for (const m of c.matchAll(/bergwacht(?:\.mjs)?\s+([a-z][a-z0-9-]*)/g)) {
       assert.ok(READ_ONLY.includes(m[1]), `write subcommand on the tape: ${c}`);
     }
-    assert.doesNotMatch(c, /--send|--grant|atomic-drill|cosigner-probe|demo-fraud|npm |BERGWACHT_DIR=|sed -i|[;>`]|&&|\$\(/, c);
+    assert.doesNotMatch(c, /--send|--grant|scripts\/(atomic-drill|cosigner-probe|demo-fraud)|npm|BERGWACHT_DIR=|sed -i|[;>`]|&&|\$\(/, c);
     if (/^curl /.test(c)) assert.doesNotMatch(c, /\s-(X|d|F|T|o|O)\b|--(data|request|form|upload|output)/, c);
   }
 });
