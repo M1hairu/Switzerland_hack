@@ -1,0 +1,317 @@
+// #216: a portable proof bundle for one Bergwacht batch. One JSON file carries four parts (the
+// batch claim, the pre-state, the inbox inputs, the signed anchor) and a SHA-256 manifest of them;
+// verify re-hashes every part, links the roots (pre-state -> prevStateRoot -> stateRoot ->
+// withdrawalsRoot -> anchor), re-executes the inputs offline and checks the anchor's ML-DSA-87
+// signature. Everything here is offline: a fixture batch built with the RDK, and the committed
+// browser bundle web/verify/verify.js run on the same file.
+
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+  QledgerLedger, qledgerKeypairFromSeed, signQledgerTx, encodeQledgerTx, encodeQledgerDeposit,
+  executeQledger, qledgerAccumulate, inboxRangeHash, generatePqcKeypair, pqcSign, anchorSignBytesV2,
+  bytesToHex, EMPTY_INBOX_ACC,
+} from "@qorechain/rdk";
+import {
+  buildProofBundle, verifyProofBundle, PROOF_CHECKS, PART_NAMES, BUNDLE_TYPE,
+} from "../src/proof-bundle.mjs";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const sha = (s) => createHash("sha256").update(s).digest("hex");
+const seed = (b, n = 32) => new Uint8Array(n).fill(b);
+const flipLast = (h) => h.slice(0, -1) + (parseInt(h.at(-1), 16) ^ 1).toString(16);
+const clone = (x) => JSON.parse(JSON.stringify(x));
+
+/** One honest batch, built with the RDK: two funded accounts, a deposit, a payment, a withdrawal. */
+function fixture() {
+  const chainId = "qorechain-diana";
+  const rollupId = "bw-fixture-1";
+  const env = { chainId, rollupId };
+  const ana = qledgerKeypairFromSeed(seed(1));
+  const ben = qledgerKeypairFromSeed(seed(2));
+  const pre = new QledgerLedger();
+  pre.set(ana.accountId, 4_000_000n, 3n);
+  pre.set(ben.accountId, 1_000_000n, 0n);
+  const preState = pre.accounts().map((a) => ({ id: bytesToHex(a.id), balance: String(a.balance), nonce: String(a.nonce) }));
+  const prevStateRoot = bytesToHex(pre.root());
+
+  const inboxStart = 7;
+  const entries = [
+    { seq: 8, height: 100n, poster: "deposit:qor1depositor", payload: encodeQledgerDeposit(ben.accountId, 2_000_000n) },
+    { seq: 9, height: 101n, poster: "qor1ana", payload: encodeQledgerTx(signQledgerTx({ ...env, ...ana, nonce: 3, to: ben.accountId, amount: 1_500_000 })) },
+    { seq: 10, height: 102n, poster: "qor1ben", payload: encodeQledgerTx(signQledgerTx({ ...env, ...ben, nonce: 0, recipient: "qor1l9f6jnuwa6amsq6tdp7elu7vkfx0r7rk8q5lq4", amount: 700_000 })) },
+  ];
+  const accFrom = bytesToHex(new Uint8Array(32).fill(9));
+  const accTo = qledgerAccumulate({ chainId, rollupId, from: BigInt(inboxStart), accFrom, entries });
+  const dataHash = bytesToHex(inboxRangeHash({ chainId, rollupId, from: BigInt(inboxStart), to: BigInt(inboxStart + entries.length), accFrom, accTo }));
+  const post = pre.clone();
+  const r = executeQledger(env, post, entries);
+  assert.equal(r.withdrawals.length, 1, "fixture has one withdrawal");
+  const stateRoot = bytesToHex(r.stateRoot);
+  const withdrawalsRoot = bytesToHex(r.withdrawalsRoot);
+
+  const creator = generatePqcKeypair(seed(5));
+  const anchorFields = { chainId, layerId: rollupId, layerHeight: 4, stateRoot, validatorSetHash: "", transactionCount: entries.length, compressedStateProof: "" };
+  const receipt = {
+    version: 2, chainId, rollupId, layerId: rollupId, batchIndex: 4, creator: "qor1creator",
+    algorithm: "ML-DSA-87", stateRoot, layerHeight: 4, validatorSetHash: "", mainChainHeight: 11_000_000,
+    anchoredAt: 1_796_000_000, pqcSignature: bytesToHex(pqcSign(creator.secretKey, anchorSignBytesV2(anchorFields))),
+    batchStateRoot: stateRoot, transactionCount: entries.length, compressedStateProof: "",
+  };
+  const batch = {
+    batchIndex: 4, status: "finalized", inboxStart, inboxEnd: inboxStart + entries.length,
+    prevStateRoot, stateRoot, withdrawalsRoot, withdrawalsRootReduced: false, dataHash,
+  };
+  return { chainId, rollupId, batch, accFrom, preState, entries, anchor: receipt, creatorPublicKey: bytesToHex(creator.publicKey) };
+}
+
+const honest = () => buildProofBundle(fixture());
+const failedAt = (v) => Object.keys(v.checks).find((k) => v.checks[k] === false);
+
+test("build: one file, four parts, a SHA-256 manifest of each part, the root chain in the header", () => {
+  const f = fixture();
+  const b = buildProofBundle(f);
+  assert.equal(b.type, BUNDLE_TYPE);
+  assert.equal(BUNDLE_TYPE, "bergwacht-proof-bundle");
+  assert.equal(b.version, 1);
+  assert.deepEqual(Object.keys(b.parts).sort(), [...PART_NAMES].sort());
+  assert.deepEqual(b.manifest.map((m) => m.path), PART_NAMES);
+  for (const m of b.manifest) {
+    assert.equal(typeof b.parts[m.path], "string", `${m.path} is carried as its exact bytes`);
+    assert.equal(m.sha256, sha(b.parts[m.path]), `${m.path} hash`);
+    assert.equal(m.bytes, Buffer.byteLength(b.parts[m.path]), `${m.path} size`);
+  }
+  assert.deepEqual(b.roots, { prevStateRoot: f.batch.prevStateRoot, stateRoot: f.batch.stateRoot, withdrawalsRoot: f.batch.withdrawalsRoot });
+  assert.equal(b.anchorRef.mainChainHeight, f.anchor.mainChainHeight);
+  assert.equal(b.anchorRef.layerHeight, f.anchor.layerHeight);
+  assert.equal(b.anchorRef.pqcSignatureSha256, sha(f.anchor.pqcSignature));
+  assert.equal(JSON.parse(JSON.stringify(b)).parts["inputs.json"], b.parts["inputs.json"], "survives a JSON round trip");
+});
+
+test("verify: the honest bundle re-executes to its claimed roots and every check passes", () => {
+  const v = verifyProofBundle(honest());
+  assert.equal(v.valid, true, v.reason);
+  assert.deepEqual(Object.keys(v.checks), PROOF_CHECKS.map(([k]) => k));
+  for (const [k] of PROOF_CHECKS) assert.equal(v.checks[k], true, k);
+  assert.equal(v.reexec.stateRoot, fixture().batch.stateRoot);
+  assert.equal(v.reexec.withdrawals, 1);
+});
+
+test("the build refuses a batch whose inputs do not re-execute to its claimed root", () => {
+  const f = fixture();
+  f.batch.stateRoot = flipLast(f.batch.stateRoot);
+  assert.throws(() => buildProofBundle(f), /re-execut/);
+});
+
+for (const name of PART_NAMES) {
+  test(`one changed byte in ${name}: the manifest hash no longer matches, NOT VALID`, () => {
+    const b = honest();
+    const s = b.parts[name];
+    const i = s.lastIndexOf("0") >= 0 ? s.lastIndexOf("0") : s.length - 3;
+    b.parts[name] = s.slice(0, i) + (s[i] === "0" ? "1" : "0") + s.slice(i + 1);
+    const v = verifyProofBundle(b);
+    assert.equal(v.valid, false);
+    assert.equal(v.checks.partHashes, false);
+    assert.match(v.reason, new RegExp(name.replace(".", "\\.")));
+  });
+
+  test(`one flipped digit of ${name}'s manifest hash: NOT VALID`, () => {
+    const b = honest();
+    const m = b.manifest.find((x) => x.path === name);
+    m.sha256 = flipLast(m.sha256);
+    const v = verifyProofBundle(b);
+    assert.equal(v.valid, false);
+    assert.equal(v.checks.partHashes, false);
+  });
+}
+
+/** Change a part, then re-hash it so the manifest agrees: the later checks must still refuse. */
+function rehashed(edit) {
+  const b = honest();
+  const parts = Object.fromEntries(PART_NAMES.map((n) => [n, JSON.parse(b.parts[n])]));
+  edit(parts, b);
+  for (const n of PART_NAMES) {
+    b.parts[n] = JSON.stringify(parts[n]);
+    const m = b.manifest.find((x) => x.path === n);
+    m.sha256 = sha(b.parts[n]);
+    m.bytes = Buffer.byteLength(b.parts[n]);
+  }
+  return verifyProofBundle(b);
+}
+
+test("format: a missing part, an extra part, a wrong type or version are refused", () => {
+  const drop = honest();
+  delete drop.parts["inputs.json"];
+  assert.equal(failedAt(verifyProofBundle(drop)), "format");
+  const extra = honest();
+  extra.parts["notes.json"] = "{}";
+  assert.equal(failedAt(verifyProofBundle(extra)), "format");
+  const wrongType = honest();
+  wrongType.type = "bergwacht-disclosure-ticket";
+  assert.equal(verifyProofBundle(wrongType).valid, false);
+  const v2 = honest();
+  v2.version = 2;
+  assert.equal(failedAt(verifyProofBundle(v2)), "format");
+  assert.equal(verifyProofBundle(null).valid, false);
+  assert.equal(verifyProofBundle({ type: BUNDLE_TYPE }).valid, false);
+});
+
+test("root chain: a pre-state that does not hash to prevStateRoot is refused, even re-hashed", () => {
+  const v = rehashed((p) => { p["pre-state.json"].accounts[0].balance = "1"; });
+  assert.equal(v.valid, false);
+  assert.equal(failedAt(v), "rootChain");
+  assert.match(v.reason, /prevStateRoot/);
+});
+
+test("root chain: header roots that differ from the batch claim are refused", () => {
+  for (const key of ["prevStateRoot", "stateRoot", "withdrawalsRoot"]) {
+    const b = honest();
+    b.roots[key] = flipLast(b.roots[key]);
+    const v = verifyProofBundle(b);
+    assert.equal(v.valid, false, key);
+    assert.equal(failedAt(v), "rootChain", key);
+  }
+});
+
+test("root chain: an anchor for another state root, rollup or batch is refused", () => {
+  for (const [what, edit] of [
+    ["stateRoot", (a) => { a.receipt.stateRoot = flipLast(a.receipt.stateRoot); }],
+    ["batchStateRoot", (a) => { a.receipt.batchStateRoot = flipLast(a.receipt.batchStateRoot); }],
+    ["rollupId", (a) => { a.receipt.rollupId = "bw-other-1"; }],
+    ["batchIndex", (a) => { a.receipt.batchIndex = 5; }],
+  ]) {
+    const v = rehashed((p) => edit(p["anchor.json"]));
+    assert.equal(v.valid, false, what);
+    assert.equal(failedAt(v), "rootChain", what);
+  }
+});
+
+test("anchor reference: a header that points at another anchor than the bundled one is refused", () => {
+  for (const key of ["mainChainHeight", "layerHeight", "pqcSignatureSha256"]) {
+    const b = honest();
+    b.anchorRef[key] = key === "pqcSignatureSha256" ? flipLast(b.anchorRef[key]) : b.anchorRef[key] + 1;
+    const v = verifyProofBundle(b);
+    assert.equal(v.valid, false, key);
+    assert.equal(failedAt(v), "rootChain", key);
+  }
+});
+
+test("inputs: a dropped, reordered or altered inbox post no longer hashes to the batch's dataHash", () => {
+  const dropped = rehashed((p) => { p["inputs.json"].entries.pop(); });
+  assert.equal(failedAt(dropped), "inputsCommit");
+  const swapped = rehashed((p) => { const e = p["inputs.json"].entries; [e[0].payload, e[1].payload] = [e[1].payload, e[0].payload]; });
+  assert.equal(failedAt(swapped), "inputsCommit");
+  const poster = rehashed((p) => { p["inputs.json"].entries[1].poster = "qor1mallory"; });
+  assert.equal(failedAt(poster), "inputsCommit");
+  const acc = rehashed((p) => { p["inputs.json"].accFrom = flipLast(p["inputs.json"].accFrom); });
+  assert.equal(failedAt(acc), "inputsCommit");
+});
+
+test("re-execution: a claim whose roots the inputs do not reproduce is refused", () => {
+  // the batch claim and the header both say another state root; the inputs still hash to dataHash
+  const v = rehashed((p, b) => {
+    p["batch.json"].stateRoot = flipLast(p["batch.json"].stateRoot);
+    p["anchor.json"].receipt.stateRoot = p["batch.json"].stateRoot;
+    p["anchor.json"].receipt.batchStateRoot = p["batch.json"].stateRoot;
+    b.roots.stateRoot = p["batch.json"].stateRoot;
+  });
+  assert.equal(failedAt(v), "reexec");
+  assert.match(v.reason, /re-execut/);
+  const w = rehashed((p, b) => {
+    p["batch.json"].withdrawalsRoot = flipLast(p["batch.json"].withdrawalsRoot);
+    b.roots.withdrawalsRoot = p["batch.json"].withdrawalsRoot;
+  });
+  assert.equal(failedAt(w), "reexec");
+});
+
+test("anchor signature: a signature or key that does not verify over the new state root is refused", () => {
+  const sig = rehashed((p, b) => {
+    const r = p["anchor.json"].receipt;
+    r.pqcSignature = flipLast(r.pqcSignature.slice(0, 200)) + r.pqcSignature.slice(200);
+    b.anchorRef.pqcSignatureSha256 = sha(r.pqcSignature);
+  });
+  assert.equal(failedAt(sig), "anchorSignature");
+  const key = rehashed((p) => { p["anchor.json"].creatorPublicKey = bytesToHex(generatePqcKeypair(seed(6)).publicKey); });
+  assert.equal(failedAt(key), "anchorSignature");
+});
+
+test("after the first failed check, nothing later is reported as passed", () => {
+  const b = honest();
+  b.manifest[0].sha256 = flipLast(b.manifest[0].sha256);
+  const v = verifyProofBundle(b);
+  const keys = PROOF_CHECKS.map(([k]) => k);
+  const i = keys.indexOf("partHashes");
+  for (const k of keys.slice(i + 1)) assert.equal(v.checks[k], undefined, `${k} not checked`);
+});
+
+// --- browser: the committed bundle web/verify/verify.js runs the same check ---
+
+const webBundle = () => import(pathToFileURL(path.join(ROOT, "web/verify/verify.js")).href);
+
+test("browser bundle: recognises a proof bundle and checks it offline, with no chain reads", async () => {
+  const { verifyFile, kindOf } = await webBundle();
+  const b = JSON.parse(JSON.stringify(honest()));
+  assert.equal(kindOf(b), "bundle");
+  let fetched = 0;
+  const got = await verifyFile(b, { fetch: async () => { fetched++; throw new Error("no network in this test"); } });
+  assert.equal(got.kind, "bundle");
+  assert.equal(got.valid, true, got.reason);
+  assert.equal(fetched, 0);
+  assert.deepEqual(got.reads, []);
+  assert.deepEqual(got.rows.map((r) => r.key), PROOF_CHECKS.map(([k]) => k));
+  assert.ok(got.rows.every((r) => r.status === "valid"));
+});
+
+test("browser bundle: the page's one-bit flip of a bundle gives NOT VALID at the part hash", async () => {
+  const { verifyFile, flipOneDigit } = await webBundle();
+  const b = honest();
+  const flip = flipOneDigit(b);
+  assert.notEqual(flip.before, flip.after);
+  const got = await verifyFile(flip.file);
+  assert.equal(got.valid, false);
+  assert.equal(got.rows.find((r) => r.key === "partHashes").status, "not-valid");
+  assert.equal(got.rows.find((r) => r.key === "reexec").status, "not-checked");
+  assert.equal(verifyProofBundle(b).valid, true, "the flip did not change the original");
+});
+
+test("browser bundle: a re-hashed tampered bundle is refused there too", async () => {
+  const { verifyFile } = await webBundle();
+  const b = honest();
+  const inputs = JSON.parse(b.parts["inputs.json"]);
+  inputs.entries[1].poster = "qor1mallory";
+  b.parts["inputs.json"] = JSON.stringify(inputs);
+  b.manifest[PART_NAMES.indexOf("inputs.json")].sha256 = sha(b.parts["inputs.json"]);
+  b.manifest[PART_NAMES.indexOf("inputs.json")].bytes = Buffer.byteLength(b.parts["inputs.json"]);
+  const got = await verifyFile(b);
+  assert.equal(got.valid, false);
+  assert.equal(got.rows.find((r) => r.key === "inputsCommit").status, "not-valid");
+});
+
+// --- a real batch, bundled read-only from QoreChain testnet by scripts/proof-bundle.mjs ---
+
+const real = readdirSync(path.join(ROOT, "evidence")).filter((f) => /^proof-bundle-.*\.json$/.test(f));
+
+test("evidence: every committed proof bundle verifies offline, and its anchor is the chain receipt shape", { skip: real.length === 0 && "no real bundle committed" }, () => {
+  for (const f of real) {
+    const b = JSON.parse(readFileSync(path.join(ROOT, "evidence", f), "utf8"));
+    const v = verifyProofBundle(b);
+    assert.equal(v.valid, true, `${f}: ${v.reason}`);
+    const a = JSON.parse(b.parts["anchor.json"]);
+    assert.equal(a.receipt.rollupId, b.rollupId);
+    assert.equal(a.receipt.chainId, "qorechain-diana");
+    assert.equal(f, `proof-bundle-${b.rollupId}-batch${b.batchIndex}.json`);
+    // one flipped bit anywhere in a part is refused
+    const t = clone(b);
+    t.parts["inputs.json"] = t.parts["inputs.json"].replace(/"poster":"q/, '"poster":"x');
+    assert.equal(verifyProofBundle(t).valid, false, `${f} tampered`);
+  }
+});
+
+test("the fixture is not mistaken for the empty inbox", () => {
+  assert.notEqual(fixture().accFrom, bytesToHex(EMPTY_INBOX_ACC));
+  assert.ok(existsSync(path.join(ROOT, "src/proof-bundle.mjs")));
+});
