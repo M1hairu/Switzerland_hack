@@ -118,7 +118,7 @@ test("README: an unanchored batch that kept an anchored root has a valid receipt
   const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
   const quoted = readme.match(/receipt for batch (\d+) valid/);
   if (quoted) {
-    assert.equal(Number(quoted[1]), Number(ev.rollup.receipt?.batchIndex ?? quoted[1]), "README quotes the batch the evidence shows");
+    assert.equal(Number(quoted[1]), Number(ev.rollup.receipt.batchIndex), "README quotes the batch the evidence shows");
     assert.match(readme, new RegExp(`batch ${quoted[1]} is a watchtower batch with no anchor of its own, but it changed no state`), "README explains why an unanchored batch has a valid receipt");
     assert.doesNotMatch(readme, /issues no settlement receipt for it/);
   }
