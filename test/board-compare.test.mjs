@@ -107,3 +107,7 @@ test("boardStatus: 0 batches never says 'all roots match'; only batches with mat
   assert.doesNotMatch(boardStatus({ batches: 3, verified: 2, fraud: 1 }), /all roots match/);
   assert.equal(boardStatus({ note: "skipped x" }), "skipped x");
 });
+
+test("an empty snapshot is never ok, even with new live rows", () => {
+  assert.equal(compareBoard(snap(), snap(row("new"))).ok, false);
+});
