@@ -5,6 +5,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
 
 const H = "1506DF0148".padEnd(64, "A");
@@ -166,39 +167,58 @@ test("row 4: fails when nothing was rejected or the rejected submission is not o
   await assert.rejects(checkRejections({ rest: restOf([], [fraudTx]), rollupId: "bergwacht-1", honestRoot: async () => "bb" }), /rejected submission/);
 });
 
-function runJudgeRow5(t, inboxUnavailable = false) {
+function runJudgeRow5(t, { inboxUnavailable = false, unchangedControl = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "bw-judge-ticket-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const auditReads = `const replay = globalThis.fetch;
+  const keepControlValid = `
+    export async function resolve(specifier, context, next) {
+      if (specifier === "../src/verify-core.mjs") {
+        return { url: "data:text/javascript,export const flipOneDigit = file => ({ file });", shortCircuit: true };
+      }
+      return next(specifier, context);
+    }`;
+  const auditReads = String.raw`import { register } from "node:module";
+    if (${unchangedControl}) register(${JSON.stringify(`data:text/javascript,${encodeURIComponent(keepControlValid)}`)});
+    const replay = globalThis.fetch;
     globalThis.fetch = (url, init) => {
       const request = decodeURIComponent(String(url));
+      const proof = request.match(/posted_data\/bergwacht-1\/(22|24)$/);
+      if (proof) console.error("ticket accumulator " + proof[1]);
       if (request.includes("setoff-1")) console.error("unexpected setoff-1 read");
       if (${inboxUnavailable} && request.endsWith("/posted_data/bergwacht-1/24")) {
         return Promise.resolve(new Response("{}", { status: 503 }));
       }
       return replay(url, init);
     };`;
-  return spawnSync(process.execPath, [
+  const { stdout, stderr } = spawnSync(process.execPath, [
     "--import", "./test/fixtures/web-verify/fetch-fixture.mjs",
     "--import", `data:text/javascript,${encodeURIComponent(auditReads)}`,
     "scripts/judge.mjs",
   ], {
     cwd: fileURLToPath(new URL("..", import.meta.url)),
     encoding: "utf8",
-    env: { ...process.env, FIXTURE_FILE: "test/fixtures/web-verify/chain.json.gz", FIXTURE_RECORD: "", BERGWACHT_DIR: dir, BERGWACHT_ROLLUP: "bergwacht-1", FORCE_COLOR: "0" },
+    env: { ...process.env, FIXTURE_FILE: "test/fixtures/web-verify/chain.json.gz", FIXTURE_RECORD: "", BERGWACHT_DIR: dir, BERGWACHT_ROLLUP: "bergwacht-1" },
   });
+  return { stdout: stripVTControlCharacters(stdout), stderr };
 }
 
 test("row 5: validates the same ticket with and without a flipped content key", (t) => {
   const { stdout, stderr } = runJudgeRow5(t);
   assert.doesNotMatch(stderr, /unexpected setoff-1 read/);
+  // Row 4's transaction history is absent from the fixture, so only row 5 reads these proofs.
+  assert.deepEqual(stderr.match(/ticket accumulator (22|24)/g), ["ticket accumulator 22", "ticket accumulator 24"], stderr);
   assert.match(stdout, /^PASS +5\. .*ticket #23 opens on chain; content key bit flip refused/m);
 });
 
 test("row 5: a failed inbox read cannot report that the changed ticket was refused", (t) => {
-  const { stdout } = runJudgeRow5(t, true);
+  const { stdout } = runJudgeRow5(t, { inboxUnavailable: true });
   assert.match(stdout, /^skipped \(offline\) 5\. .*chain unreachable; not checked/m);
   assert.doesNotMatch(stdout, /^.*5\. .*bit flip refused/m);
+});
+
+test("row 5: fails when the control passes verification", (t) => {
+  const { stdout } = runJudgeRow5(t, { unchangedControl: true });
+  assert.match(stdout, /^FAIL +5\. .*changed ticket still valid/m);
 });
 
 const ADDR = { operator: "qor1op", ana: "qor1ana", ben: "qor1ben", watcher: "qor1wat", auditor: "qor1aud" };
