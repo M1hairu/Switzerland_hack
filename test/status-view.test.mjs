@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { QLEDGER_WITHDRAWAL_COUNTER_ID } from "@qorechain/rdk";
 import { checkSolvency } from "../src/solvency.mjs";
-import { balanceLines } from "../src/status-view.mjs";
+import { balanceLines, statusBatches } from "../src/status-view.mjs";
 
 const id = (n) => new Uint8Array(32).fill(n);
 const hex = (n) => Buffer.from(id(n)).toString("hex");
@@ -68,4 +68,35 @@ test("columns align when a short id is wider than a role name", () => {
   const lines = balanceLines({ accounts: [acct(1, 5n), acct(2, 6n)], links: new Map(), locals: [{ role: "ana", accountId: hex(1), address: "a" }], ...fmt, qor: (v) => `${v}Q` });
   const cols = lines.map((l) => l.indexOf("Q") - 0);
   assert.equal(new Set(cols).size, 1);
+});
+
+// #229: README promises "batches 0…N"; the old `.slice(-8)` dropped batch 0 once there were 9.
+const batch = (i, inboxEnd = i + 1, submittedAt = 100 + i) => ({ batchIndex: i, inboxEnd, submittedAt });
+
+test("own rollup: every batch is shown, 0…N in submission order, none hidden", () => {
+  const all = [8, 3, 0, 12, 1, 2, 4, 5, 6, 7, 9, 10, 11].map((i) => batch(i));
+  const { show, hidden } = statusBatches(all, { shared: false, sinceSeq: 0 });
+  assert.deepEqual(show.map((b) => b.batchIndex), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.equal(hidden, 0);
+});
+
+test("own rollup: sinceSeq does not filter (it only means something on a shared host)", () => {
+  const { show } = statusBatches([batch(0, 3), batch(1, 6)], { shared: false, sinceSeq: 5 });
+  assert.deepEqual(show.map((b) => b.batchIndex), [0, 1]);
+});
+
+test("shared rollup: only batches reaching our posts, the last 8, and how many were left out", () => {
+  const all = Array.from({ length: 30 }, (_, i) => batch(i, (i + 1) * 10));
+  const { show, hidden } = statusBatches(all, { shared: true, sinceSeq: 95 }); // batches 9…29 reach past #95
+  assert.deepEqual(show.map((b) => b.batchIndex), [22, 23, 24, 25, 26, 27, 28, 29]);
+  assert.equal(hidden, 21 - 8);
+});
+
+test("shared rollup: a batch ending exactly at sinceSeq holds none of our posts", () => {
+  const { show } = statusBatches([batch(0, 5), batch(1, 6)], { shared: true, sinceSeq: 5 });
+  assert.deepEqual(show.map((b) => b.batchIndex), [1]);
+});
+
+test("no batches → nothing shown, nothing hidden", () => {
+  assert.deepEqual(statusBatches([], { shared: false, sinceSeq: 0 }), { show: [], hidden: 0 });
 });

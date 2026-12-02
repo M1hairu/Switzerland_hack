@@ -46,7 +46,7 @@ This document lists what we protect, against whom, how, and what we do **not** p
   the honest state.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
 - **Live result:** we published three wrong roots on `bergwacht-1` (batches 1, 2 and 5). Three
-  different independent testnet watchtowers proved them wrong one or two blocks later (txs
+  different testnet watchtowers not run by us proved them wrong one or two blocks later (txs
   `3F0EBF0B…`, `A07740C7…`, `198EA429…` in `evidence/ONCHAIN.md`); the chain rejected each,
   rolled the inbox back and slashed 1,000 QOR of bond each time. Our watchtower reached the same
   verdict with a locally checked proof; with `watch --subscribe` the event for batch 5 arrived in
@@ -220,7 +220,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 
 ### T12. Q-Day: the classical keys are broken
 
-- **Drill** (`bergwacht qday`, run on the testnet): Mallory holds Ana's secp256k1 private key.
+- **Stolen-key probe** (`bergwacht qday`, run on the testnet): Mallory holds Ana's secp256k1 private key.
   A classical-only transfer from Ana's wallet is refused by the chain ("has a registered PQC key
   and must include the hybrid signature extension"), and no fee is taken. Inside the rollup, L2
   accounts are ML-DSA-44 only, so the classical key cannot sign for them. Sealed instructions use
@@ -383,11 +383,11 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   a legal person may come without an LEI.
   The payee learns the payer's name, which a plain on-chain transfer would not tell it.
 
-### T20. The public dashboard host (bergwacht.5-129-231-165.sslip.io)
+### T20. The public dashboard host (bergwacht.nedovost.org = bergwacht.5-129-231-165.sslip.io)
 
 - **Threat:** a public web host leaks a key, decrypts sealed instructions for anyone, serves files
   outside the site, or becomes an open relay that writes to QoreChain.
-- **Mitigation:** no keys on the host. With `BERGWACHT_PUBLIC=1` the server refuses to start if
+- **Mitigation:** no key in the dashboard's directory. With `BERGWACHT_PUBLIC=1` the server refuses to start if
   any role file is in `BERGWACHT_DIR`, answers 403 to the auditor view without reading the auditor
   account, and binds 127.0.0.1 behind Caddy. Static files: only `web/`, an extension allowlist,
   no dotfiles, real path checked (no `..`, encoded separators or symlinks out). The `/rpc/*` proxy
@@ -403,6 +403,12 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Residual:** the page and its numbers come from our server; a judge who does not trust it
   re-runs the same reads with `bergwacht status` (Judge in 5 minutes). The proxy is an open read
   relay to public endpoints, rate-limited, not authenticated.
+  Since #235 the same host also runs the armed watchtower (`bergwacht-watch.service`) with a hot
+  testnet watcher key in its own directory (`~/.config/bergwacht-watch`, 700/600); the operator's
+  and the auditor's keys are never on the host. A host compromise can stop the watchtower, spend
+  the watcher's testnet QOR or submit unanchored escape-hatch batches (T18); it cannot forge a
+  fraud verdict, because the chain re-executes every challenge itself. The watcher runs whatever
+  branch the deploy clone follows (`main`, merged only on a reviewer verdict and green CI).
 
 ## Out of scope
 

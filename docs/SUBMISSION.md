@@ -4,9 +4,21 @@ Texts and lists for the build.qorechain.io project page. Each claim points to a 
 a transaction in this repository. Before pasting, check that the numbers marked *(live)* still match
 the repository.
 
+## Pitch (three sentences)
+
+Bergwacht is a payment rollup on QoreChain: every payment settles in public, so anyone can
+re-execute it and prove fraud, while its invoice reference and Travel Rule data ride in the same
+transaction, sealed with ML-KEM-1024 to payer, payee and auditor. On testnet we lied four times on
+purpose: every wrong root was rejected within two blocks with 1,000 QOR slashed, the chain upheld our
+watchtower's own fraud proof for batch 8 in a drill we set up, and when posts waited at least 30 or
+60 blocks with no operator batch, the watchtower batched them itself. The claims check in five
+minutes with no keys: the browser verifier re-executes a batch and checks its ML-DSA-87 anchor
+against the chain, and an EVM contract checks a batch anchor through `pqcVerify`.
+
 ## Links
 
-- Live dashboard: https://bergwacht.nedovost.org (also https://bergwacht.5-129-231-165.sslip.io)
+- Live dashboard: https://bergwacht.nedovost.org (https://bergwacht.5-129-231-165.sslip.io is the
+  same host under another name)
 - Browser verifier (receipt, ticket, proof bundle): https://bergwacht.nedovost.org/verify.html
 - Demo video (172 s, 1080p): https://bergwacht.nedovost.org/video/bergwacht-demo.mp4
 - Cover image: https://bergwacht.nedovost.org/video/cover.png (`media/cover.png`)
@@ -93,28 +105,40 @@ nobody can attach a note to someone else's payment. Seven binding rules are each
 
 Live on testnet as `bergwacht-1`:
 
-- **Watchtower.** It re-executes every batch from the chain on its own machine. In a drill our
-  operator published three wrong roots on purpose. Independent challengers got all three rejected
-  and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`). For batch 8
-  our watchtower's own challenge was upheld: the wrong root and our fraud proof went in one
-  transaction (authz, signed by the watchtower alone), so nobody could land in between; the chain
-  named our watchtower as challenger and paid it 500 QOR of the slashed bond
-  (`evidence/atomic-drill-bergwacht-1-batch8.json`).
-- **Q-Day co-signer probe.** A stolen secp256k1 key cannot be smuggled in as a second signer of
+- **Watchtower: detection.** It re-executes every batch from the chain; anyone can run it without
+  keys. Our operator published three wrong roots on purpose (batches 1, 2 and 5). Watchtowers not
+  run by us got all three rejected 1–2 blocks after submission and the operator's bond slashed, and
+  our replay agreed 3 of 3 times (`evidence/ONCHAIN.md`).
+- **Watchtower: proof.** Our own fraud proof was upheld once, for batch 8, in a drill we set up:
+  the wrong root and our fraud proof went in one transaction (`4BEAC716…`; authz, signed by the
+  watchtower alone), so nobody could land in between. The chain named our watchtower as challenger
+  and paid it 500 QOR of the slashed bond (`evidence/atomic-drill-bergwacht-1-batch8.json`). It
+  proves the proof path end to end, not that we win a race.
+- **Where the watchtower runs.** The armed watchtower (`bergwacht watch --subscribe --takeover 60`,
+  which holds the watcher key) runs on our VPS as a systemd service (`deploy/vps/`), next to the
+  keyless replay behind the dashboard; anyone can run the same replay without keys.
+- **Hybrid signatures.** Every transaction that submitted a batch, the watchtower's included,
+  carries an ML-DSA-87 signature next to secp256k1; the testnet runs
+  `hybrid_signature_mode=required`. "Unanchored" means a batch has no creator's multilayer anchor,
+  not that it is unsigned.
+- **Co-signer probe.** A stolen secp256k1 key cannot be smuggled in as a second signer of
   someone else's hybrid tx either: the chain checks the ML-DSA-87 signature of every
   PQC-registered signer (`evidence/cosigner-probe.json`).
-- **Escape hatch.** Batching went on without the operator: the watchtower account submitted
-  batch 3 by hand and batches 4, 6 and 7 from its own replay (unanchored, THREAT_MODEL T18). All
-  four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415 and 11114050; check
+- **Watchtower: liveness (escape hatch).** Batching went on without the operator: the watchtower
+  account submitted batch 3 by hand, then batches 4, 6 and 7 from its own replay, each after posts
+  had waited at least 30 or 60 blocks (`--takeover`) with no operator batch (unanchored, THREAT_MODEL T18). All four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415 and 11114050; check
   them with `curl https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/3`, and /4, /6,
   /7).
 - **Disclosure ticket.** It opens exactly one payment for a regulator. The other payments stay
   sealed.
-- **Q-Day drill.** With a stolen classical key, the chain still refuses a transfer and an inbox
-  post. The inbox post was tried on the shared rollup `setoff-1`.
+- **Stolen-key probe** (`bergwacht qday`). With a stolen classical key, the chain still refuses a
+  transfer and an inbox post. The inbox post was tried on the shared rollup `setoff-1`.
 - **EVM settlement contract.** It checks the batch anchor's ML-DSA-87 signature with the
   `pqcVerify` precompile.
-- **Network board.** It re-executes every based `qledger-v1` rollup on the testnet. *(live:
+- **Network board.** It re-executes every based `qledger-v1` rollup on the testnet. Snapshot at
+  height 11114149 (2026-12-01 23:22 UTC, `evidence/network-board.json`): 23 rollups listed, 14 with
+  batches, 378 batches re-executed with the chain's own roots, 0 fraud found; 8 rollups skipped
+  (2 not based, 5 with history pruned by the node, 1 over 6,000 posts). *(live:
   `bergwacht board --compare evidence/network-board.json`)*
 
 A judge can check all of it in five minutes, read-only, with no keys: see "Judge in 5 minutes" in
