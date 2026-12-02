@@ -390,7 +390,7 @@ function emptyHistoryForgery(b) {
 const realBundle = (n) => JSON.parse(readFileSync(path.join(ROOT, "evidence", `proof-bundle-bergwacht-1-batch${n}.json`), "utf8"));
 
 test("forgery: genuine key, empty history, prevStateRoot = stateRoot passes OFFLINE (the residual is real)", () => {
-  for (const b of [honest(), realBundle(0), realBundle(8)]) {
+  for (const b of [honest(), realBundle(8)]) {
     const f = emptyHistoryForgery(b);
     const v = verifyProofBundle(f);
     assert.equal(v.valid, true, `offline cannot see it: ${v.reason}`);
@@ -450,11 +450,59 @@ test("chain checks: an unreachable chain is 'not checked', a missing batch is re
   const down = await checkBundleOnChain(b, mockRest(b, { fail: true }), { chainId: b.chainId });
   assert.equal(down.unreachable, true);
   assert.deepEqual(down.checks, {});
-  // a batch the chain does not have (404 from the node): refused, not "not checked"
-  const gone = await checkBundleOnChain(realBundle(8), recordedRest({ "/qorechain/rdk/v1/batch/bergwacht-1/8": { status: 404, body: { code: 5, message: "batch not found" } } }), { chainId: "qorechain-diana" });
+  // a batch the chain does not have (404) and no anchor at that height: refused, not "not checked"
+  const NOBATCH = { "/qorechain/rdk/v1/batch/bergwacht-1/8": { status: 404, body: { code: 5, message: "batch not found" } } };
+  const gone = await checkBundleOnChain(realBundle(8), recordedRest({ ...NOBATCH, "/qorechain/multilayer/v1/anchors/bergwacht-1": { status: 200, body: { anchors: [] } } }), { chainId: "qorechain-diana" });
   assert.equal(gone.unreachable, undefined);
   assert.equal(gone.checks.chainClaim, false);
   assert.match(gone.reason, /no batch|not found/i);
+  // pruned: 404, but the chain still anchors this state root at that height -> chain claim NOT CHECKED, never VALID
+  const ANCHOR8 = { status: 200, body: { anchors: [{ layer_id: "bergwacht-1", layer_height: "8", state_root: Buffer.from(realBundle(8).roots.stateRoot, "hex").toString("base64"), main_chain_height: "11140147" }] } };
+  const pruned = await checkBundleOnChain(realBundle(8), recordedRest({ ...NOBATCH, "/qorechain/multilayer/v1/anchors/bergwacht-1": ANCHOR8 }), { chainId: "qorechain-diana" });
+  assert.equal(pruned.pruned, true);
+  assert.equal(pruned.checks.chainClaim, undefined);
+  assert.equal(pruned.checks.chainKey, true);
+  assert.match(pruned.reason, /pruned/);
+  // an anchor at that height with another state root (a relabelled bundle): refused
+  const ANCHOR8_OTHER = { status: 200, body: { anchors: [{ ...ANCHOR8.body.anchors[0], state_root: Buffer.alloc(32, 7).toString("base64") }] } };
+  const relabel = await checkBundleOnChain(realBundle(8), recordedRest({ ...NOBATCH, "/qorechain/multilayer/v1/anchors/bergwacht-1": ANCHOR8_OTHER }), { chainId: "qorechain-diana" });
+  assert.equal(relabel.checks.chainClaim, false);
+  // the empty-history forgery of a pruned batch is not VALID either: same NOT CHECKED
+  const fp = await checkBundleOnChain(emptyHistoryForgery(realBundle(8)), recordedRest({ ...NOBATCH, "/qorechain/multilayer/v1/anchors/bergwacht-1": ANCHOR8 }), { chainId: "qorechain-diana" });
+  assert.equal(fp.pruned, true);
+  assert.notEqual(fp.checks.chainClaim, true);
+});
+
+test("browser bundle: a pruned batch record is 'offline checks passed, chain NOT CHECKED', not NOT VALID", async () => {
+  const { verifyFile } = await webBundle();
+  const b = realBundle(8);
+  const fetch = recordedFetch({
+    "/qorechain/rdk/v1/batch/bergwacht-1/8": { status: 404, body: { code: 5, message: "batch not found" } },
+    "/qorechain/multilayer/v1/anchors/bergwacht-1": { status: 200, body: { anchors: [{ layer_id: "bergwacht-1", layer_height: "8", state_root: Buffer.from(b.roots.stateRoot, "hex").toString("base64"), main_chain_height: "11140147" }] } },
+  });
+  const got = await verifyFile(b, { fetch, mode: "direct" });
+  assert.equal(got.valid, false);
+  assert.equal(got.verdict, "offline-only");
+  assert.match(got.reason, /pruned/);
+  assert.equal(got.rows.find((r) => r.key === "chainClaim").status, "not-checked");
+  assert.equal(got.rows.find((r) => r.key === "chainKey").status, "valid");
+});
+
+test("batch 0: prevStateRoot must be the empty-ledger root and the inbox must start at 0 (kills the batch-0 forgery offline)", () => {
+  const f = emptyHistoryForgery(realBundle(0));
+  const v = verifyProofBundle(f);
+  assert.equal(v.valid, false);
+  assert.equal(failedAt(v), "rootChain");
+  assert.match(v.reason, /batch 0/);
+  // a fixture batch relabelled as batch 0 (non-empty pre-state, inbox start 7) is refused too
+  const r = rehashed((p, b) => {
+    p["batch.json"].batchIndex = 0;
+    p["anchor.json"].receipt.batchIndex = 0;
+    b.batchIndex = 0;
+  });
+  assert.equal(failedAt(r), "rootChain");
+  assert.match(r.reason, /batch 0/);
+  assert.equal(verifyProofBundle(realBundle(0)).valid, true, "the genuine batch 0 still verifies");
 });
 
 test("browser bundle: a real bundle against the recorded chain is VALID with the two chain rows", async () => {
@@ -472,7 +520,7 @@ test("browser bundle: a real bundle against the recorded chain is VALID with the
 
 test("browser bundle: the empty-history forgery is NOT VALID at the chain claim", async () => {
   const { verifyFile } = await webBundle();
-  const got = await verifyFile(emptyHistoryForgery(realBundle(0)), { fetch: recordedFetch(), mode: "direct" });
+  const got = await verifyFile(emptyHistoryForgery(realBundle(8)), { fetch: recordedFetch(), mode: "direct" });
   assert.equal(got.valid, false);
   assert.equal(got.verdict, "not-valid");
   assert.equal(got.rows.find((r) => r.key === "reexec").status, "valid");
