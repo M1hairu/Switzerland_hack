@@ -12,6 +12,7 @@ export const DOMAINS = [
   { name: "l2-rotate", prefix: "bergwacht-l2-rotate-v1" },
   { name: "l2-session", prefix: "bergwacht-l2-session-v1" },
   { name: "mismatch-alert", prefix: "bergwacht-mismatch-alert" },
+  { name: "ticket-revoke", prefix: "bergwacht-ticket-revoke-v1" },
   { name: "verdict", prefix: "bergwacht-verdict-v1" },
   { name: "withdrawal-passport", prefix: "bergwacht-withdrawal-passport" },
   { name: "exit-cancel", prefix: "bergwacht/exit-cancel/v1" },
