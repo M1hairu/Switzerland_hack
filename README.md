@@ -42,7 +42,8 @@ What to expect:
 
 - `status`: batches 0…N of `bergwacht-1` (the rollup is live, so N and the amounts grow), each
   `✓ re-executed` by your own replay from the inbox on QoreChain, the L2 balances, and a line
-  `solvency: escrow X ≥ liabilities X`.
+  `solvency: escrow X ≥ liabilities X`. Every batch of our own rollup is listed; on a shared host
+  (`bergwacht use <rollup>`) only the last 8 batches holding our posts, with a line counting the earlier ones.
 - `verify`: the settlement receipt of batch 0 checked against the chain (anchor on chain, creator's
   ML-DSA-87 key read from the chain, signature, chain id). Change one hex digit of `stateRoot` in a
   copy of the file and it says NOT VALID.
