@@ -91,6 +91,7 @@ test("txRollups: rollup ids named by a tx's messages, incl. inside MsgExec; none
     { "@type": "/cosmos.authz.v1beta1.MsgExec", msgs: [{ "@type": "/qorechain.rdk.v1.MsgSubmitBatch", rollup_id: "bergwacht-1" }] },
     { "@type": "/qorechain.rdk.v1.MsgChallengeBatch", rollup_id: "bergwacht-1" },
   ])), ["bergwacht-1"]);
+  assert.deepEqual(txRollups(tx([{ "@type": "/cosmos.authz.v1beta1.MsgExec", msgs: [{ "@type": "/qorechain.rdk.v1.MsgSubmitBatch", rollup_id: "r-inner" }] }])), ["r-inner"]);
   assert.deepEqual(txRollups(tx([{ "@type": "/cosmos.bank.v1beta1.MsgSend", from_address: "a" }])), []);
   assert.deepEqual(txRollups({}), []);
 });
@@ -104,7 +105,7 @@ const runEvs = [
   { t: "2026-12-01T20:15:00Z", kind: "tx", what: "deposit 5 QOR for ana", hash: H("5") },
   { t: "2026-12-01T20:16:00Z", kind: "qday", results: [], balanceUntouched: true },
 ];
-const runRollups = { [H("2")]: ["setoff-1"], [H("4")]: ["bergwacht-1"], [H("5")]: ["bergwacht-1"] };
+const runRollups = { [H("1")]: [], [H("2")]: ["setoff-1"], [H("3")]: [], [H("4")]: ["bergwacht-1"], [H("5")]: ["bergwacht-1"] };
 
 test("evidenceTables: rows before createRollup get their own heading naming the chain's rollups", () => {
   const md = evidenceTables(runEvs, {}, runRollups, "bergwacht-1");
@@ -115,6 +116,7 @@ test("evidenceTables: rows before createRollup get their own heading naming the 
   assert.match(pre, /`setoff-1`/, "the intro names the rollup the chain says these txs posted to");
   assert.ok(pre.includes("withdrawal #114") && pre.includes("deposit 3 QOR"));
   assert.ok(!post.includes("withdrawal #114"));
+  assert.ok(!pre.includes("createRollup"), "the createRollup row opens our section, not the one before");
   assert.ok(post.includes("createRollup") && post.includes("deposit 5 QOR"));
 });
 
@@ -140,4 +142,11 @@ test("onchainMarkdown: 'Verify yourself' works with no keys (status, empty key d
   assert.ok(!/\bwatch\b/.test(verify), verify);
   assert.match(verify, /BERGWACHT_DIR=\$\(mktemp -d\) BERGWACHT_ROLLUP=bergwacht-1 node bin\/bergwacht\.mjs status/);
   assert.ok(md.includes("TABLES") && md.includes("| ana | `qor1x` |"));
+});
+
+test("evidenceTables: a native tx not read from the chain says so, not – (which means 'names no rollup')", () => {
+  const md = evidenceTables(runEvs, {}, { [H("4")]: ["bergwacht-1"] }, "bergwacht-1");
+  assert.match(md.split("\n").find((l) => l.includes("deposit 3 QOR")), /\| not read \|$/);
+  const evm = evidenceTables([{ t: "2026-12-01T20:03:00Z", kind: "evm", what: "deploy", hash: DEPLOY }], {}, {}, "x");
+  assert.match(evm.split("\n").find((l) => l.includes("deploy")), /\| – \|$/);
 });

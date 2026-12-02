@@ -92,6 +92,11 @@ test("shared rollup: only batches reaching our posts, the last 8, and how many w
   assert.equal(hidden, 21 - 8);
 });
 
+test("shared rollup: a batch ending exactly at sinceSeq holds none of our posts", () => {
+  const { show } = statusBatches([batch(0, 5), batch(1, 6)], { shared: true, sinceSeq: 5 });
+  assert.deepEqual(show.map((b) => b.batchIndex), [1]);
+});
+
 test("no batches → nothing shown, nothing hidden", () => {
   assert.deepEqual(statusBatches([], { shared: false, sinceSeq: 0 }), { show: [], hidden: 0 });
 });
