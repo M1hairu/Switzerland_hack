@@ -340,39 +340,39 @@ test("row 6: only sender/poster/from_address/creator count as signer; owner, wit
 // ---- #272: row 7, every batch submission carries a PQCHybridSignature ----
 import { checkHybridSigned } from "../src/judge-checks.mjs";
 
-const PQC = "/qorechain.pqc.v1.PQCHybridSignature";
-const OP = "qor1operator", WT = "qor1watcher";
-const sig = Buffer.alloc(4627, 7).toString("base64");
-const subTx = (n, { sequencer = OP, ext = [{ "@type": PQC, algorithm_id: 1, pqc_signature: sig }], wrap = false, rollup = "bergwacht-1" } = {}) => {
+const HS_PQC = "/qorechain.pqc.v1.PQCHybridSignature";
+const HS_OP = "qor1operator", HS_WT = "qor1watcher";
+const hsSig = Buffer.alloc(4627, 7).toString("base64");
+const hsTx = (n, { sequencer = HS_OP, ext = [{ "@type": HS_PQC, algorithm_id: 1, pqc_signature: hsSig }], wrap = false, rollup = "bergwacht-1" } = {}) => {
   const submit = { "@type": "/qorechain.rdk.v1.MsgSubmitBatch", rollup_id: rollup, batch_index: String(n), sequencer };
   return {
     txhash: `H${n}`.padEnd(64, "0"), height: String(100 + n),
     events: [{ type: "batch_submitted", attributes: [{ key: "rollup_id", value: rollup }, { key: "batch_index", value: String(n) }] }],
-    tx: { body: { messages: wrap ? [{ "@type": "/cosmos.authz.v1beta1.MsgExec", grantee: WT, msgs: [submit] }] : [submit], extension_options: ext } },
+    tx: { body: { messages: wrap ? [{ "@type": "/cosmos.authz.v1beta1.MsgExec", grantee: HS_WT, msgs: [submit] }] : [submit], extension_options: ext } },
   };
 };
-const restOf = (txs) => ({ searchTxs: async (q) => { assert.match(q, /batch_submitted\.rollup_id='bergwacht-1'/); return txs; } });
-const run = (txs, extra = {}) => checkHybridSigned({ rest: restOf(txs), rollupId: "bergwacht-1", roles: { [OP]: "operator", [WT]: "watcher" }, ...extra });
+const hsRest = (txs) => ({ searchTxs: async (q) => { assert.match(q, /batch_submitted\.rollup_id='bergwacht-1'/); return txs; } });
+const hsRun = (txs, extra = {}) => checkHybridSigned({ rest: hsRest(txs), rollupId: "bergwacht-1", roles: { [HS_OP]: "operator", [HS_WT]: "watcher" }, ...extra });
 
 test("row 7: all submissions hybrid-signed, counted by submitting role", async () => {
-  const r = await run([subTx(0), subTx(1), subTx(2, { sequencer: WT }), subTx(3, { wrap: true })]);
+  const r = await hsRun([hsTx(0), hsTx(1), hsTx(2, { sequencer: HS_WT }), hsTx(3, { wrap: true })]);
   assert.equal(r, "4 of 4 batch submissions hybrid-signed (operator 3, watcher 1)");
 });
 
 test("row 7: a submission without the extension (or with an empty or wrong one) fails and names the tx", async () => {
-  for (const ext of [[], undefined, [{ "@type": "/other.Ext" }], [{ "@type": PQC, algorithm_id: 1, pqc_signature: "" }]]) {
-    await assert.rejects(run([subTx(0), subTx(1, { ext })]), /1 of 2.*H1/s);
+  for (const ext of [[], undefined, [{ "@type": "/other.Ext" }], [{ "@type": HS_PQC, algorithm_id: 1, pqc_signature: "" }]]) {
+    await assert.rejects(hsRun([hsTx(0), hsTx(1, { ext })]), /1 of 2.*H1/s);
   }
 });
 
 test("row 7: only this rollup's submissions count; none at all fails", async () => {
-  assert.equal(await run([subTx(0), subTx(5, { rollup: "other-1", ext: [] })]), "1 of 1 batch submissions hybrid-signed (operator 1)");
-  await assert.rejects(run([]), /no batch submission/);
+  assert.equal(await hsRun([hsTx(0), hsTx(5, { rollup: "other-1", ext: [] })]), "1 of 1 batch submissions hybrid-signed (operator 1)");
+  await assert.rejects(hsRun([]), /no batch submission/);
 });
 
 test("row 7: an unreadable tx or a transport error is NOT CHECKED, never PASS", async () => {
-  const noTx = { ...subTx(1), tx: undefined };
-  const r = await run([subTx(0), noTx]);
+  const noTx = { ...hsTx(1), tx: undefined };
+  const r = await hsRun([hsTx(0), noTx]);
   assert.equal(r.skipped, true);
   assert.match(r.detail, /NOT CHECKED/);
   const down = { searchTxs: async () => { throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ECONNREFUSED" } }); } };
@@ -381,5 +381,5 @@ test("row 7: an unreadable tx or a transport error is NOT CHECKED, never PASS", 
 });
 
 test("row 7: a tx that is not hybrid-signed outranks an unreadable one", async () => {
-  await assert.rejects(run([subTx(0, { ext: [] }), { ...subTx(1), tx: undefined }]), /H0/);
+  await assert.rejects(hsRun([hsTx(0, { ext: [] }), { ...hsTx(1), tx: undefined }]), /H0/);
 });
