@@ -334,12 +334,12 @@
   ],
   "reconciled": true,
   "scope": "active rollups on the testnet; total counts non-rejected batches (rejected ones are listed per rollup); reproduced = inbox range hash and state root both match",
-  "command": "node bin/bergwacht.mjs board --coverage --jobs 8 --cache <dir>",
+  "command": "node bin/bergwacht.mjs board --coverage --jobs 8 --cache <dir>, then the same command with --minutes -1 (budget already spent: rollups without a finished replay are listed unchecked with reason \"run budget exhausted\")",
   "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch",
   "sample": {
     "rollup": "bergwacht-1",
     "batch": 12,
     "command": "node bin/bergwacht.mjs board --only bergwacht-1 --batch 12"
   },
-  "runNote": "sealed-scouts-1 (net-16, 3,943 batches) did not finish: two full replay attempts (~16 and ~39 min) ended without a result before the deadline, so all its batches are unchecked and none counted as reproduced. The other rollups were replayed in full by the same command; a re-run with a working net-16 replay fills it in."
+  "runNote": "net-16 (3,943 batches) did not finish: two full replay attempts (~16 and ~39 min) ended without a result before the deadline, so all its batches are unchecked and none counted as reproduced. The other rollups were replayed in full by the same command; a re-run with a working net-16 replay fills it in."
 }

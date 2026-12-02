@@ -111,7 +111,7 @@ export async function coverRollup(r, { rest, newReplayer }) {
     if (v.valid === false) return { index: b.batchIndex, state: "divergent", reason: "replay disagrees with the published batch" };
     return {
       index: b.batchIndex,
-      ...classifyBatch({ stateRoot: b.stateRoot, replayedStateRoot: v.honestRoot, dataHash: v.commit?.dataHash ?? b.dataHash, replayedDataHash: v.commit?.replayedDataHash }),
+      ...classifyBatch({ stateRoot: b.stateRoot, replayedStateRoot: v.honestRoot, dataHash: v.commit?.dataHash ?? b.dataHash, replayedDataHash: v.commit?.replayedDataHash, withdrawalsOk: v.valid !== false }),
     };
   });
   return { rollup: id, batches, ...(rejected ? { rejected } : {}) };
