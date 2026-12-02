@@ -1,17 +1,21 @@
 # Bergwacht demo video: storyboard
 
 One story, one take, 3 minutes or less. Ana pays Ben for cheese with a sealed RF reference and
-Travel Rule data → the public sees ciphertext, the auditor sees the payment → the operator cheats
-→ our watchtower catches it in the same transaction → the regulator gets one payment by ticket,
-checked in a browser → a stolen secp256k1 key moves nothing → the operator goes dark and the
-watchtower takes over.
+Travel Rule data → the public sees ciphertext, the auditor sees the payment → in a testnet drill
+we, as operator, post a wrong root and our watchtower proves it wrong in the same transaction →
+the regulator gets one payment by ticket, checked in a browser → a stolen secp256k1 key moves
+nothing → in the escape-hatch run the watcher account submits batches while the operator is idle.
+Batch 8 is our own staged drill (operator and watchtower are both ours; one `MsgExec` carries the
+wrong root, the `MsgChallengeBatch` follows in the same tx), so every caption about it says
+"drill" on screen.
 
 Every terminal shot is read-only: a chain read, a read of `evidence/`, or a capture printed by the
 testnet run (`media/captures/`, used where the live command needs a key or sends a transaction).
 `scripts/demo-tape.sh` plays them in this order with clean prompts, an empty temp `BERGWACHT_DIR`
-(no key, no account) and a pause between shots; `test/demo-tape.test.mjs` checks that this file
-and the tape are the same shot list, that the total is 180 s or less and that the tape holds no
-write subcommand.
+(no key, no account) and a pause between shots. The tape runs only command lines that are, byte
+for byte, on its reviewed list (`bash scripts/demo-tape.sh --allowed`); `test/demo-tape.test.mjs`
+pins that list, refuses injected write and key-reading commands, and checks that this file and the
+tape are the same shot list with a total of 180 s or less.
 
 ## Recording
 
@@ -27,6 +31,8 @@ bash scripts/demo-tape.sh 5 6         # re-take shots 5 and 6 only
 - Captions are burned in afterwards, bottom-left (`CAPTIONS=1` prints them dim in the terminal as
   a cue). Each caption's claim is backed by the evidence line under it.
 - Commands need Node 22+, `curl` and `jq`, and reach `api-testnet.qore.host` (shots 2, 5, 6, 7, 9, 10).
+- Running a command by hand outside the tape: set `export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1`
+  first, as the tape does; without the rollup id an empty key directory prints "no rollup yet".
 
 ## 1 · Ana pays Ben for cheese · 14 s
 
@@ -55,18 +61,18 @@ Evidence: output of the command, the capture `media/captures/26-audit-rf.txt` of
 grep -E 'auditor|# 23|sealed payments' media/captures/26-audit-rf.txt
 ```
 
-## 4 · The operator cheats · 12 s
+## 4 · Drill: a wrong root · 12 s
 
-Caption: Batch 8: the operator publishes a state root one bit off the honest one.
+Caption: Drill, batch 8: we, as operator, publish a root one bit off the honest one.
 Evidence: `evidence/atomic-drill-bergwacht-1-batch8.json` (`honestRoot` …849b, `lieRoot` …849a, `messages`); `evidence/ONCHAIN.md` row 2026-12-02 09:53 (#217 drill).
 
 ```sh
 jq '{batchIndex, honestRoot, lieRoot, messages}' evidence/atomic-drill-bergwacht-1-batch8.json
 ```
 
-## 5 · Caught in the same transaction · 18 s
+## 5 · Proved wrong in the same transaction · 18 s
 
-Caption: Same transaction: our watchtower's fraud proof upheld, the operator's 1,000 QOR bond slashed.
+Caption: Same tx: the fraud proof is upheld, the 1,000 QOR bond is slashed (testnet drill).
 Evidence: output of the command (live read of tx 4BEAC716B8…: code 0, `MsgExec` + `MsgChallengeBatch`, `rdk_fraud_upheld` with challenger qor1ydnc…h3x = our watchtower, slashed 1000000000uqor); the same event in `evidence/atomic-drill-bergwacht-1-batch8.json` (`fraudUpheld`) and `evidence/ONCHAIN.md` row 2026-12-02 09:53.
 
 ```sh
@@ -75,8 +81,8 @@ curl -s https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/4BEAC716B8C3DAF3C589
 
 ## 6 · The judge's view · 16 s
 
-Caption: Judge row 4: four wrong roots rejected on chain; batch 8 challenged by OUR watchtower.
-Evidence: output of the command: `PASS 4. Watchtower … 4 rejection(s) upheld on chain: batch 1 …; batch 2 …; batch 5 …; batch 8 … challenge tx 4BEAC716B8… (OUR watchtower)`, and `chain: 6 PASS, 0 skipped (offline), 0 FAIL`.
+Caption: Judge row 4: four wrong roots from our drills rejected; batch 8 challenged by OUR watchtower.
+Evidence: output of the command: `PASS 4. Watchtower … 4 rejection(s) upheld on chain: batch 1 …; batch 2 …; batch 5 …; batch 8 … challenge tx 4BEAC716B8… (OUR watchtower)`, and `chain: 6 PASS, 0 skipped (offline), 0 FAIL`. All four wrong roots are our drills: batches 1, 2 and 5 were published with `bergwacht cheat` (`evidence/ONCHAIN.md` rows 2026-12-01 20:17, 20:57, 21:44), batch 8 in the #217 drill.
 
 ```sh
 node scripts/judge.mjs
@@ -110,10 +116,10 @@ curl -s https://api-testnet.qore.host/qorechain/pqc/v1/account/qor16tgtpfmgkdnwj
 jq '{outcome, victimBalance}' evidence/cosigner-probe.json
 ```
 
-## 10 · The operator goes dark · 22 s
+## 10 · The escape-hatch run · 22 s
 
-Caption: The operator went dark: our watchtower submitted batches 3, 4, 6, 7 itself. All final.
-Evidence: `evidence/ONCHAIN.md` rows 2026-12-01 21:38 (batch 3), 21:40 (batch 4), 22:03 (batch 6), 22:19 (batch 7); capture `media/captures/28-escape-live.txt` (posts #23..#24 unbatched for 265 blocks, limit 60: the watchtower batches instead of the operator); output of `status`: batches 3, 4, 6, 7 `finalized … ✓ re-executed`.
+Caption: In the escape-hatch run the watcher account submitted batches 3, 4, 6, 7. All final.
+Evidence: `evidence/ONCHAIN.md` rows 2026-12-01 21:38 (batch 3, submitted by hand by the watcher account), 21:40 (batch 4), 22:03 (batch 6), 22:19 (batch 7); capture `media/captures/28-escape-live.txt` (posts #23..#24 unbatched for 265 blocks, limit 60: the watchtower loop batches batch 6 instead of the operator); output of `status`: batches 3, 4, 6, 7 `finalized … ✓ re-executed`.
 
 ```sh
 sed -n 4,6p media/captures/28-escape-live.txt
@@ -123,7 +129,7 @@ node bin/bergwacht.mjs status
 
 ## 11 · The live dashboard · 12 s
 
-Caption: Live dashboard: batch 8 rejected, every batch re-executed by our replay, inbox sealed.
+Caption: Live dashboard: drill batch 8 rejected, every batch re-executed by our replay, inbox sealed.
 Evidence: output of the page (2 Dec 2026): batches 9 final · 0 pending · 4 rejected, row `8 rejected · our replay agrees · unanchored 4bf6288243…1923849a` above `8 finalized ✓ replay · anchored`, inbox in Public view; the same batches in the output of `status` (shot 10).
 URL: https://bergwacht.5-129-231-165.sslip.io/
 
