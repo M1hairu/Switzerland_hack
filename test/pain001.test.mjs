@@ -179,7 +179,7 @@ test("ids and names have ISO lengths; the tree must be the pain.001 shape", () =
   assert.throws(() => parsePain001(doc({ debtor: "🧀".repeat(141) })), /Dbtr|name/);
   assert.throws(() => parsePain001(doc({ txs: tx("E2E-78", "1.25", "") })), /Cdtr|name/);
   assert.throws(() => parsePain001(doc().replace("<Dbtr><Nm>Ana Alpenrose</Nm></Dbtr>", "")), /Dbtr/);
-  assert.throws(() => parsePain001("<Document></Document>"), /CstmrCdtTrfInitn|payment|CdtTrfTxInf/);
+  assert.throws(() => parsePain001('<Document xmlns="urn:iso:std:iso:20022:tech:xsd:pain.001.001.09"></Document>'), /CstmrCdtTrfInitn|payment|CdtTrfTxInf/);
   assert.throws(() => parsePain001(doc().replace("</Document>", "</Doc>")), /end tag|mismatch/);
   assert.throws(() => parsePain001(`<?evil a="b"?>${doc()}`), /processing instruction/);
   assert.throws(() => parsePain001(doc().replace(

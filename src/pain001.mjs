@@ -6,6 +6,9 @@ const MAX_BYTES = 64 * 1024;
 const MAX_DEPTH = 32;
 const SCALE = 1_000_000n;
 const PREDEFINED = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'" };
+const PAIN001_NS = "urn:iso:std:iso:20022:tech:xsd:pain.001.001.09";
+const UINT64_MAX = 0xFFFFFFFFFFFFFFFFn;
+const REF_MAX = 35; // EndToEndId is Max35Text; the downstream ref limit (src/compliance.mjs REF_MAX) is 35 bytes
 
 function xmlChar(cp) {
   return cp === 0x9 || cp === 0xA || cp === 0xD
@@ -45,6 +48,7 @@ function decimalToUqor(raw) {
   const frac = (m[2] ?? "").padEnd(6, "0");
   const v = BigInt(m[1]) * SCALE + BigInt(frac);
   if (v <= 0n) throw new Error("pain.001: amount must be positive");
+  if (v > UINT64_MAX) throw new Error("pain.001: amount exceeds uint64");
   return v;
 }
 
@@ -134,7 +138,7 @@ function parseDocument(xml) {
       if (i >= n) throw new Error("pain.001: unclosed element");
       if (starts("/>")) {
         i += 2;
-        return { local: localName(name), attrs, children: [] };
+        return { name, local: localName(name), attrs, children: [] };
       }
       if (xml[i] === ">") { i++; break; }
       const attr = readName();
@@ -165,7 +169,7 @@ function parseDocument(xml) {
         if (xml[i] !== ">") throw new Error("pain.001: mismatched end tag");
         i++;
         if (endName !== name) throw new Error("pain.001: mismatched end tag");
-        return { local: localName(name), attrs, children };
+        return { name, local: localName(name), attrs, children };
       }
       if (xml[i] === "<") {
         const child = parseMarkup(depth + 1);
@@ -196,6 +200,9 @@ function parseDocument(xml) {
     root = el;
   }
   if (!root || root.local !== "Document") throw new Error("pain.001: root must be Document");
+  const cut = root.name.lastIndexOf(":");
+  const nsAttr = cut === -1 ? "xmlns" : `xmlns:${root.name.slice(0, cut)}`;
+  if (root.attrs[nsAttr] !== PAIN001_NS) throw new Error("pain.001: namespace must be pain.001.001.09");
   return root;
 }
 
@@ -221,7 +228,7 @@ function intent(root) {
   const e2e = kids(ids[0], "EndToEndId");
   if (e2e.length !== 1) throw new Error("pain.001: expected one EndToEndId");
   const endToEndId = leaf(e2e[0], "EndToEndId");
-  if (endToEndId.length === 0 || [...endToEndId].length > 35) throw new Error("pain.001: EndToEndId refused");
+  if (endToEndId.length === 0 || Buffer.byteLength(endToEndId) > REF_MAX) throw new Error("pain.001: EndToEndId refused");
 
   return {
     endToEndId,
