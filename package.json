@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Bergwacht: a post-quantum payment rollup on QoreChain with ML-KEM-sealed payment instructions and an always-on watchtower",
+  "description": "Bergwacht: a post-quantum payment rollup on QoreChain with ML-KEM-sealed payment instructions and a watchtower that re-executes every batch",
   "license": "Apache-2.0",
   "bin": {
     "bergwacht": "bin/bergwacht.mjs"
