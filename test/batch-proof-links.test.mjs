@@ -28,7 +28,7 @@ async function renderBatches(rollupId) {
 }
 
 test("the dashboard links each available bundle from only its final batch row", async () => {
-  const rows = [...(await renderBatches("bergwacht-1")).matchAll(/<tr>([\s\S]*?)<\/tr>/g)].map((match) => match[1]);
+  const rows = [...(await renderBatches("bergwacht-1")).matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((match) => match[1]);
   const links = rows.map((row) => row.match(/href="([^"]+)"/)?.[1]);
   assert.deepEqual(links, [
     undefined,
