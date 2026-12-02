@@ -419,6 +419,9 @@ async function loadBoard() {
 function tab(t) { $("main").classList.toggle("tab-board", t === "board"); $("t-dash").classList.toggle("on", t === "dash"); $("t-board").classList.toggle("on", t === "board"); if (t === "board") loadBoard().catch((e) => { $("board-meta").textContent = e.message; }); }
 $("t-dash").onclick = () => tab("dash"); $("t-board").onclick = () => tab("board");
 
+// #247 review: the poster is the payer's linked wallet only for a sealed (bound) payment; otherwise it is
+// whoever relayed the tx, so it is labelled as that
+const who = (r) => (r.from ? esc(r.from) : r.sealed ? `wallet <span class="mono">${esc(short(r.poster, 9, 5))}</span>` : `posted by <span class="mono">${esc(short(r.poster, 9, 5))}</span>`);
 function inboxRow(r) {
   let body = "";
   if (r.type === "sealed") {
@@ -433,7 +436,7 @@ function inboxRow(r) {
     }
     if (r.openError) body += `<div class="opened badopen">cannot open: ${esc(r.openError)}</div>`;
   } else if (r.type === "l2") {
-    body = `<div><b>${q(r.amount)} QOR</b> ${r.kind === "transfer" ? `${r.from ? esc(r.from) : `<span class="mono">${esc(short(r.poster, 9, 5))}</span>`} → ${esc(r.toOwner ?? short(r.to))} <span class="mute">(L2)</span>` : `${esc(r.from ?? "?")} → withdraw to ${esc(r.toOwner ?? short(r.to, 9, 5))} on QoreChain`}
+    body = `<div><b>${q(r.amount)} QOR</b> ${r.kind === "transfer" ? `${who(r)} → ${esc(r.toOwner ?? short(r.to))} <span class="mute">(L2)</span>` : `${who(r)} → withdraw to ${esc(r.toOwner ?? short(r.to, 9, 5))} on QoreChain`}
       · nonce ${r.nonce} · <span class="mono">${esc(short(r.txHash))}</span> ${r.executed === false ? '<span class="mute">not executed (replay or invalid)</span>' : r.sealed ? `<span class="ok">sealed</span> ${CK}` : r.bare ? '<span class="warn">no sealed instruction</span>' : ""}</div>`;
   } else if (r.type === "link") {
     body = `<div>Wallet <span class="mono">${esc(short(r.poster, 9, 5))}</span> linked to its L2 account · ML-DSA-44 signature over the wallet address ${r.linked ? CK : '<span class="warn">invalid</span>'}</div>`;
