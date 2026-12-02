@@ -73,3 +73,38 @@ test("mergeCoverage replaces one rollup's row by idHash and the totals still rec
   assert.deepEqual(checkCoverage(m), []);
   assert.throws(() => mergeCoverage(prev, [row("x", "zz", 1, 1, 0)], { at: "t", height: 3 }), /not in the previous/);
 });
+
+import { mkdtempSync, readFileSync, existsSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+
+test("#291: interrupted page fetch resumes from disk and only re-reads the rest", async () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "bw-pages-"));
+  const cache = { file: path.join(dir, "pages.json") };
+  // Slow pages so a short deadline stops mid-scan; concurrency 1 keeps the partial deterministic.
+  const slow = (n) => {
+    const base = mk(n);
+    const getPage = async (page, limit) => {
+      await new Promise((r) => setTimeout(r, 25));
+      return base.getPage(page, limit);
+    };
+    return { getPage, calls: base.calls };
+  };
+  const m = slow(95);
+  await assert.rejects(
+    fetchAllPages({ getPage: m.getPage, limit: 10, concurrency: 1, backoffMs: 0, pageCache: cache, deadline: Date.now() + 70 }),
+    /budget|deadline|unfinished/i,
+  );
+  assert.ok(existsSync(cache.file), "partial page cache must be on disk");
+  const partial = JSON.parse(readFileSync(cache.file, "utf8"));
+  const cached = Object.keys(partial.pages).length;
+  assert.ok(cached >= 1 && cached < 10, `cached ${cached} pages`);
+
+  const m2 = slow(95);
+  const r = await fetchAllPages({ getPage: m2.getPage, limit: 10, concurrency: 1, backoffMs: 0, pageCache: cache });
+  assert.equal(r.txs.length, 95);
+  assert.ok([...m2.calls.keys()].length < 10, `resume fetched ${[...m2.calls.keys()].length} pages`);
+  const m3 = slow(95);
+  await fetchAllPages({ getPage: m3.getPage, limit: 10, concurrency: 1, backoffMs: 0, pageCache: cache });
+  assert.equal([...m3.calls.keys()].length, 0, "complete cache: no RPC");
+});
