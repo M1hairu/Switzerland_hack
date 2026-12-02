@@ -20,7 +20,7 @@ against the chain, and an EVM contract checks a batch anchor through `pqcVerify`
 - Live dashboard: https://bergwacht.nedovost.org (https://bergwacht.5-129-231-165.sslip.io is the
   same host under another name)
 - Browser verifier (receipt, ticket, proof bundle): https://bergwacht.nedovost.org/verify.html
-- Demo video (172 s, 1080p): https://bergwacht.nedovost.org/video/bergwacht-demo.mp4
+- Demo video (170 s, 1080p): https://bergwacht.nedovost.org/video/bergwacht-demo.mp4
 - Cover image: https://bergwacht.nedovost.org/video/cover.png (`media/cover.png`)
 
 ## Testnet addresses
