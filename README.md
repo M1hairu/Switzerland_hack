@@ -127,7 +127,7 @@ What the live run showed:
   at 21:17: it paid 0.2985 and collected 0.3, the 0.5% fee.
 - **Fast-exit pilot, OFFLINE campaign.** `npm run fastexit-pilot:offline` runs 120 distinct withdrawals through the exit relayer and the vault mirror
   (restart after payout, duplicate inputs, a reserve/exposure circuit breaker, an empty reserve, late repayments) and reconciles the reserve to the unit:
-  [`evidence/fastexit-pilot-offline.md`](evidence/fastexit-pilot-offline.md). Fixtures only, no transaction; the Diana pilot (up to five withdrawals, payout latency, hashes) is pending #261.
+  [`docs/fastexit-pilot-offline.md`](docs/fastexit-pilot-offline.md). Fixtures only, no transaction; the Diana pilot (up to five withdrawals, payout latency, hashes) is pending #261.
 - **Bonded fast-exit pool (local EVM).** [A separate Diana vault](contracts/BergwachtBondedExitVault.sol)
   reserves the entire advance in two watchers' bonds, independently of LP liquidity. Each withdrawal
   has a dedicated CREATE2 repayment address. Repayment releases the reserve. At timeout the vault

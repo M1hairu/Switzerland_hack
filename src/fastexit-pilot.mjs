@@ -24,6 +24,7 @@ const DEADLINE = 2_000_000_000;
 export class PilotRelayer {
   constructor({ vault, quorum, memberKeys, events = [], limits = {}, crashAfterPayout = new Set() }) {
     Object.assign(this, { vault, quorum, memberKeys, events, limits, crashAfterPayout });
+    this.peakOwedWei = 0n;
     this.stats = { duplicatesRefused: 0, recovered: 0, pausedExposure: 0, pausedReserve: 0, noLiquidity: 0, duplicateRepayments: 0, repayRetriesIgnored: 0 };
   }
   journaled(exitId) { return this.events.find((e) => e.type === "advance" && e.exitId === exitId); }
@@ -61,6 +62,7 @@ export class PilotRelayer {
     }
     if (this.crashAfterPayout.has(exitId)) throw Object.assign(new Error("relayer crashed after payout"), { crashed: true });
     this.events.push(rec);
+    if (this.limits.maxExposureWei !== undefined && this.vault.totalOwedWei > this.peakOwedWei) this.peakOwedWei = this.vault.totalOwedWei;
     return { status: "paid" };
   }
 
@@ -141,7 +143,8 @@ export async function runOfflineCampaign({ withdrawals = 120 } = {}) {
   const mk = (limits, crash) => new PilotRelayer({ vault, quorum: members, memberKeys, events, limits, crashAfterPayout: crash ?? new Set() });
   let relayer = mk({ maxExposureWei: 5n * 10n ** 18n });
   let restarts = 0;
-  const bank = () => { for (const k of Object.keys(total)) { total[k] += relayer.stats[k]; relayer.stats[k] = 0; } };
+  const exposureBreaker = { capWei: 5n * 10n ** 18n, peakOwedWei: 0n };
+  const bank = () => { if (relayer.peakOwedWei > exposureBreaker.peakOwedWei) exposureBreaker.peakOwedWei = relayer.peakOwedWei; for (const k of Object.keys(total)) { total[k] += relayer.stats[k]; relayer.stats[k] = 0; } };
   const restart = (limits, crash) => { bank(); restarts++; relayer = mk(limits, crash); };
   const outstanding = () => events.filter((e) => e.type === "advance" && relayer.repaidOf(e.exitId) < e.amountWei).map((e) => e.exitId);
   const repayOldest = async (k) => { for (const id of outstanding().slice(0, k)) await relayer.repay(id); };
@@ -197,7 +200,7 @@ export async function runOfflineCampaign({ withdrawals = 120 } = {}) {
   const reconciliation = reconcile(events, vaultView, initialReserveWei);
   const adv = events.filter((e) => e.type === "advance");
   return {
-    initialReserveWei, vault: vaultView, events, reserveBreaker, reconciliation,
+    initialReserveWei, vault: vaultView, events, reserveBreaker, exposureBreaker, reconciliation,
     counts: {
       distinct: new Set(items.map((i) => `${i.claim.batchIndex}:${i.claim.stateRoot}:${i.claim.withdrawalIndex}`)).size,
       paid: adv.length, restarts, ...total,

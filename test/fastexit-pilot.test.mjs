@@ -70,3 +70,21 @@ test("repayment: one repayment event per exit, never empty; a retry is ignored, 
   assert.ok(reps.every((e) => e.repaidWei > 0n));
   assert.ok(r.counts.repayRetriesIgnored >= 1);
 });
+
+test("breaker: outstanding principal never exceeded the exposure cap at any advance", async () => {
+  const { exposureBreaker: b, counts } = await campaign();
+  assert.ok(counts.pausedExposure >= 1 && b.peakOwedWei > 0n);
+  assert.ok(b.peakOwedWei <= b.capWei, `peak ${b.peakOwedWei} > cap ${b.capWei}`);
+});
+
+test("reconcile: a partial repayment is not a completed repayment and realises no fee", () => {
+  const events = [
+    { type: "advance", exitId: "aa", payout: "p", amountWei: 100n, payWei: 99n, feeWei: 1n },
+    { type: "repayment", exitId: "aa", payout: "p", repaidWei: 60n },
+  ];
+  const z = reconcile(events, { balanceWei: 1000n - 99n + 60n, totalOwedWei: 40n, frontedCount: 1 }, 1000n);
+  assert.equal(z.ok, true);
+  assert.equal(z.repaymentsCompleted, 0);
+  assert.equal(z.feesRealisedWei, 0n);
+  assert.equal(z.outstandingPrincipalWei, 40n);
+});
