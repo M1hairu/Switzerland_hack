@@ -60,5 +60,24 @@ Keep that directory when restarting the unit. The journal and
 `~/.config/bergwacht-watch/events.jsonl` report batch delay, root mismatch and reserve deficit.
 The unit sets the delay limit to 60 blocks with `--takeover 60`.
 
+## Availability soak (24 h / 7 d, #292)
+
+Since #292 both `watch` and `watch --observe` append one `{kind:"poll", ok, observedHead, consumed}` line
+to `events.jsonl` per poll (`observedHead` = inbox sequence the chain has consumed, `consumed` = what our
+verified replay reached). `bergwacht uptime [events.jsonl] [--max-gap 30]` reads it offline and reports
+healthy / quiet-inbox / stale-replay / RPC-outage / down time, the longest gap and each time to recover.
+Stale replay (chain head moved, ours did not) is told apart from a quiet inbox (neither moved).
+
+```bash
+# on the host, after update.sh has deployed this version and the unit was restarted once (resumes from replay-*.json):
+cd ~/bergwacht && BERGWACHT_DIR=~/.config/bergwacht-watch node bin/bergwacht.mjs uptime        # any time
+# 24 h soak: note the start; run the command 24 h later; commit the output as evidence/uptime-<date>.txt
+# 7 d soak: same after 7 d. Do one planned restart (systemctl --user restart bergwacht-watch) and one
+# `kill -9` somewhere in the window; the report must show them as "down" incidents with their recovery time.
+```
+
+Only the time since the first `poll` line counts; the report states its own span. Do not claim 24 h or 7 d
+before the span says so. A silence longer than `--max-gap` seconds (default 30, six polls at the unit's 5 s) is down.
+
 Remove: `systemctl --user disable --now bergwacht-watch.service bergwacht-dashboard.service bergwacht-update.timer bergwacht-board.timer`, `rm -r ~/.config/bergwacht-watch`,
 delete the `import` line, `caddy reload`.
