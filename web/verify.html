@@ -8,12 +8,12 @@
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="brand.css">
 <style>
-  /* Identity: web/brand.css, as on the dashboard. Night ground, serif headings, sans text (issue 226), mono for hashes,
+  /* Identity: web/brand.css, as on the dashboard. Night ground, serif headings, serif text (issues 226, 239), mono for hashes,
      ONE gold for VALID, coral only for NOT VALID and warnings. Square corners, 1px hairlines, no pills. */
   :root { --faint: rgba(255,255,255,.075); --pad: 32px; --col: 1040px; }
   * { box-sizing: border-box; border-radius: 0; }
   html { background: var(--night); }
-  body { margin: 0; color: var(--parchment-dim); font: 400 15.5px/1.55 var(--sans);
+  body { margin: 0; color: var(--parchment-dim); font: 400 15.5px/1.55 var(--text);
     background: linear-gradient(180deg, var(--deep) 0, var(--night) 900px) var(--night); min-height: 100vh;
     -webkit-font-smoothing: antialiased; }
   ::selection { background: rgba(232,176,75,.3); color: var(--parchment); }
@@ -35,7 +35,7 @@
   .home:hover .name { border-bottom-color: var(--hair-strong); }
   .mark { width: 30px; height: 30px; flex: none; }
   .name { font: 500 34px/1 var(--serif); letter-spacing: -.01em; border-bottom: 1px solid transparent; padding-bottom: 2px; }
-  .back { font: 400 14px/1 var(--sans); color: var(--silver); margin-left: 6px; }
+  .back { font: 400 14px/1 var(--text); color: var(--silver); margin-left: 6px; }
   .ruler { height: 13px; border-top: 1px solid rgba(236,230,216,.22); background:
     repeating-linear-gradient(90deg, rgba(236,230,216,.32) 0 1px, transparent 1px 240px) 0 0 / 100% 12px no-repeat,
     repeating-linear-gradient(90deg, rgba(236,230,216,.2) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat; }
@@ -53,7 +53,7 @@
   section { border-top: 1px solid var(--hair); padding: 26px 0; }
   section:first-of-type { margin-top: 28px; }
   button, select, input[type=text] {
-    font: 400 15px/1.2 var(--sans); color: var(--parchment); background: var(--field);
+    font: 400 15px/1.2 var(--text); color: var(--parchment); background: var(--field);
     border: 1px solid var(--hair); padding: 8px 14px;
   }
   button { cursor: pointer; }
@@ -69,14 +69,14 @@
   .drop > .label { font-size: 17px; color: var(--parchment-dim); }
   .drop.over { border-color: var(--parchment); border-style: solid; }
   .drop input { display: block; margin: 12px auto 0; color: var(--silver-dim); font: 400 12px var(--mono); }
-  .drop input::file-selector-button { font: 400 14px var(--sans); color: var(--parchment); background: transparent; border: 1px solid var(--hair-strong); padding: 6px 14px; margin-right: 12px; cursor: pointer; }
+  .drop input::file-selector-button { font: 400 14px var(--text); color: var(--parchment); background: transparent; border: 1px solid var(--hair-strong); padding: 6px 14px; margin-right: 12px; cursor: pointer; }
   .ours { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; align-items: center; }
   .ours button { font: 400 12px/1.2 var(--mono); padding: 7px 10px; color: var(--parchment-dim); background: transparent; }
   .ours button:hover { color: var(--parchment); }
   .ours .label { margin-right: 6px; }
   .note { color: var(--silver-dim); font-size: 14.5px; line-height: 1.5; margin-top: 12px; }
   details { margin-top: 18px; border-top: 1px solid var(--faint); padding-top: 12px; }
-  summary { cursor: pointer; color: var(--silver); font: 500 15px var(--sans); }
+  summary { cursor: pointer; color: var(--silver); font: 500 15px var(--text); }
   summary:hover { color: var(--parchment); }
   .grid { display: grid; grid-template-columns: 150px 1fr; gap: 8px 14px; align-items: center; margin-top: 14px; }
 
@@ -94,7 +94,7 @@
   .flipped { color: var(--coral); text-decoration: underline; text-decoration-color: var(--coral); text-underline-offset: 3px; }
   table { width: 100%; border-collapse: collapse; }
   td, th { border-top: 1px solid var(--faint); padding: 10px 12px 10px 0; text-align: left; vertical-align: baseline; }
-  th { font: 500 13px/1.2 var(--sans); color: var(--silver); border-top: 0; padding-top: 0; }
+  th { font: 500 13px/1.2 var(--text); color: var(--silver); border-top: 0; padding-top: 0; }
   td.st { width: 132px; font: 600 12px/1 var(--mono); letter-spacing: .1em; white-space: nowrap; }
   td .key { display: block; font: 400 11.5px/1.6 var(--mono); color: var(--silver-dim); }
   td .what { font-size: 15.5px; color: var(--parchment-dim); }

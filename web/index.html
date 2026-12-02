@@ -7,13 +7,12 @@
 <link rel="icon" href="mark.svg" type="image/svg+xml">
 <link rel="stylesheet" href="brand.css">
 <style>
-  /* Identity: web/brand.css. Night ground, serif headings, sans text (issue 226), mono for hashes and numbers,
+  /* Identity: web/brand.css. Night ground, serif headings, serif text (issues 226, 239), mono for hashes and numbers,
      ONE gold for the watch's fire (verified marks, the active tab, the live pulse), coral only for failure. */
   :root { --faint: rgba(255,255,255,.075); --pad: 32px; }
   * { box-sizing: border-box; }
-  html { background: var(--night); }
-  body { margin: 0; color: var(--parchment-dim); font: 400 15px/1.5 var(--sans);
-    background: linear-gradient(180deg, var(--deep) 0, var(--night) 1100px) var(--night); min-height: 100vh;
+  html { background: var(--night); } body > main, body > header { position: relative; }
+  body { margin: 0; color: var(--parchment-dim); font: 400 16px/1.5 var(--text); background: transparent; min-height: 100vh;
     -webkit-font-smoothing: antialiased; }
   ::selection { background: rgba(232,176,75,.3); color: var(--parchment); }
   a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--hair); }
@@ -22,16 +21,16 @@
 
   /* ── header: a strip of the ridge with the five beacons, HUD over it ─────────────────────── */
   /* The HUD svg uses xMaxYMax slice = the same crop as background cover + right bottom, so the rings sit on the fires. */
-  .go { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 22px; font: 500 13px/1.4 var(--mono, monospace); letter-spacing: .04em; position: relative; z-index: 2; }
-  .go a { color: #E8B04B; text-decoration: none; border-bottom: 1px solid rgba(232,176,75,.35); }
-  .go a:hover { border-bottom-color: #E8B04B; }
-  .strip { position: relative; height: clamp(220px, 15.625vw, 340px); overflow: hidden;
+  .go { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px 12px; position: relative; z-index: 2; }
+  .go a { border-bottom: 0; }
+  .strip { position: relative; height: clamp(300px, 18vw, 380px); overflow: hidden;
     background: url(ridge-strip.jpg) right bottom / cover no-repeat var(--night); }
   .strip::before { content: ""; position: absolute; inset: 0; background:
     linear-gradient(90deg, rgba(3,5,10,.86) 0%, rgba(3,5,10,.6) 26%, rgba(3,5,10,0) 52%),
-    linear-gradient(0deg, rgba(5,7,13,.7) 0%, rgba(5,7,13,0) 26%); }
+    linear-gradient(0deg, rgba(2,2,3,1) 0%, rgba(2,2,3,0) 42%); }
   .hud { position: absolute; inset: 0; width: 100%; height: 100%; }
-  .hud .lbl { font: 500 17px var(--sans); fill: var(--gold); }
+  .hud .lbl { font: 500 19px var(--text); fill: var(--gold); }
+  .hud .far { display: none; }
   .hud .val { font: 400 14px var(--mono); fill: var(--parchment-dim); letter-spacing: .04em; }
   .hud.down #live { fill: var(--coral); }
   .hud.down .pulse { display: none; }
@@ -40,13 +39,12 @@
   @keyframes pulse { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
   @media (prefers-reduced-motion: reduce) { .pulse { animation: none; opacity: .4; } }
   .brand { position: absolute; left: var(--pad); top: 26px; right: 42%; }
-  .kicker { font: 400 12px/1 var(--mono); letter-spacing: .14em; color: var(--silver); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .kicker span + span::before { content: "·"; margin: 0 .7em; color: var(--silver-dim); }
-  .kicker #rstatus { color: var(--parchment-dim); }
+  .kicker { font: 400 15px/1.3 var(--text); color: var(--silver); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kicker b { font-weight: 500; color: var(--parchment-dim); }
   .title { display: flex; align-items: center; gap: 16px; margin-top: 14px; }
   .mark { width: 40px; height: 40px; flex: none; }
   h1 { margin: 0; font: 500 58px/1 var(--serif); letter-spacing: -.01em; color: var(--parchment); }
-  .sub { margin-top: 10px; max-width: 30em; font: 400 17px/1.4 var(--sans); color: var(--parchment-dim); }
+  .sub { margin-top: 12px; max-width: 31em; font: 400 19px/1.4 var(--text); color: var(--parchment-dim); }
 
   /* survey ruler under the strip */
   .ruler { height: 13px; margin: 0 var(--pad); border-top: 1px solid rgba(236,230,216,.22); background:
@@ -56,22 +54,24 @@
   /* ── layout ─────────────────────────────────────────────────────────────────────────────── */
   main { padding: 18px var(--pad) 56px; display: grid; gap: 28px; grid-template-columns: repeat(12, 1fr); }
   .tabs { grid-column: 1 / -1; display: flex; gap: 34px; border-bottom: 1px solid var(--hair); }
-  .tabs button, .toggle button { font: 500 16px/1 var(--sans); padding: 10px 0 12px; margin-bottom: -1px; border: 0; border-bottom: 1px solid transparent;
+  .tabs button, .toggle button { font: 500 16px/1 var(--text); padding: 10px 0 12px; margin-bottom: -1px; border: 0; border-bottom: 1px solid transparent;
     background: none; color: var(--silver); cursor: pointer; }
   .tabs button:hover, .toggle button:hover { color: var(--parchment); }
   .tabs button.on, .toggle button.on { color: var(--parchment); border-bottom-color: var(--gold); box-shadow: inset 0 -1px 0 var(--gold); }
 
-  .card { background: var(--field); border: 1px solid var(--hair); padding: 18px 22px 20px; min-width: 0; }
+  .card { padding: 20px 24px 22px; min-width: 0; }
   .card h2 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 14px; padding-bottom: 12px; border-bottom: 1px solid var(--hair);
     font: 500 24px/1.1 var(--serif); color: var(--parchment); }
-  .cap { font: 400 14px/1.3 var(--sans); color: var(--silver); }
+  .cap { font: 400 14px/1.3 var(--text); color: var(--silver); }
 
-  /* stats: five figures on one band, hairline rules between them */
-  .stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
-  .stat { padding: 18px 22px 16px; border-left: 1px solid var(--hair); min-width: 0; }
-  .stat:first-child { border-left: 0; padding-left: 0; }
-  .stat .v { font: 400 27px/1.1 var(--mono); letter-spacing: -.02em; color: var(--parchment); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .stat .k { margin-top: 8px; font: 400 14px/1.4 var(--sans); color: var(--silver); }
+  /* the figures that matter, big, in the book face; the rest as one registry line */
+  .figs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 0 64px; align-items: end; padding: 8px 0 22px; border-bottom: 1px solid var(--hair); }
+  .fig .v { font: 500 88px/0.9 var(--serif); letter-spacing: -.02em; color: var(--parchment); font-variant-numeric: lining-nums; white-space: nowrap; }
+  .fig .v small { font-size: .42em; letter-spacing: 0; color: var(--parchment-dim); margin-left: .18em; }
+  .fig.alarm .v { color: var(--coral); }
+  .fig .k { margin-top: 10px; font: 400 16px/1.35 var(--text); color: var(--silver); max-width: 15em; }
+  .reg { justify-self: end; display: grid; grid-template-columns: auto auto; gap: 6px 18px; font: 400 15px/1.3 var(--text); color: var(--silver); }
+  .reg b { font: 400 14px/1.3 var(--mono); color: var(--parchment); text-align: right; font-weight: 400; }
 
   .batches { grid-column: span 7; } .events { grid-column: span 5; }
   .inbox { grid-column: span 8; } .side { grid-column: span 4; display: grid; gap: 28px; align-content: start; }
@@ -79,7 +79,7 @@
   /* tables */
   table { width: 100%; border-collapse: collapse; }
   td, th { text-align: left; padding: 8px 12px 8px 0; border-top: 1px solid var(--faint); vertical-align: baseline; }
-  th { font: 500 13px/1.2 var(--sans); color: var(--silver); border-top: 0; padding-top: 0; }
+  th { font: 500 13px/1.2 var(--text); color: var(--silver); border-top: 0; padding-top: 0; }
   tbody tr:hover td { background: rgba(255,255,255,.02); }
   .mono, td.num { font-family: var(--mono); font-size: 12.5px; }
   .mono { color: var(--parchment-dim); }
@@ -117,10 +117,10 @@
   .row:first-child { border-top: 0; }
   .row > div { min-width: 0; overflow-wrap: anywhere; }
   .seq { font: 400 12.5px/1.6 var(--mono); color: var(--silver-dim); }
-  .tag { font: 400 15px/1.3 var(--sans); color: var(--silver); }
+  .tag { font: 400 15px/1.3 var(--text); color: var(--silver); }
   .tag.sealed { color: var(--parchment); }
   .tag.sealed::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 8px 2px 1px; border: 1px solid var(--parchment-dim); transform: rotate(45deg); }
-  .who { font: 400 13px/1.4 var(--sans); color: var(--silver); margin-top: 3px; }
+  .who { font: 400 13px/1.4 var(--text); color: var(--silver); margin-top: 3px; }
   .cipher { font: 400 11px/1.5 var(--mono); color: var(--silver-dim); opacity: .75; word-break: break-all; margin-top: 6px; padding-left: 10px; border-left: 1px solid var(--hair); }
   .opened { margin-top: 8px; padding: 8px 12px; border-left: 1px solid var(--hair-strong); background: rgba(236,230,216,.035); }
   .opened.badopen { border-left-color: var(--coral); background: rgba(255,122,102,.05); }
@@ -131,15 +131,14 @@
   .board .scroll { max-height: 640px; }
   .tab-board .board { display: block; } .tab-board .dash { display: none; }
   .err { grid-column: 1 / -1; border: 1px solid var(--coral); color: var(--coral); padding: 10px 14px; font: 400 13px/1.4 var(--mono); display: none; background: rgba(255,122,102,.06); }
-  .legend { font: 400 13.5px/1.5 var(--sans); color: var(--silver); margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--faint); }
+  .tagm { margin-left: 8px; font: 400 12px/1 var(--mono); color: var(--gold); }
+  .legend { font: 400 14.5px/1.5 var(--text); color: var(--silver); margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--faint); }
   #board-meta { font-size: 14px; }
 
   @media (max-width: 1100px) {
     .batches, .events, .inbox, .side { grid-column: 1 / -1; }
-    .stats { grid-template-columns: repeat(2, 1fr); }
-    .stat { border-left: 0; padding-left: 0; border-top: 1px solid var(--faint); }
-    .stat:nth-child(-n+2) { border-top: 0; }
-    .stat:nth-child(even) { border-left: 1px solid var(--hair); padding-left: 22px; }
+    .figs { grid-template-columns: repeat(3, auto); gap: 18px 40px; }
+    .reg { grid-column: 1 / -1; justify-self: start; }
     .brand { right: 30%; }
   }
   @media (max-width: 760px) {
@@ -156,8 +155,7 @@
     .card h2 { font-size: 21px; }
     .toggle { margin-left: 0; } .toggle button { margin-bottom: 0; }
     .row { grid-template-columns: 1fr; gap: 4px; }
-    .stat .v { font-size: 20px; }
-    .stat:nth-child(even) { padding-left: 14px; }
+    .fig .v { font-size: 60px; }
     .batches th:nth-child(5), .batches td:nth-child(5), .batches th:nth-child(6), .batches td:nth-child(6) { display: none; }
     .board .scroll { overflow-x: auto; }
     .board table { min-width: 640px; }
@@ -165,6 +163,7 @@
 </style>
 </head>
 <body>
+<script src="atmos.js"></script>
 <header class="strip">
   <svg class="hud" id="hud" viewBox="0 0 1920 300" preserveAspectRatio="xMaxYMax slice" fill="none" aria-hidden="true">
     <!-- the signal line, beacon to beacon: the fires sit at these points of web/ridge-strip.jpg -->
@@ -181,43 +180,48 @@
     <text class="val" x="1640" y="64" text-anchor="end">polled <tspan id="live">…</tspan></text>
   </svg>
   <div class="brand">
-    <div class="kicker"><span id="chain">…</span><span id="rid">…</span><span id="rstatus">…</span></div>
+    <div class="kicker" id="status">…</div>
     <div class="title">
       <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="#ece6d8" stroke-width="1.6" stroke-linecap="square"/><circle cx="12.5" cy="7" r="3.6" fill="none" stroke="#E8B04B" stroke-width=".8" stroke-opacity=".55"/><circle cx="12.5" cy="7" r="1.7" fill="#E8B04B"/></svg>
       <h1>Bergwacht</h1>
     </div>
-    <div class="sub">Post-quantum payment rollup on QoreChain · public settlement, sealed instructions, a watchtower anyone can run</div>
-    <div class="go"><a href="/video/bergwacht-demo.mp4">▶ Watch the 3-minute demo</a><a href="/verify.html">Verify a receipt, ticket or proof bundle</a><a href="https://github.com/M1hairu/Switzerland_hack">Code and evidence</a></div>
+    <div class="sub">A post-quantum payment rollup on QoreChain. Payments settle in public; what they are for is sealed. A watchtower re-executes every batch, and anyone can run it.</div>
+    <div class="go"><a class="bracket primary" href="/video/bergwacht-demo.mp4">Watch the demo <span class="meta">2:50</span></a><a class="bracket" href="/verify.html">Verify a receipt or proof</a><a class="bracket" href="https://github.com/M1hairu/Switzerland_hack">Code and evidence</a></div>
   </div>
 </header>
 <div class="ruler" aria-hidden="true"></div>
 <main id="main">
   <div class="err" id="err"></div>
   <nav class="tabs"><button id="t-dash" class="on">Rollup</button><button id="t-board">Network board</button></nav>
-  <section class="card board">
+  <section class="card cell board">
     <h2>Network board <span class="cap" id="board-meta">…</span></h2>
     <div class="scroll"><table><thead><tr><th>rollup</th><th class="num">posts</th><th class="num">lag</th><th class="num">batches verified</th><th class="num">frauds</th><th class="num">last batch</th><th>state</th></tr></thead><tbody id="board"></tbody></table></div>
     <div class="legend">Snapshot from evidence/network-board.json, not a live replay. Lag = posts not yet settled. Last batch = blocks before the snapshot height. Pruned: the node no longer holds the history needed to re-execute from genesis.</div>
   </section>
-  <section class="dash stats">
-    <div class="stat"><div class="v" id="s-escrow">–</div><div class="k">in rollup escrow on QoreChain <span class="mute" id="s-stake"></span></div></div>
-    <div class="stat"><div class="v" id="s-bond">–</div><div class="k">operator bond at stake</div></div>
-    <div class="stat"><div class="v" id="s-inbox">–</div><div class="k">inbox posts settled / posted</div></div>
-    <div class="stat"><div class="v" id="s-batches">–</div><div class="k">batches final · pending · rejected</div></div>
-    <div class="stat"><div class="v" id="s-cover">–</div><div class="k">payments with a sealed instruction</div></div>
+  <section class="dash figs">
+    <div class="fig alarm"><div class="v" id="s-rejected">–</div><div class="k">wrong roots caught and rejected on chain</div></div>
+    <div class="fig"><div class="v" id="s-final">–</div><div class="k">batches final, each re-executed by our replay</div></div>
+    <div class="fig"><div class="v" id="s-escrow">–</div><div class="k">in escrow on QoreChain, covering every L2 balance</div></div>
+    <div class="reg">
+      <span>Operator bond</span><b id="s-bond">–</b>
+      <span>Inbox posts settled</span><b id="s-inbox">–</b>
+      <span>Payments sealed</span><b id="s-cover">–</b>
+      <span>Stake-side pool, apart</span><b id="s-stake">–</b>
+    </div>
   </section>
 
-  <section class="dash card batches">
-    <h2>Settlement batches <span class="cap">anchored: root signed into a multilayer anchor (ML-DSA-87) · unanchored: no ML-DSA-87 anchor in the submitting transaction (watcher batches, T18, and the creator's rejected roots)</span></h2>
-    <div class="scroll"><table><thead><tr><th>#</th><th>status · our check</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
+  <section class="dash card cell batches">
+    <h2>Settlement batches</h2>
+    <div class="scroll"><table><thead><tr><th>#</th><th>status and our check</th><th>state root</th><th class="num">posts</th><th>inbox</th><th>submitted</th></tr></thead><tbody id="batches"></tbody></table></div>
+    <div class="legend">Every batch is a hybrid-signed QoreChain transaction. Anchored: the creator also signed the state root with ML-DSA-87. Batches the watchtower submitted, and the wrong roots, carry no anchor.</div>
   </section>
 
-  <section class="dash card events">
+  <section class="dash card cell events">
     <h2>Watchtower &amp; operator log</h2>
     <div class="scroll" id="events"></div>
   </section>
 
-  <section class="dash card inbox">
+  <section class="dash card cell inbox">
     <h2>Rollup inbox on QoreChain
       <span class="toggle"><button id="v-public" class="on">Public view</button><button id="v-auditor">Auditor view</button></span>
     </h2>
@@ -226,11 +230,11 @@
   </section>
 
   <aside class="dash side">
-    <section class="card">
+    <section class="card cell">
       <h2>L2 balances</h2>
       <table><tbody id="l2"></tbody></table>
     </section>
-    <section class="card">
+    <section class="card cell">
       <h2>Parties</h2>
       <table><thead><tr><th>role</th><th>address</th><th class="num">QOR</th><th id="parties-last">ML-KEM key</th></tr></thead><tbody id="parties"></tbody></table>
     </section>
@@ -262,9 +266,11 @@ function evText(e) {
     case "challenge": return e.by ? `<span class="ok">batch ${esc(e.index)} proven fraudulent by ${esc(e.by)}; bond slashed</span> ${CK}` : `<span class="ok">watchtower proved fraud on batch ${esc(e.index)}; bond slashed, reward ${q(e.reward)} QOR</span> ${CK}`;
     case "fraud-upheld": {
       const gap = e.height != null && e.submittedAt != null ? Number(e.height) - Number(e.submittedAt) : null;
-      return `<span class="ok">chain rejected the root of batch ${esc(e.index)}${e.rollup ? ` of ${esc(e.rollup)}` : ""}${gap != null ? ` ${n(gap, "block")} after submission` : ""}${e.height ? ` at block ${mono(e.height)}` : ""}${e.challenger ? `; challenger ${mono(short(e.challenger, 9, 5))}` : ""}</span> ${CK}`
-        + (e.ours === "agree" ? ` <span class="mute">· our replay reached the same verdict</span>` : "")
-        + (e.hash ? ` · ${txLink(e.hash, mono(short(e.hash, 6, 4)))}` : "");
+      const when = gap == null ? "" : gap === 0 ? " in the block it was submitted" : ` ${n(gap, "block")} after it was submitted`;
+      return `<span class="ok">Batch ${esc(e.index)}${e.rollup ? ` of ${esc(e.rollup)}` : ""}: wrong root rejected on chain${when}.</span> ${CK}`
+        + (e.challenger ? ` <span class="mute">Challenger ${mono(short(e.challenger, 9, 5))}.</span>` : "")
+        + (e.ours === "agree" ? ` <span class="mute">Our replay agrees.</span>` : "")
+        + (e.hash ? ` ${txLink(e.hash, mono(short(e.hash, 6, 4)))}` : "");
     }
     case "coverage": return `batch ${esc(e.index)}: ${esc(e.sealed)} sealed, ${esc(e.bare)} bare, ${esc(e.toAuditor)} open to auditor` + (e.stale ? `, <span class="bad">${esc(e.stale)} stale</span>` : "") + (e.bare || e.unbound ? ` <span class="warn">· not all sealed</span>` : ` ${CK}`);
     case "batch-status": return `batch ${esc(e.index)} → <span class="st ${cls(e.status)}">${esc(nice(e.status))}</span>`;
@@ -297,17 +303,16 @@ async function loadOverview() {
   const o = await (await fetch("/api/overview")).json();
   if (o.error) throw new Error(o.error);
   explorer = o.explorer;
-  $("chain").textContent = o.chain;
-  $("rid").textContent = o.shared ? `${o.rollupId} (shared host)` : o.rollupId;
-  $("rstatus").textContent = `${nice(o.rollup.status)} · ${nice(o.rollup.settlement)} · window ${Math.round(o.rollup.window / 60)} min`;
-  $("s-escrow").textContent = o.rollup.escrow == null ? "unknown" : `${q(o.rollup.escrow)} QOR`;
-  $("s-stake").textContent = `· deposit_pool; stake-side pool ${q(o.rollup.stakePool)} QOR apart`;
+  $("status").innerHTML = `<b>${esc(o.shared ? `${o.rollupId} (shared host)` : o.rollupId)}</b> on ${esc(o.chain)}, ${esc(nice(o.rollup.status))}, ${esc(nice(o.rollup.settlement))} settlement with a ${Math.round(o.rollup.window / 60)}-minute challenge window`;
+  $("s-escrow").innerHTML = o.rollup.escrow == null ? "unknown" : `${q(o.rollup.escrow)}<small>QOR</small>`;
+  $("s-stake").textContent = `${q(o.rollup.stakePool)} QOR`;
   $("s-bond").textContent = `${q(o.bond.amount)} QOR`;
-  $("s-inbox").textContent = `${o.inbox.consumed} / ${o.inbox.head}`;
-  $("s-batches").textContent = `${o.counts.final} · ${o.counts.pending} · ${o.counts.rejected}`;
+  $("s-inbox").textContent = `${o.inbox.consumed} of ${o.inbox.head}`;
+  $("s-rejected").textContent = String(o.counts.rejected);
+  $("s-final").innerHTML = `${o.counts.final}${o.counts.pending ? `<small>+${o.counts.pending} pending</small>` : ""}`;
   $("batches").innerHTML = o.batches.slice().reverse().map((b) => `<tr>
     <td class="mono">${b.index}</td>
-    <td><span class="st ${cls(b.status)}">${esc(nice(b.status))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by this server") + '">✓</span>' + (b.verifiedBy === "snapshot" ? ' <span class="mute">snapshot</span>' : ' <span class="mute">replay</span>') : b.verified === false ? (cls(b.status) === "bad" ? ' <span class="mute">· our replay agrees</span>' : ` ${X} <span class="bad">fraud</span>`) : ""}${b.anchored === true ? ' <span class="mute">· anchored</span>' : b.anchored === false ? ' <span class="warn">· unanchored</span>' : ""}</td>
+    <td><span class="st ${cls(b.status)}">${esc(nice(b.status).replace(/^finalized$/, "final"))}</span>${b.verified === true ? ' <span class="ck" title="' + (b.verifiedBy === "snapshot" ? "verified in an earlier session (saved snapshot)" : "re-executed by this server") + '">✓</span>' + (b.verifiedBy === "snapshot" ? ' <span class="mute">from snapshot</span>' : ' <span class="mute">re-executed</span>') : b.verified === false ? (cls(b.status) === "bad" ? ' <span class="mute">— our replay agrees</span>' : ` ${X} <span class="bad">fraud</span>`) : ""}${b.anchored === true ? ' <span class="tagm">anchored</span>' : ""}</td>
     <td class="mono">${esc(short(b.root, 10, 8))}</td><td class="num">${b.posts}</td>
     <td class="mono mute">${b.inboxStart ?? ""}→${b.inboxEnd ?? ""}</td><td class="mono mute">#${b.submittedAt}</td></tr>`).join("") || `<tr><td colspan="6" class="mute">no batches yet</td></tr>`;
   $("events").innerHTML = o.events.map((e) => `<div class="ev"><time>${new Date(e.t).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23" })}</time><div>${evText(e)}</div></div>`).join("") || `<div class="mute">nothing yet</div>`;

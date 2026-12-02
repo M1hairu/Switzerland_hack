@@ -105,17 +105,17 @@ const text = (e) => evText(e).replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim(
 
 test("the fraud log line credits the challenger and says only that our replay reached the same verdict", () => {
   const s = text({ t: "2026-12-01T20:17:16Z", kind: "fraud-upheld", rollup: "bergwacht-1", index: 1, submittedAt: 11106569, height: 11106571, challenger: "qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5", hash: "3F0EBF0B127CC399A740B61927BACE09B50CFEDFDEDE2A58999A5F145B5A98C9", ours: "agree" });
-  assert.match(s, /batch 1/);
-  assert.match(s, /2 blocks after submission/);
+  assert.match(s, /Batch 1/);
+  assert.match(s, /2 blocks after it was submitted/);
   assert.match(s, /qor1ua2d/);
-  assert.match(s, /our replay reached the same verdict/);
+  assert.match(s, /Our replay agrees\./);
   assert.doesNotMatch(s, /our watchtower (proved|challenged)|we proved/i);
 });
 
 test("the page no longer claims every root is anchored, nor counts from the status of the listed batches", () => {
   assert.ok(!html.includes("state roots anchored with ML-DSA-87"), "no blanket anchor caption");
   assert.ok(html.includes("o.counts"), "batch counts come from the server");
-  assert.ok(html.includes("stake-side pool"), "the stake pool is labelled apart from the escrow");
+  assert.match(html, /stake-side pool/i, "the stake pool is labelled apart from the escrow");
 });
 
 // ------------------------------------------------------------------ pure parsing (mutation targets)
