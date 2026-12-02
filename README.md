@@ -27,7 +27,7 @@ with an empty key directory.
 ```sh
 git clone https://github.com/M1hairu/Switzerland_hack && cd Switzerland_hack
 npm ci                        # ~5 s
-npm test                      # ~1 s: all offline (sealing, binding, replay, watchtower, escape hatch, CBOM, …)
+npm test                      # ~3–7 s: all offline (sealing, binding, replay, watchtower, escape hatch, CBOM, …)
 export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
 node bin/bergwacht.mjs status                                         # ~7–15 s: every batch re-executed by YOUR machine
 node bin/bergwacht.mjs verify evidence/receipt-bergwacht-1-batch0.json      # ~2 s: VALID, 6 checks against the chain

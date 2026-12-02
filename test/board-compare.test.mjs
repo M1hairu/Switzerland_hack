@@ -54,10 +54,14 @@ test("advanced rows with the same rootBatch but another root differ", () => {
   assert.equal(r.differ.length, 1);
 });
 
-test("missing rows on either side are reported", () => {
+test("a rollup missing live fails; a new live rollup alone does not", () => {
   const r = compareBoard(snap(row("a"), row("gone")), snap(row("a"), row("new")));
   assert.equal(r.matched, 1); assert.equal(r.missingLive.length, 1); assert.equal(r.missingSnapshot.length, 1);
   assert.equal(r.ok, false);
+  const n = compareBoard(snap(row("a")), snap(row("a"), row("new")));
+  assert.equal(n.ok, true); assert.equal(n.missingSnapshot.length, 1);
+  assert.match(formatCompare(n), /1\/1 rows matched, 0 advanced, 0 roots differ, 1 new/);
+  assert.match(formatCompare(compareBoard(snap(row("a")), snap(row("a")))), /0 new/);
 });
 
 test("a row changing from verified to skipped note differs", () => {
@@ -102,4 +106,8 @@ test("boardStatus: 0 batches never says 'all roots match'; only batches with mat
   assert.match(boardStatus({ batches: 3, verified: 2, fraud: 1 }), /1 FRAUD/);
   assert.doesNotMatch(boardStatus({ batches: 3, verified: 2, fraud: 1 }), /all roots match/);
   assert.equal(boardStatus({ note: "skipped x" }), "skipped x");
+});
+
+test("an empty snapshot is never ok, even with new live rows", () => {
+  assert.equal(compareBoard(snap(), snap(row("new"))).ok, false);
 });
