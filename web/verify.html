@@ -118,6 +118,43 @@
   .checks-h { margin-top: 30px; }
   footer { border-top: 1px solid var(--hair); padding-top: 20px; color: var(--silver-dim); font-size: 14.5px; line-height: 1.55; }
   footer code { color: var(--silver); white-space: normal; }
+  /* issue 316: result card + checklist: green only for the pass, coral for the fail, 8px grid */
+  :root { --ok: hsl(145 58% 62%); --ok-bg: hsl(145 40% 40% / .12); --bad-bg: rgba(255,122,102,.10); }
+  .result { display: flex; flex-wrap: nowrap; align-items: center; gap: 32px; padding: 32px 40px; margin-top: 8px; border-left: 4px solid var(--hair-strong); }
+  .result[data-state=valid] { border-left-color: var(--ok); background: var(--ok-bg); }
+  .result[data-state=bad] { border-left-color: var(--coral); background: var(--bad-bg); }
+  .result .ico { width: 88px; height: 88px; flex: none; fill: none; stroke-width: 3.5; stroke-linecap: square; stroke-linejoin: miter; }
+  .result[data-state=valid] .ico { color: var(--ok); } .result[data-state=bad] .ico { color: var(--coral); }
+  .result[data-state=busy] .ico, .result[data-state=skip] .ico { display: none; }
+  .result .ico circle { stroke: currentColor; stroke-width: 2; opacity: .5; }
+  .result .ico path { stroke: currentColor; }
+  .vtext { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .result .big { font-size: 72px; letter-spacing: .04em; }
+  .result .big.valid { color: var(--ok); }
+  .sum { font: 500 22px/1.35 var(--text); color: var(--parchment); }
+  .result #title { font-size: 15px; overflow-wrap: anywhere; }
+  .checklist { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+  .checklist li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 16px; padding: 16px 24px 16px 16px;
+    border: 1px solid var(--faint); border-left: 4px solid var(--hair-strong); background: var(--field); }
+  .checklist li.valid { border-left-color: var(--ok); }
+  .checklist li.bad { border-left-color: var(--coral); background: var(--bad-bg); border-color: var(--coral); outline: 1px solid var(--coral); }
+  .checklist li.skip { border-left-color: var(--silver-dim); }
+  .checklist .ci { width: 32px; height: 32px; fill: none; stroke-width: 4; stroke-linecap: square; }
+  .checklist li.valid .ci { stroke: var(--ok); } .checklist li.bad .ci { stroke: var(--coral); } .checklist li.skip .ci { stroke: var(--silver-dim); }
+  .checklist .what { display: block; font-size: 18px; line-height: 1.35; color: var(--parchment); }
+  .checklist li.bad .what { color: var(--parchment); }
+  .checklist .key { display: block; margin-top: 4px; font: 400 12.5px/1.4 var(--mono); color: var(--silver); }
+  .checklist .val { font: 400 14px/1.3 var(--mono); color: var(--parchment-dim); text-align: right; white-space: nowrap; }
+  .checklist .stw { display: block; font: 600 14px/1.3 var(--text); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+  .checklist li.valid .stw { color: var(--ok); } .checklist li.bad .stw { color: var(--coral); } .checklist li.skip .stw { color: var(--silver); }
+  @media (prefers-reduced-motion: no-preference) {
+    .checklist li { animation: tick .32s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 120ms); }
+    @keyframes tick { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+  }
+  @media (max-width: 640px) {
+    .result { padding: 24px 16px; gap: 16px; } .result .ico { width: 56px; height: 56px; } .result .big { font-size: 40px; }
+    .checklist li { grid-template-columns: 24px 1fr; } .checklist .val { grid-column: 2; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  }
   @media (max-width: 640px) {
     :root { --pad: 16px; }
     .strip { height: 112px; background-position: 80% 12%; }
@@ -218,9 +255,13 @@
 
   <section id="out" class="hidden" aria-live="polite">
     <div id="warn" class="warn hidden" role="alert"></div>
-    <div class="verdict lens">
-      <span class="big" id="verdict"></span>
-      <span id="title" class="label"></span>
+    <div class="verdict lens result" id="card" data-state="busy">
+      <svg class="ico" id="ico" viewBox="0 0 48 48" aria-hidden="true"></svg>
+      <div class="vtext">
+        <span class="big" id="verdict"></span>
+        <span class="sum" id="summary"></span>
+        <span id="title" class="label"></span>
+      </div>
     </div>
     <div class="fields" id="fields"></div>
     <div class="actions">
@@ -230,7 +271,7 @@
     </div>
     <div id="reason" class="reason hidden"></div>
     <h2 class="checks-h">Checks</h2>
-    <table id="checks"><tbody></tbody></table>
+    <ol id="checks" class="checklist" aria-label="Checks"></ol>
     <div id="disclosed" class="disclosed hidden"></div>
   </section>
 
@@ -334,6 +375,26 @@ function showReads(reads) {
 
 const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 
+const ICON = {
+  valid: '<circle cx="24" cy="24" r="21"/><path d="M13 25 L21 33 L36 15"/>',
+  bad: '<circle cx="24" cy="24" r="21"/><path d="M15 15 L33 33 M33 15 L15 33"/>',
+};
+const CI = { valid: '<path d="M6 17 L13 24 L26 8"/>', bad: '<path d="M8 8 L24 24 M24 8 L8 24"/>', skip: '<path d="M7 16 H25"/>' };
+const WORD = { valid: "passed", bad: "FAILED", skip: "not checked" };
+const pre = (v, n = 12) => (v ? `${String(v).slice(0, n)}…` : "");
+// the short value each check looked at, read from the file on screen (presentation only)
+function checkValue(key, f, r) {
+  const k = kindOf(f);
+  const v = k === "ticket" ? {
+    postOnChainMatches: pre(f.postSha256), keyMatchesCommitment: pre(f.contentKey), decrypts: "AES-256-GCM",
+    boundToNextTx: pre(f.l2Tx), sameWallet: pre(f.issuer, 14), amountAndPayee: r.body ? qor(r.body.amount) : "",
+  } : k === "receipt" ? {
+    rollupLayerBinding: f.rollupId, batchStateRoot: pre(f.batchStateRoot ?? f.stateRoot), anchorOnChain: f.mainChainHeight != null ? `height ${f.mainChainHeight}` : "",
+    creatorAuthority: pre(f.creator, 14), chainBinding: f.chainId, pqcSignature: "ML-DSA-87", anchorFinal: f.batchIndex != null ? `batch ${f.batchIndex}` : "",
+  } : {};
+  return v[key] ?? "";
+}
+
 function showResult(r) {
   const [word, cls] = r.valid ? ["VALID", "valid"] : r.verdict === "offline-only" ? ["OFFLINE CHECKS PASSED · CHAIN NOT CHECKED", "skip"] : ["NOT VALID", "bad"];
   $("verdict").textContent = r.headline ?? word;
@@ -344,10 +405,20 @@ function showResult(r) {
       { opacity: 1, transform: "translateY(0)" },
     ], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
+  const state = r.valid ? (cls === "skip" ? "skip" : "valid") : cls === "skip" ? "skip" : "bad";
+  $("card").dataset.state = state;
+  $("ico").innerHTML = ICON[state] ?? "";
+  const failed = r.rows.filter((x) => x.status === "not-valid");
+  const total = r.rows.length;
+  const first = failed[0];
+  $("summary").textContent = r.valid ? `All ${r.rows.filter((x) => x.status === "valid").length} of ${total} checks passed against QoreChain.`
+    : first ? `${failed.length} of ${total} ${failed.length === 1 ? "check" : "checks"} failed: ${first.label}.` : (r.reason ?? r.error ?? "");
   $("title").textContent = `${{ receipt: "settlement receipt", ticket: "disclosure ticket", bundle: "batch proof bundle" }[r.kind]} · ${r.title}${flip ? ` · one bit of ${flip.field} flipped (${flip.before} → ${flip.after})` : ""}`;
-  $("checks").tBodies[0].innerHTML = r.rows.map((row) => {
-    const [w, c] = STATUS[row.status];
-    return `<tr><td class="st ${c}">${w}</td><td><span class="what">${esc(row.label)}</span><span class="key">${esc(row.key)}</span></td></tr>`;
+  $("checks").innerHTML = r.rows.map((row, i) => {
+    const c = STATUS[row.status][1];
+    return `<li class="${c}" style="--i:${i}"><svg class="ci" viewBox="0 0 32 32" aria-hidden="true">${CI[c]}</svg>` +
+      `<div><span class="what">${esc(row.label)}</span><span class="key">${esc(row.key)}</span></div>` +
+      `<div class="val"><span class="stw">${WORD[c]}</span>${esc(checkValue(row.key, current, r))}</div></li>`;
   }).join("");
   const why = r.reason ?? r.error;
   $("reason").classList.toggle("hidden", !why || r.valid);
@@ -373,7 +444,8 @@ async function run(file) {
   // issue 247: the answer appears below the fold; take the reader to it
   $("out").scrollIntoView({ behavior: motion.matches ? "smooth" : "instant", block: "start" });
   $("verdict").textContent = "…"; $("verdict").className = "big skip";
-  $("checks").tBodies[0].innerHTML = "";
+  $("card").dataset.state = "busy"; $("summary").textContent = "";
+  $("checks").innerHTML = "";
   $("reason").classList.add("hidden");
   $("disclosed").classList.add("hidden");
   $("busy").textContent = kindOf(file) === "bundle" ? "re-executing the batch, then reading QoreChain…" : "reading QoreChain…";
@@ -387,6 +459,7 @@ async function run(file) {
     $("busy").textContent = "";
   } catch (e) {
     $("verdict").textContent = "NOT VALID"; $("verdict").className = "big bad";
+    $("card").dataset.state = "bad"; $("ico").innerHTML = ICON.bad; $("summary").textContent = e.message;
     $("reason").classList.remove("hidden");
     $("reason").innerHTML = `<span class="label">why:</span> ${esc(e.message)}`;
     $("busy").textContent = "";
@@ -400,8 +473,9 @@ async function run(file) {
 function load(json, name) {
   if (!kindOf(json)) {
     $("out").classList.remove("hidden");
-    $("fields").innerHTML = ""; $("checks").tBodies[0].innerHTML = "";
+    $("fields").innerHTML = ""; $("checks").innerHTML = "";
     $("verdict").textContent = "NOT VALID"; $("verdict").className = "big bad";
+    $("card").dataset.state = "bad"; $("ico").innerHTML = ICON.bad; $("summary").textContent = "not a receipt, ticket or proof bundle";
     $("title").textContent = name ?? "";
     $("reason").classList.remove("hidden");
     $("reason").innerHTML = `<span class="label">why:</span> this file is neither a settlement receipt, a disclosure ticket nor a proof bundle`;
