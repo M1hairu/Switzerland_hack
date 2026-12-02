@@ -27,7 +27,7 @@ with `VOICE=<file> node media/video/assemble.mjs` (padded or cut to 2:50).
 | 1:37 | ticket | Flip one bit: not valid. |
 | 1:44 | proof bundle | A proof bundle makes a whole batch portable. |
 | 1:52 | proof bundle | Matched against the chain's record. One bit flipped: not valid. |
-| 2:00 | settlement | On the EVM side, a contract checks the anchor with pqcVerify. A forgery reverts. |
+| 2:00 | settlement | An EVM contract checks the anchor with pqcVerify. A forgery reverts. |
 | 2:06 | stolen key | Steal Ana's classical key: it moves nothing. The chain refuses classical-only transactions. |
 | 2:15 | stolen key | As a second signer, it is refused too. |
 | 2:22 | escape hatch | When the operator went quiet, the watcher submitted the batches itself — |
