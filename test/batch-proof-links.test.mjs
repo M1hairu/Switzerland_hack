@@ -23,6 +23,7 @@ async function renderBatches(rollupId) {
       },
     },
     fetch: async () => ({ json: async () => overview }),
+    matchMedia: () => ({ matches: false }),
   });
   return elements.get("batches").innerHTML;
 }
