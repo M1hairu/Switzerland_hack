@@ -360,7 +360,7 @@ test("row 7: all submissions hybrid-signed, counted by submitting role", async (
 });
 
 test("row 7: a submission without the extension (or with an empty or wrong one) fails and names the tx", async () => {
-  for (const ext of [[], null, [{ "@type": "/other.Ext" }], [{ "@type": HS_PQC, algorithm_id: 1, pqc_signature: "" }]]) {
+  for (const ext of [[], null, [{ "@type": "/other.Ext", pqc_signature: hsSig }], [{ "@type": HS_PQC, algorithm_id: 1, pqc_signature: "" }]]) {
     await assert.rejects(hsRun([hsTx(0), hsTx(1, { ext })]), /1 of 2.*H1/s);
   }
 });
