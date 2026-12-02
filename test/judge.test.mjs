@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode } from "../src/judge-checks.mjs";
+import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
 
 const H = "1506DF0148".padEnd(64, "A");
 const WD = "/qorechain.rdk.v1.MsgExecuteWithdrawal";
@@ -11,11 +11,11 @@ const opts = (body) => ({ fetch: async () => ({ ok: true, status: 200, json: asy
 const md = `| 2026-12-01 21:16 | ben withdraws #0: 0.25 QOR from the rollup | [1506DF0148…](https://explore.qore.network/qorechain-diana/tx/${H}) |\n` +
   `| x | watcher withdraws #1: 0.3 QOR | [8EFB…](https://explore.qore.network/qorechain-diana/tx/${"B".repeat(64)}) |`;
 
-test("every check has a kind of chain or file; 4 and 6 are file-only", () => {
+test("every check has a kind of chain or file; 4 and 6 read the chain (#207)", () => {
   for (let i = 1; i <= 6; i++) assert.match(CHECK_KINDS[i], /^(chain|file)$/);
   assert.equal(CHECK_KINDS[2], "chain");
-  assert.equal(CHECK_KINDS[4], "file");
-  assert.equal(CHECK_KINDS[6], "file");
+  assert.equal(CHECK_KINDS[4], "chain");
+  assert.equal(CHECK_KINDS[6], "chain");
 });
 
 test("a file-only check never prints PASS", () => {
@@ -100,4 +100,77 @@ test("a chain check that failed only because the transport failed counts as skip
   const file = { kind: "file", pass: false, detail: "x" };
   assert.deepEqual(transportSkip(file, true), file);
   assert.equal(exitCode([s]), 3);
+});
+
+// ---- #207: rows 4 and 6 read the chain ----
+const attrs = (o) => Object.entries(o).map(([key, value]) => ({ key, value: String(value) }));
+const ROOT_A = Buffer.from("aa".repeat(32), "hex").toString("base64");
+const fraudTx = { height: "110", txhash: "CH".padEnd(64, "1"), events: [{ type: "rdk_fraud_upheld", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1, challenger: "qor1chal" }) }] };
+const subTx = { height: "108", txhash: "SU".padEnd(64, "2"), tx: { body: { messages: [{ rollup_id: "bergwacht-1", batch_index: "1", sequencer: "qor1op", state_root: ROOT_A }] } },
+  events: [{ type: "batch_submitted", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1 }) }, { type: "rdk_inbox_consumed", attributes: attrs({ rollup_id: "bergwacht-1", batch_index: 1, inbox_start: 0, inbox_end: 7 }) }] };
+const restOf = (sub = [subTx], fr = [fraudTx]) => ({ searchTxs: async (q) => (q.startsWith("batch_submitted") ? sub : fr) });
+
+test("row 4: a rejected root that differs from our replay's honest root passes and names the challenge tx", async () => {
+  const seen = [];
+  const r = await checkRejections({ rest: restOf(), rollupId: "bergwacht-1", honestRoot: async (end) => { seen.push(end); return "bb".repeat(32); } });
+  assert.deepEqual(seen, [7]);
+  assert.equal(r.length, 1);
+  assert.equal(r[0].index, 1);
+  assert.equal(r[0].challengeTx, fraudTx.txhash);
+  assert.equal(r[0].chainRoot, "aa".repeat(32));
+  assert.equal(r[0].honestRoot, "bb".repeat(32));
+});
+
+test("row 4: fails when the rejected root equals the honest root, when nothing was rejected, or the root is unknown", async () => {
+  await assert.rejects(checkRejections({ rest: restOf(), rollupId: "bergwacht-1", honestRoot: async () => "aa".repeat(32) }), /equals our replay/);
+  await assert.rejects(checkRejections({ rest: restOf([subTx], []), rollupId: "bergwacht-1", honestRoot: async () => "bb" }), /no rdk_fraud_upheld/);
+  await assert.rejects(checkRejections({ rest: restOf([], [fraudTx]), rollupId: "bergwacht-1", honestRoot: async () => "bb" }), /rejected submission/);
+});
+
+const ADDR = { operator: "qor1op", ana: "qor1ana", ben: "qor1ben", watcher: "qor1wat", auditor: "qor1aud" };
+const hx = (c, n) => c.repeat(64).slice(0, 64).replace(/.$/, String(n));
+const onchainMd = `| Role | Address |\n|---|---|\n${Object.entries(ADDR).map(([r, a]) => `| ${r} | \`${a}\` |`).join("\n")}\n| settler (EVM, unified) | \`qor1set\` / \`0x41\` |\n\n## Transactions\n\n| When | What | Tx |\n|---|---|---|\n` +
+  [["operator → auditor 3 QOR", "A", 1], ["auditor: register key", "B", 2], ["ana pays ben 0.75 QOR", "C", 3], ["ben withdraws #0: 0.25", "D", 4], ["watcher: register key", "E", 5], ["ana links wallet", "F", 6], ["LP pays fast exit", "9", 7], ["Q-Day drill: x", "-", 0]]
+    .map(([w, c, n]) => `| 2026-12-01 | ${w} | ${n ? `[${c}…](https://explore.qore.network/qorechain-diana/tx/${hx(c, n)})` : "–"} |`).join("\n");
+
+test("parseOnchain maps role names to addresses and keeps rows that start with a role and carry a tx", () => {
+  const p = parseOnchain(onchainMd);
+  assert.equal(p.accounts.ana, "qor1ana");
+  assert.equal(p.accounts.operator, "qor1op");
+  assert.deepEqual(p.rows.map((r) => r.role), ["operator", "auditor", "ana", "ben", "watcher", "ana"]);
+  assert.equal(p.rows[0].hash, hx("A", 1));
+});
+
+test("pickRows is deterministic, covers every role and returns at least 5", () => {
+  const { rows } = parseOnchain(onchainMd);
+  const a = pickRows(rows, 5), b = pickRows([...rows], 5);
+  assert.deepEqual(a, b);
+  assert.ok(a.length >= 5);
+  assert.deepEqual(new Set(a.map((r) => r.role)), new Set(["operator", "auditor", "ana", "ben", "watcher"]));
+  assert.equal(pickRows(rows.slice(0, 2), 5).length, 2);
+});
+
+const MSG = { operator: { "@type": "/cosmos.bank.v1beta1.MsgSend", from_address: "qor1op" }, auditor: { "@type": "/qorechain.pqc.v1.MsgRegisterKEMKey", sender: "qor1aud" },
+  ana: { "@type": "/qorechain.rdk.v1.MsgPostRollupData", poster: "qor1ana" }, ben: { "@type": "/qorechain.rdk.v1.MsgExecuteWithdrawal", sender: "qor1ben" }, watcher: { "@type": "/qorechain.pqc.v1.MsgRegisterKEMKey", sender: "qor1wat" } };
+const chainFetch = ({ code = 0, signer = null, status = 200 } = {}) => async (url) => {
+  const h = url.split("/").pop();
+  const row = parseOnchain(onchainMd).rows.find((r) => r.hash === h);
+  const m = signer ? { ...MSG[row.role], ...signer } : MSG[row.role];
+  return { ok: status === 200, status, json: async () => ({ tx: { body: { messages: [m] } }, tx_response: { code, txhash: h, height: "5" } }) };
+};
+
+test("row 6: every picked tx has code 0 and the named account as signer", async () => {
+  const { accounts, rows } = parseOnchain(onchainMd);
+  const r = await checkTxRows({ rows: pickRows(rows, 5), accounts, fetch: chainFetch(), base: "http://x" });
+  assert.ok(r.checked >= 5);
+});
+
+test("row 6: a failed tx, a wrong signer, a missing tx all throw; a network error is skipped", async () => {
+  const { accounts, rows } = parseOnchain(onchainMd);
+  const picked = pickRows(rows, 5);
+  await assert.rejects(checkTxRows({ rows: picked, accounts, fetch: chainFetch({ code: 11 }), base: "http://x" }), /code 11/);
+  await assert.rejects(checkTxRows({ rows: picked, accounts, fetch: chainFetch({ signer: { from_address: "qor1evil", sender: "qor1evil", poster: "qor1evil" } }), base: "http://x" }), /not signed by/);
+  await assert.rejects(checkTxRows({ rows: picked, accounts, fetch: chainFetch({ status: 404 }), base: "http://x" }), /404/);
+  assert.deepEqual(await checkTxRows({ rows: picked, accounts, fetch: async () => { throw new TypeError("fetch failed"); }, base: "http://x" }), { skipped: true });
+  await assert.rejects(checkTxRows({ rows: picked.slice(0, 2), accounts, fetch: chainFetch(), base: "http://x" }), /at least 5/);
 });
