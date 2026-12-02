@@ -334,6 +334,8 @@ const cmds = {
     const id = state.rollupId ?? name ?? `bergwacht-${Date.now().toString(36).slice(-5)}`;
     console.log(c.b(`operator ${tx.address}, rollup ${id}`));
     if (!state.rollupId) {
+      // profile "nft" is the RDK preset name for optimistic + fraud proofs (the other is "custom"); we need the
+      // fraud-proof path for the watchtower. Nothing NFT-specific is used. No other reason is recorded.
       check(await tx.createRollup({ rollupId: id, profile: "nft", vmType: "native", stakeAmount: params.minStakeForRollup, executionVm: "qledger-v1", sequencing: "based" }, { fee: "auto" }),
         `createRollup: optimistic, qledger-v1, based sequencing (stake ${qor(params.minStakeForRollup)})`);
       state.rollupId = id;

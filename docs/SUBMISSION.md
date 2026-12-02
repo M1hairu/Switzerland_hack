@@ -107,8 +107,10 @@ Live on testnet as `bergwacht-1`:
 
 - **Watchtower: detection.** It re-executes every batch from the chain; anyone can run it without
   keys. Our operator published three wrong roots on purpose (batches 1, 2 and 5). Watchtowers not
-  run by us got all three rejected 1–2 blocks after submission and the operator's bond slashed, and
-  our replay agreed 3 of 3 times (`evidence/ONCHAIN.md`).
+  run by us (the Wicketgate team's, listed in their README) got all three rejected 1–2 blocks after
+  submission and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`).
+  That is cross-team proof that every batch is publicly checkable; Qorva's board re-executed 13/13
+  batches of `bergwacht-1` on 2 Dec 2026, 20:29 UTC (`evidence/qorva-board-bergwacht-1.json`).
 - **Watchtower: proof.** Our own fraud proof was upheld once, for batch 8, in a drill we set up:
   the wrong root and our fraud proof went in one transaction (`4BEAC716…`; authz, signed by the
   watchtower alone), so nobody could land in between. The chain named our watchtower as challenger
@@ -177,7 +179,7 @@ the README.
 - **Tests.** *(live: `npm test`)* offline tests for sealing, binding, replay, the watchtower, the
   escape hatch, solvency and the CBOM. Mutation passes run on the process guard
   (`scripts/mutations.sh`, 12/12) and on the security code (`scripts/mutations-security.sh`, 20/20). The red-team runner
-  counts attacks, controls, static checks and model checks separately.
+  (`redteam/RESULTS.md` is a snapshot generated 1 Dec 2026, 23:18 UTC; rerun `node redteam/run.mjs`) counts attacks, controls, static checks and model checks separately.
 - **Honest limits.** These are stated in the repository (README, THREAT_MODEL residuals, code
   comments):
   - Batches submitted by the escape hatch carry no PQC anchor.

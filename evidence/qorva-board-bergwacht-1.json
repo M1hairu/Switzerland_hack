@@ -1,0 +1,39 @@
+{
+  "source": "https://qorva.dev/api/health-board",
+  "fetched_at_utc": "2026-12-02T20:29:57.968Z",
+  "method": "read-only GET; excerpt of board.rollups[bergwacht-1]",
+  "chainId": "qorechain-diana",
+  "generatedAt": "2026-12-02T20:28:30.799Z",
+  "rollup": {
+    "rollupId": "bergwacht-1",
+    "creator": "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx",
+    "status": "active",
+    "executionVm": "qledger-v1",
+    "sequencing": "based",
+    "replayable": true,
+    "verdict": "reproduced",
+    "batchCount": 13,
+    "replayed": 13,
+    "matched": 13,
+    "diverged": 0,
+    "skipped": 0,
+    "inboxVerified": 13,
+    "inboxChecked": 13,
+    "divergedBatches": [],
+    "latestBatch": {
+      "index": 12,
+      "submittedAt": 11165894,
+      "stateRoot": "2a11ec274983234731cd08435a0fe2a3ec98c7d95694461239352598a43168b7"
+    },
+    "receipt": {
+      "status": "valid",
+      "batchIndex": 12,
+      "checkedAt": "2026-12-02T20:28:08.693Z"
+    },
+    "checkedAt": "2026-12-02T20:28:08.616Z",
+    "replayedAt": "2026-12-02T20:28:10.606Z",
+    "reused": false,
+    "replayMs": 1913,
+    "ms": 1990
+  }
+}

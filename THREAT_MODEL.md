@@ -47,7 +47,7 @@ This document lists what we protect, against whom, how, and what we do **not** p
   On restart it resumes from its saved final batch and re-checks batches after that checkpoint.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
 - **Live result:** we published three wrong roots on `bergwacht-1` (batches 1, 2 and 5). Three
-  different testnet watchtowers not run by us proved them wrong one or two blocks later (txs
+  testnet watchtowers of the Wicketgate team, not run by us, proved them wrong one or two blocks later (txs
   `3F0EBF0B…`, `A07740C7…`, `198EA429…` in `evidence/ONCHAIN.md`); the chain rejected each,
   rolled the inbox back and slashed 1,000 QOR of bond each time. Our watchtower reached the same
   verdict with a locally checked proof; with `watch --subscribe` the event for batch 5 arrived in
