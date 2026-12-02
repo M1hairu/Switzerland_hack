@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sha256, Secp256k1, Secp256k1Signature } from "@cosmjs/crypto";
 import { fromHex } from "@cosmjs/encoding";
-import { TxRaw, TxBody, AuthInfo, SignDoc } from "cosmjs-types/cosmos/tx/v1beta1/tx.js";
+import { TxRaw, TxBody, AuthInfo, SignDoc } from "cosmjs-types/cosmos/tx/v1beta1/tx";
 import { directSignerFromPrivateKey, hybridSignBytes, pqcVerify, HYBRID_SIG_TYPE_URL } from "@qorechain/sdk";
 import { ml_dsa87 } from "@noble/post-quantum/ml-dsa.js";
 import {
