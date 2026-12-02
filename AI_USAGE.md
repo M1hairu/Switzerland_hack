@@ -187,8 +187,9 @@ history.
   `fb75929` holds 10 tests of which 9 failed before any implementation
   existed. Reviewer findings on PR #14 came back the same way: 3 red tests
   first (`150d20e`), then the fix.
-- **Mutations** — process guard via `scripts/mutations.sh` (12/12 killed); logic
-  mutations on sealing, binding, watchtower and settlement as above.
+- **Mutations** — process guard via `scripts/mutations.sh` (12/12 killed); security code via
+  `scripts/mutations-security.sh` (20/20 killed: binding rules, payer signature, challenge gates,
+  watchtower root comparison); per-issue logic mutations as above.
 - **Three agent roles** — `builder` / `reviewer` / `jury` as in the table.
   On PR #14 the reviewer returned `rework` with 2 blocking and 8 non-blocking
   findings. The 2 blocking and 6 of the 8 non-blocking ones were fixed in the
@@ -300,6 +301,12 @@ Recorded because this is the useful part of an AI-native disclosure:
 - Trust agent-written numbers in the README without a command or an
   `evidence/` file.
 - Skip the reviewer on "small" PRs after #13.
+- Keep that rule without exception. One PR broke it: #50 (the teammate's fraud-drill and exit-vault
+  pack, about 5,700 lines) was merged without a reviewer verdict. A reviewer looked at it after
+  the merge, and its findings were fixed in #58 (PR #63). Every other merged PR after #13 has a
+  verdict on it (`gh pr list --state merged` plus its comments).
+- Make GitHub enforce the review. Branch protection requires a PR and green CI, but 0 approving
+  reviews, so the reviewer agent's verdict is a PR comment we follow by rule, not a GitHub gate.
 - Pretend the first night was already test-first with protected `main` — it
   was not; see the history around #13.
 
@@ -308,6 +315,7 @@ Recorded because this is the useful part of an AI-native disclosure:
 ```sh
 npm test                                      # offline suite; read ℹ tests / pass / fail
 bash scripts/mutations.sh                     # 12/12 process mutations killed
+bash scripts/mutations-security.sh            # 20/20 security mutations killed
 git log --oneline --grep='test(#'             # red-test commits visible in history
 git show fb75929 --stat                       # #13 red tests before the guard existed
 git show 34b2eed --stat && git show 2b0ce9c   # example: red → fix from the bugs table
