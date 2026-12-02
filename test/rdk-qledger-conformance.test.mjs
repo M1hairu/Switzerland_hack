@@ -33,7 +33,7 @@ test("executeQledger reproduces the chain's state and withdrawals roots for batc
 
 // FINDING (#294): the two paths DISAGREE. transitionRootValidator compares the published state root with
 // SHAKE-256(prev root, data hash, tx count, withdrawals root ...), a root no qledger-v1 operator publishes:
-// a qledger-v1 state root is the ledger tree root. So the generic path calls every honest qledger batch
+// a qledger-v1 state root is the ledger tree root. So the generic path calls both finalized batches tested (and, by construction, any qledger-v1 batch)
 // invalid, and fraudProofForBatch hands out a "proof" against it. The same holds on upstream main (0.9.1),
 // see docs/upstream/. This test pins today's behaviour; when the SDK learns about qledger-v1 (or documents
 // the limit), flip it: the intended assertion is the red commit's `validate(batch) === true`.

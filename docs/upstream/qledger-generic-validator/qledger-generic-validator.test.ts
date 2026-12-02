@@ -3,13 +3,13 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   QledgerLedger,
+  createRdkClient,
   bytesToHex,
   executeQledger,
   hexToBytes,
   transitionRootValidator,
   withdrawalsRootMatches,
 } from "../src/index";
-import { createRdkClient } from "../src/index";
 
 // Finalized batches 0 and 1 of rollup bergwacht-1 on qorechain-diana (public REST + the txs that
 // posted the inbox entries). The chain accepted both.
