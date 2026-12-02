@@ -96,7 +96,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-ml-dsa-44",
       "name": "ML-DSA-44",
-      "description": "FIPS 204 ML-DSA-44: L2 account signature on every qledger-v1 transaction and on the wallet to L2-account link posts",
+      "description": "FIPS 204 ML-DSA-44: L2 account signature on every qledger-v1 transaction, on the wallet to L2-account link posts, on L2 key rotation, and on watchtower verdict files",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -140,6 +140,18 @@
             "additionalContext": "v2 payer ML-DSA-44 over sealed JSON"
           },
           {
+            "location": "src/l2-rotation.mjs",
+            "additionalContext": "ml_dsa44.sign/verify: the current L2 key signs bergwacht-l2-rotate-v1. Replay does not consume this post yet"
+          },
+          {
+            "location": "src/verdict-sign.mjs",
+            "additionalContext": "ml_dsa44.sign/verify on a watchtower verdict file (domain bergwacht-verdict-v1)"
+          },
+          {
+            "location": "src/l2-session.mjs",
+            "additionalContext": "account key signs a session grant; verify checks the signature until expiry"
+          },
+          {
             "location": "src/quorum.mjs",
             "additionalContext": "ML-DSA-44 verify of a watchtower verdict over the bergwacht-verdict-v1 digest"
           }
@@ -152,7 +164,7 @@
         },
         {
           "name": "bergwacht:provided-by",
-          "value": "@noble/post-quantum ml_dsa44 (src/replay.mjs); @qorechain/rdk signQledgerTx"
+          "value": "@noble/post-quantum ml_dsa44 (src/replay.mjs, src/l2-rotation.mjs); @qorechain/rdk signQledgerTx"
         }
       ]
     },
@@ -321,7 +333,7 @@
       "type": "cryptographic-asset",
       "bom-ref": "alg-sha-256",
       "name": "SHA-256",
-      "description": "L2 transaction ids and instruction binding, key commitments and KEM key fingerprints, inbox accumulator and posted-data hashes, qledger account ids, the qledger-v1 account state tree and fraud-proof roots, and the Solidity state witness",
+      "description": "L2 transaction ids and instruction binding, key commitments and KEM key fingerprints, inbox accumulator and posted-data hashes, qledger account ids, the qledger-v1 account state tree and fraud-proof roots, the Solidity state witness, and the audit-layer hashlock preimage",
       "cryptoProperties": {
         "assetType": "algorithm",
         "algorithmProperties": {
@@ -347,8 +359,8 @@
             "additionalContext": "key commitment, post hash in tickets, HKDF hash"
           },
           {
-            "location": "src/inbox.mjs",
-            "additionalContext": "qledgerAccumulate/postedDataHash: the inbox accumulator that binds each batch to its posts (threat T2)"
+            "location": "src/inbox-read.mjs",
+            "additionalContext": "qledgerAccumulate/postedDataHash: the inbox accumulator that binds each batch to its posts (threat T2); shared by the CLI index and the browser verifier (web/verify)"
           },
           {
             "location": "src/replay.mjs",
@@ -391,16 +403,40 @@
             "additionalContext": "offline fraud drill roots and proofs"
           },
           {
+            "location": "src/l2-rotation.mjs",
+            "additionalContext": "SHA-256 of the L2 key-rotation preimage (bergwacht-l2-rotate-v1)"
+          },
+          {
+            "location": "src/hashlock.mjs",
+            "additionalContext": "audit-layer hashlock: SHA-256 of the preimage that releases a held payment. The chain still executed the transfer"
+          },
+          {
             "location": "src/inbox-hash.mjs",
             "additionalContext": "posted data hash recovery"
+          },
+          {
+            "location": "src/invoice-commit.mjs",
+            "additionalContext": "SHA-256 of an off-chain invoice file bound into the sealed instruction"
           },
           {
             "location": "src/recipient-bind.mjs",
             "additionalContext": "on-chain KEM key binding check"
           },
           {
+            "location": "src/verdict-sign.mjs",
+            "additionalContext": "SHA-256 of domain bergwacht-verdict-v1 concatenated with the canonical verdict JSON"
+          },
+          {
             "location": "src/withdraw-passport.mjs",
             "additionalContext": "passport digest"
+          },
+          {
+            "location": "src/evidence-manifest.mjs",
+            "additionalContext": "sha256 of each file in a directory, so a changed byte fails the manifest check"
+          },
+          {
+            "location": "src/l2-session.mjs",
+            "additionalContext": "SHA-256 of the session-grant payload; qledgerAccountId binds the account key"
           },
           {
             "location": "src/quorum.mjs",

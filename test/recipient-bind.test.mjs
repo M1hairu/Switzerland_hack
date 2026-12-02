@@ -18,7 +18,7 @@ test("verifyRecipientsOnChain accepts matching registry keys", async () => {
   assert.equal(r.fingerprints.length, 1);
 });
 
-test("verifyRecipientsOnChain refuses swapped KEM key", async () => {
+test("T8: verifyRecipientsOnChain refuses a swapped ML-KEM key", async () => {
   const on = kemKeypairFromSeed(randomBytes(64));
   const local = kemKeypairFromSeed(randomBytes(64));
   const rest = { async getKemKey() { return { publicKey: on.publicKey }; } };

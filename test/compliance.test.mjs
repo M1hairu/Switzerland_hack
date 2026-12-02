@@ -231,7 +231,7 @@ const recipients = Object.values(people).map((p) => ({ member: p.member, encapsu
 const payer = qledgerKeypairFromSeed(randomBytes(32));
 const payee = qledgerKeypairFromSeed(randomBytes(32));
 
-test("Travel Rule data round-trips through seal → open for payer, payee and auditor", () => {
+test("T19: Travel Rule data round-trips through seal → open for payer, payee and auditor", () => {
   const txBytes = encodeQledgerTx(signQledgerTx({ chainId, rollupId, ...payer, nonce: 3, to: payee.accountId, amount: 500_000 }));
   const tr = travelRule({ originator: { ...PROFILES.ana, account: anaWallet }, beneficiary: { ...PROFILES.ben, account: benWallet } });
   const post = sealInstruction({ chainId, rollupId, txBytes, recipients, body: { ref: checkRef("RF18539007547034"), memo: "12 × Gruyère AOP", payer: "ana", payee: "ben", tr } });

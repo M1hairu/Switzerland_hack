@@ -19,7 +19,7 @@ test("exactly solvent: escrow equals liabilities", () => {
   assert.equal(s.ok, true);
 });
 
-test("short by one uqor is a breach", () => {
+test("T17: short by one uqor is a solvency breach", () => {
   const s = checkSolvency({ escrow: 6_449_999n, accounts: accts(3_700_000, 2_750_000), withdrawals: [], paid: new Set() });
   assert.equal(s.margin, -1n);
   assert.equal(s.ok, false);
