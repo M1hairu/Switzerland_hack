@@ -219,3 +219,36 @@ test("#181 endpointWarnings: default endpoints are silent, a foreign node or odd
   assert.ok(b.endpointWarnings({ rest: b.DEFAULT_REST, proxyRest: b.DEFAULT_PROXY_REST, mode: "proxy" }).length >= 1);
   assert.equal(b.endpointWarnings({ rest: "", proxyRest: "", mode: "auto" }).length, 2);
 });
+
+// #215: the same bundle shows a data receipt as INCLUSION only. Included is not executed: the row
+// for execution always says "not checked" here, because only a replay of the batch can tell.
+test("#215 inclusionView: a sealed post and its L2 payment in one batch read as included, execution not checked, no plaintext", async () => {
+  const { inclusionView, INCLUSION_CHECKS } = await bundle();
+  assert.equal(typeof inclusionView, "function");
+  const { randomBytes } = await import("node:crypto");
+  const { qledgerKeypairFromSeed, kemKeypairFromSeed, signQledgerTx, encodeQledgerTx } = await import("@qorechain/rdk");
+  const { sealInstruction } = await import("../src/sealed.mjs");
+  const { makeDataReceipt } = await import("../src/data-receipt.mjs");
+  const env = { chainId: "qorechain-diana", rollupId: "bergwacht-test" };
+  const ana = qledgerKeypairFromSeed(randomBytes(32)), ben = qledgerKeypairFromSeed(randomBytes(32));
+  const aud = kemKeypairFromSeed(randomBytes(64));
+  const txBytes = encodeQledgerTx(signQledgerTx({ ...env, ...ana, nonce: 0, to: ben.accountId, amount: 918_273 }));
+  const sealed = sealInstruction({ ...env, txBytes, recipients: [{ member: "qor1auditor", encapsulationKey: aud.publicKey }], body: { iban: "CH5604835012345678009" } });
+  const entries = [{ seq: 4, poster: "qor1ana", payload: sealed }, { seq: 5, poster: "qor1ana", payload: txBytes }];
+  const receipt = makeDataReceipt({ ...env, seq: 4, entries, batch: { batchIndex: 2, status: "BATCH_STATUS_PENDING", inboxStart: 3, inboxEnd: 5, stateRoot: "ee".repeat(32) }, requireFinal: false });
+
+  const v = inclusionView(receipt, sealed, txBytes);
+  assert.equal(v.kind, "inclusion");
+  assert.equal(v.included, true);
+  assert.equal(v.final, false);
+  assert.equal(v.executed, "not-checked");
+  assert.deepEqual(v.rows.map((r) => r.key), [...INCLUSION_CHECKS.map(([k]) => k), "executed"]);
+  assert.equal(v.rows.at(-1).status, "not-checked");
+  assert.match(v.rows.at(-1).label, /replay/);
+  assert.equal(v.rows.find((r) => r.key === "batchFinal").status, "not-valid");
+  const shown = JSON.stringify(v);
+  for (const s of ["CH5604835012345678009", "918273"]) assert.equal(shown.includes(s), false);
+
+  const bad = sealed.slice(); bad[bad.length - 2] ^= 1;
+  assert.equal(inclusionView(receipt, bad, txBytes).included, false);
+});

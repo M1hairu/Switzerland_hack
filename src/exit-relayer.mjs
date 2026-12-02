@@ -2,6 +2,7 @@
 // Double-front is refused by the vault (AlreadyFronted); we mirror that offline.
 
 import { decodeAttestation, verifyExitClaim, EVM_CHAIN_ID_DIANA } from "./instant-exit.mjs";
+import { computeExitAddress, feeWei } from "./exit-vault.mjs";
 
 const norm = (h) => String(h).toLowerCase().replace(/^0x/, "");
 
@@ -114,4 +115,107 @@ export async function exitIdOf(batchIndex, stateRoot, withdrawalIndex) {
     parseAbiParameters("uint64, bytes32, uint64"),
     [BigInt(batchIndex), `0x${norm(stateRoot)}`, BigInt(withdrawalIndex)],
   ));
+}
+
+const vaultError = (code, detail) => Object.assign(new Error(detail ? `${code}: ${detail}` : code), { code });
+
+/**
+ * Offline mirror of BergwachtExitVault (#215): front / sweep / settle with the contract's checks
+ * in the contract's order and its custom errors as `err.code`. Balances are plain bigints (wei);
+ * the "chain paying the exit address" is `payExitAddress`. Not a substitute for the contract: it
+ * lets the instant-exit cycle run end to end in tests, with no network.
+ */
+export class ExitVaultMirror {
+  /**
+   * @param {object} p
+   * @param {string} p.address  vault 0x address
+   * @param {string[]} p.members  quorum, in the contract's order
+   * @param {Map<string,string>} p.memberKeys  member (hex, no 0x) → ML-DSA-87 public key hex (pqcKeyStatus)
+   * @param {number} p.threshold
+   * @param {number} p.feeBps
+   * @param {bigint} [p.reserveWei]
+   * @param {string} p.chainId  QoreChain chain id the vault serves
+   * @param {string} p.rollupId
+   * @param {string} p.initCodeHash  CREATE2 init-code hash of the exit address
+   * @param {number} [p.evmChainId]
+   */
+  constructor({ address, members, memberKeys, threshold, feeBps, reserveWei = 0n, chainId, rollupId, initCodeHash, evmChainId = EVM_CHAIN_ID_DIANA }) {
+    if (!threshold || threshold > members.length) throw vaultError("BadConfig", "threshold");
+    this.target = { evmChainId, vault: `0x${norm(address)}`, chainId, rollupId };
+    this.members = members.map(norm);
+    this.memberKeys = memberKeys;
+    this.threshold = threshold;
+    this.feeBps = feeBps;
+    this.initCodeHash = initCodeHash;
+    this.balanceWei = BigInt(reserveWei);
+    this.totalOwedWei = 0n;
+    this.fronted = new Set();
+    this.owed = new Map();
+    this.exitBalances = new Map();
+    this.paid = new Map();
+  }
+
+  deposit(wei) { this.balanceWei += BigInt(wei); }
+  owedOf(payout) { return this.owed.get(norm(payout)) ?? 0n; }
+  paidTo(payout) { return this.paid.get(norm(payout)) ?? 0n; }
+  exitAddressOf(payout) { return computeExitAddress(this.target.vault, payout, this.initCodeHash); }
+
+  /** verifyExit: deadline, payout, AlreadyFronted, threshold, ascending signers, every signature. */
+  async verifyExit(exit, signers, sigs, now) {
+    if (now > Number(exit.deadline)) throw vaultError("Expired");
+    if (/^(0x)?0{40}$/i.test(String(exit.payout))) throw vaultError("BadConfig", "payout");
+    const id = norm(await exitIdOf(exit.batchIndex, exit.stateRoot, exit.withdrawalIndex));
+    if (this.fronted.has(id)) throw vaultError("AlreadyFronted");
+    if (signers.length < this.threshold || sigs.length !== signers.length) throw vaultError("NotEnoughSigners");
+    const claim = {
+      batchIndex: exit.batchIndex, stateRoot: exit.stateRoot, withdrawalIndex: exit.withdrawalIndex,
+      amountUqor: exit.amountUqor, exitAddress: norm(await this.exitAddressOf(exit.payout)), deadline: exit.deadline,
+    };
+    for (let k = 0; k < signers.length; k++) {
+      const i = Number(signers[k]);
+      if (k > 0 && BigInt(signers[k]) <= BigInt(signers[k - 1])) throw vaultError("SignersNotAscending");
+      const member = this.members[i];
+      const pk = member && this.memberKeys.get(member);
+      if (!pk) throw vaultError("KeyNotUsable", member ?? `#${i}`);
+      if (!verifyExitClaim(this.target, pk, { claim, signature: sigs[k] })) throw vaultError("BadSignature", String(i));
+    }
+    return id;
+  }
+
+  /** front: pay amount − fee now; the vault is owed the full amount by the payout's exit address. */
+  async front(exit, signers, sigs, now) {
+    const id = await this.verifyExit(exit, signers, sigs, now);
+    const { amount, fee, pay } = feeWei(exit.amountUqor, this.feeBps);
+    if (this.balanceWei < pay) throw vaultError("NotEnoughLiquidity", `${this.balanceWei} < ${pay}`);
+    this.fronted.add(id);
+    const p = norm(exit.payout);
+    this.owed.set(p, this.owedOf(p) + amount);
+    this.totalOwedWei += amount;
+    this.balanceWei -= pay;
+    this.paid.set(p, this.paidTo(p) + pay);
+    return { exitId: `0x${id}`, paidWei: pay, feeWei: fee };
+  }
+
+  /** The rollup's withdrawal (after finality) lands on the payout's CREATE2 exit address. */
+  payExitAddress(payout, wei) {
+    const p = norm(payout);
+    this.exitBalances.set(p, (this.exitBalances.get(p) ?? 0n) + BigInt(wei));
+  }
+
+  /** sweep → exit address repays what the vault is owed (settle), forwards the rest to the payout. */
+  async sweep(payout) {
+    const p = norm(payout);
+    const bal = this.exitBalances.get(p) ?? 0n;
+    const o = this.owedOf(p);
+    const repay = bal < o ? bal : o;
+    if (repay > 0n) {
+      this.owed.set(p, o - repay);
+      this.totalOwedWei -= repay;
+      this.balanceWei += repay;
+    }
+    const rest = bal - repay;
+    if (rest > 0n) this.paid.set(p, this.paidTo(p) + rest);
+    this.exitBalances.set(p, 0n);
+    return { repaidWei: repay, toPayoutWei: rest };
+  }
 }

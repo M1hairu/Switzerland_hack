@@ -136,6 +136,10 @@
             "additionalContext": "ml_dsa44.sign/verify on link posts (wallet to L2 account)"
           },
           {
+            "location": "src/scenario-cycle.mjs",
+            "additionalContext": "signQledgerTx: the fixture payer signs its L2 withdrawals in the offline #215 cycle"
+          },
+          {
             "location": "src/exit-packet.mjs",
             "additionalContext": "sealed exit packet + ML-DSA-44 cancel"
           },
