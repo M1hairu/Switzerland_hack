@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 // Offline red-team: fixed fixtures, each attack refused, control cases pass.
-// Covers sealed binding, disclosure tickets, settlement receipts, and data receipts.
+// Covers sealed binding, disclosure tickets, fraud proofs and data receipts (settlement-receipt forgery: see `bergwacht verify`, not this runner).
 //
 //   node redteam/run.mjs           print PASS/FAIL table, exit 1 on any fail
 //   node redteam/run.mjs --write   also write redteam/RESULTS.md
+//   node redteam/run.mjs --results <file>   write the table there only (no evidence/)
 
 import { writeFileSync, readFileSync, mkdirSync } from "node:fs";
 import path from "node:path";
@@ -11,14 +12,13 @@ import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 import {
   qledgerKeypairFromSeed, kemKeypairFromSeed, signQledgerTx, encodeQledgerTx,
-  encodeQledgerDeposit, QledgerLedger, bytesToHex, verifySettlementReceipt,
+  encodeQledgerDeposit, QledgerLedger, bytesToHex,
 } from "@qorechain/rdk";
 import { sealInstruction, pairInstructions, openInstruction } from "../src/sealed.mjs";
 import { encodeLink, replayDetailed } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
 import { makeDataReceipt, checkDataReceiptOffline } from "../src/data-receipt.mjs";
 import { runOfflineFraudDrill, applyLieToBatchInput } from "../src/fraud-drill.mjs";
-import { runForgeMatrix } from "../src/forge.mjs";
 import { makeWithdrawPassport, checkWithdrawPassportShape } from "../src/withdraw-passport.mjs";
 import { encodeAttestation, decodeAttestation, ATTEST_MAGIC } from "../src/instant-exit.mjs";
 import { verifyRecipientsOnChain } from "../src/recipient-bind.mjs";
@@ -43,15 +43,23 @@ function run(entries) {
 }
 
 const cases = [];
-const add = (id, title, fn) => cases.push({ id, title, fn });
+// kind: attack  = adversarial input against real src/ code, must be refused
+//       control = honest input against real code, must be accepted
+//       static  = regex/grep over source files, nothing is executed
+//       model   = exercises a JS model or stand-in, not the deployed code
+const KINDS = ["attack", "control", "static", "model"];
+const add = (id, kind, title, fn) => {
+  if (!KINDS.includes(kind)) throw new Error(`${id}: unknown kind ${kind}`);
+  cases.push({ id, kind, title, fn });
+};
 
-add("C1", "honest sealed pair binds", () => {
+add("C1", "control", "honest sealed pair binds", () => {
   const t0 = pay(0, 500_000);
   const r = run([dep(ana, 3_000_000), link(ana, W.ana), { poster: W.ana, payload: seal(t0, "INV-1") }, { poster: W.ana, payload: t0 }]);
   if (r.pairs.length !== 1 || r.unbound.length || r.bareTxs.length) throw new Error(`pairs=${r.pairs.length} unbound=${r.unbound.length}`);
 });
 
-add("A1", "Mallory re-posts Ana's paid tx with fake instruction → unbound", () => {
+add("A1", "attack", "Mallory re-posts Ana's paid tx with fake instruction → unbound", () => {
   const t0 = pay(0, 500_000);
   const r = run([
     dep(ana, 3_000_000), link(ana, W.ana),
@@ -63,7 +71,7 @@ add("A1", "Mallory re-posts Ana's paid tx with fake instruction → unbound", ()
   if (!/did not execute/.test(r.unbound[0].reason)) throw new Error(r.unbound[0].reason);
 });
 
-add("A2", "front-run: Mallory posts Ana's tx first → never binds as Mallory", () => {
+add("A2", "attack", "front-run: Mallory posts Ana's tx first → never binds as Mallory", () => {
   const t0 = pay(0, 500_000);
   const r = run([
     dep(ana, 3_000_000), link(ana, W.ana),
@@ -74,7 +82,7 @@ add("A2", "front-run: Mallory posts Ana's tx first → never binds as Mallory", 
   if (!r.unbound.some((u) => /linked|did not execute/.test(u.reason))) throw new Error("weak unbound reason");
 });
 
-add("A3", "same block, different L1 txs: consecutive seq without same txHash → unbound", () => {
+add("A3", "attack", "same block, different L1 txs: consecutive seq without same txHash → unbound", () => {
   const t0 = pay(0, 500_000);
   const sealed = seal(t0, "SPLIT");
   const r = run([
@@ -86,7 +94,7 @@ add("A3", "same block, different L1 txs: consecutive seq without same txHash →
   if (!r.unbound.some((u) => /another L1 transaction/.test(u.reason))) throw new Error(r.unbound[0]?.reason ?? "no unbound");
 });
 
-add("A4", "same L1 tx hash on both posts → still binds", () => {
+add("A4", "control", "same L1 tx hash on both posts → still binds", () => {
   const t0 = pay(0, 500_000);
   const h = "CC".repeat(32);
   const r = run([
@@ -97,7 +105,7 @@ add("A4", "same L1 tx hash on both posts → still binds", () => {
   if (r.pairs.length !== 1 || !r.pairs[0].sameL1Tx) throw new Error("atomic L1 pair failed");
 });
 
-add("A5", "disclosure ticket with flipped content key → refused", () => {
+add("A5", "attack", "disclosure ticket with flipped content key → refused", () => {
   const t0 = pay(0, 500_000);
   const sealed = { poster: W.ana, payload: seal(t0, "T") };
   const tx = { poster: W.ana, payload: t0 };
@@ -107,7 +115,7 @@ add("A5", "disclosure ticket with flipped content key → refused", () => {
   if (r.valid) throw new Error("bad key accepted");
 });
 
-add("A6", "disclosure ticket for swapped on-chain post → refused", () => {
+add("A6", "attack", "disclosure ticket for swapped on-chain post → refused", () => {
   const p1 = seal(pay(0, 100_000), "A");
   const p2 = seal(pay(1, 200_000), "B");
   const ticket = makeTicket({ ...env, seq: 7, payload: p1, member: "qor1auditor", decapsulationKey: aud.secretKey, issuer: "x" });
@@ -115,7 +123,7 @@ add("A6", "disclosure ticket for swapped on-chain post → refused", () => {
   if (r.valid) throw new Error("swapped post accepted");
 });
 
-add("A7", "openInstruction amount mismatch → invalid", () => {
+add("A7", "attack", "openInstruction amount mismatch → invalid", () => {
   const t0 = pay(0, 500_000);
   const sealed = seal(t0, "M");
   const other = encodeQledgerTx(signQledgerTx({ ...env, ...ana, nonce: 0, to: ben.accountId, amount: 1 }));
@@ -124,7 +132,7 @@ add("A7", "openInstruction amount mismatch → invalid", () => {
   if (r.checks.amountMatches) throw new Error("amountMatches true");
 });
 
-add("A8", "data receipt with wrong post hash → refused offline", () => {
+add("A8", "attack", "data receipt with wrong post hash → refused offline", () => {
   const t0 = pay(0, 500_000);
   const sealed = seal(t0, "DR");
   const entries = [
@@ -138,7 +146,7 @@ add("A8", "data receipt with wrong post hash → refused offline", () => {
   if (r.valid || r.checks.postHash) throw new Error("forged data receipt accepted");
 });
 
-add("A9", "honest data receipt verifies offline", () => {
+add("A9", "control", "honest data receipt verifies offline", () => {
   const t0 = pay(0, 500_000);
   const sealed = seal(t0, "DR2");
   const h = "EE".repeat(32);
@@ -152,15 +160,7 @@ add("A9", "honest data receipt verifies offline", () => {
   if (!r.valid) throw new Error(JSON.stringify(r.checks));
 });
 
-add("A10", "tampered settlement-receipt-shaped object fails local forge check", () => {
-  // We do not call the chain: just assert that flipping a hex digit changes the object.
-  const good = { type: "settlement-receipt", stateRoot: "aa".repeat(32), chainId: env.chainId };
-  const forged = { ...good, stateRoot: "ab" + "aa".repeat(31) };
-  if (JSON.stringify(good) === JSON.stringify(forged)) throw new Error("forge noop");
-  if (typeof verifySettlementReceipt !== "function") throw new Error("rdk missing verifySettlementReceipt");
-});
-
-add("C2", "v2 payer-signed seal opens with payerSig for 1 recipient", () => {
+add("C2", "control", "v2 payer-signed seal opens with payerSig for 1 recipient", () => {
   const t0 = pay(0, 500_000);
   const post = sealInstruction({
     ...env, txBytes: t0, recipients,
@@ -171,7 +171,7 @@ add("C2", "v2 payer-signed seal opens with payerSig for 1 recipient", () => {
   if (!o.signed || !o.valid || !o.checks.payerSig) throw new Error(JSON.stringify(o.checks));
 });
 
-add("A11", "v2 seal refuses >1 recipient (sig would overflow 6 KiB)", () => {
+add("A11", "attack", "v2 seal refuses >1 recipient (sig would overflow 6 KiB)", () => {
   const t0 = pay(0, 500_000);
   const two = [
     ...recipients,
@@ -183,7 +183,7 @@ add("A11", "v2 seal refuses >1 recipient (sig would overflow 6 KiB)", () => {
   if (!threw) throw new Error("2-recipient signed seal should fail");
 });
 
-add("A12", "production settlement+exit vault use pqcVerify; demo twins use ecrecover", () => {
+add("A12", "static", "production settlement+exit vault use pqcVerify; demo twins use ecrecover", () => {
   const prod = readFileSync(path.join(ROOT, "contracts", "BergwachtSettlement.sol"), "utf8");
   const vault = readFileSync(path.join(ROOT, "contracts", "BergwachtExitVault.sol"), "utf8");
   const demoS = readFileSync(path.join(ROOT, "contracts", "demo", "ClassicalSettlement.sol"), "utf8");
@@ -193,14 +193,14 @@ add("A12", "production settlement+exit vault use pqcVerify; demo twins use ecrec
   if (!/\becrecover\b/.test(demoS) || !/\becrecover\b/.test(demoE)) throw new Error("demo twins not classical");
 });
 
-add("A13", "operator stateRoot lie: fraud proof checks locally and would challenge", () => {
+add("A13", "attack", "operator stateRoot lie: fraud proof checks locally and would challenge", () => {
   const drill = runOfflineFraudDrill();
   const c = drill.cases.find((x) => x.lie === "stateRoot");
   if (!c?.proofChecks || !c.wouldChallenge) throw new Error("stateRoot lie not challenge-ready");
   if (c.claimed.stateRoot === c.honest.stateRoot) throw new Error("stateRoot not forged");
 });
 
-add("A14", "operator withdrawalsRoot lie: fraud proof checks locally and would challenge", () => {
+add("A14", "attack", "operator withdrawalsRoot lie: fraud proof checks locally and would challenge", () => {
   const drill = runOfflineFraudDrill();
   const c = drill.cases.find((x) => x.lie === "withdrawalsRoot");
   if (!c?.proofChecks || !c.wouldChallenge) throw new Error("withdrawalsRoot lie not challenge-ready");
@@ -213,15 +213,7 @@ add("A14", "operator withdrawalsRoot lie: fraud proof checks locally and would c
   if (bytesToHex(lied.withdrawalsRoot) !== c.claimed.withdrawalsRoot) throw new Error("applyLieToBatchInput mismatch");
 });
 
-add("A15", "settlement forge matrix changes every listed field", () => {
-  const rows = runForgeMatrix({
-    chainId: env.chainId, rollupId: env.rollupId, batchIndex: 1,
-    stateRoot: "11".repeat(32), signature: "22".repeat(64),
-  });
-  if (!rows.length || rows.some((r) => !r.changed)) throw new Error("forge matrix noop");
-});
-
-add("A16", "withdrawal passport shape accepts honest proof list", () => {
+add("A16", "control", "withdrawal passport shape accepts honest proof list", () => {
   const p = makeWithdrawPassport({
     chainId: env.chainId, rollupId: env.rollupId, batchIndex: 2,
     withdrawalsRoot: "33".repeat(32), withdrawalIndex: 0,
@@ -232,7 +224,7 @@ add("A16", "withdrawal passport shape accepts honest proof list", () => {
   if (!s.valid) throw new Error(JSON.stringify(s.checks));
 });
 
-add("A17", "instant-exit attestation encodes with bergwacht magic and decodes", () => {
+add("A17", "control", "instant-exit attestation encodes with bergwacht magic and decodes", () => {
   const att = {
     vault: "0x" + "66".repeat(20),
     member: "77".repeat(20),
@@ -250,7 +242,7 @@ add("A17", "instant-exit attestation encodes with bergwacht magic and decodes", 
   if (!back || back.claims.length !== 1) throw new Error("decode failed");
 });
 
-add("A18", "recipient bind refuses swapped on-chain KEM key", async () => {
+add("A18", "attack", "recipient bind refuses swapped on-chain KEM key", async () => {
   const on = kemKeypairFromSeed(randomBytes(64));
   const local = kemKeypairFromSeed(randomBytes(64));
   const rest = { async getKemKey() { return { publicKey: on.publicKey }; } };
@@ -258,7 +250,7 @@ add("A18", "recipient bind refuses swapped on-chain KEM key", async () => {
   if (r.ok) throw new Error("swapped key accepted");
 });
 
-add("A19", "exit vault double-front refused (AlreadyFronted)", async () => {
+add("A19", "model", "exit vault double-front refused (AlreadyFronted)", async () => {
   const id = await exitIdOf(1, "ab".repeat(32), 0);
   const seen = new Set();
   assertNotAlreadyFronted(seen, id);
@@ -267,7 +259,7 @@ add("A19", "exit vault double-front refused (AlreadyFronted)", async () => {
   if (!refused) throw new Error("second front not refused");
 });
 
-add("A20", "network-board anonymizer strips peer brand ids", () => {
+add("A20", "control", "network-board anonymizer strips peer brand ids", () => {
   const rows = anonymizeBoardRows([{ rollup: "setoff-1" }, { rollup: "peer-brand-x" }]);
   if (rows[1].rollup !== "net-01") throw new Error("anon failed");
   if (boardBrandHits(rows).length) throw new Error("brand leak");
@@ -278,33 +270,41 @@ for (const c of cases) {
   const t0 = Date.now();
   try {
     await c.fn();
-    results.push({ id: c.id, title: c.title, pass: true, ms: Date.now() - t0, detail: "ok" });
+    results.push({ id: c.id, kind: c.kind, title: c.title, pass: true, ms: Date.now() - t0, detail: "ok" });
   } catch (e) {
-    results.push({ id: c.id, title: c.title, pass: false, ms: Date.now() - t0, detail: e.message.slice(0, 160) });
+    results.push({ id: c.id, kind: c.kind, title: c.title, pass: false, ms: Date.now() - t0, detail: e.message.slice(0, 160) });
   }
 }
 
 const failed = results.filter((r) => !r.pass);
 for (const r of results) {
-  console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.id.padEnd(4)} ${r.title}  (${r.ms} ms)${r.pass ? "" : "  " + r.detail}`);
+  console.log(`${r.pass ? "PASS" : "FAIL"}  ${r.id.padEnd(4)} [${r.kind}] ${r.title}  (${r.ms} ms)${r.pass ? "" : "  " + r.detail}`);
 }
-console.log(`\n${results.length - failed.length}/${results.length} passed`);
+const kindCount = (k) => results.filter((r) => r.kind === k).length;
+const summary = `${kindCount("attack")} attacks, ${kindCount("control")} controls, ${kindCount("static")} static, ${kindCount("model")} model, ${failed.length ? `${failed.length} failed` : "all passed"}`;
+console.log(`\n${summary}`);
 
-if (process.argv.includes("--write")) {
+const ri = process.argv.indexOf("--results");
+const resultsOut = ri > 0 ? process.argv[ri + 1] : null;
+if (ri > 0 && (!resultsOut || resultsOut.startsWith("--"))) {
+  console.error("--results needs a file path");
+  process.exit(2);
+}
+if (process.argv.includes("--write") || resultsOut) {
   const md = `# Bergwacht red-team results
 
 Generated by \`node redteam/run.mjs --write\` on ${new Date().toISOString()}.
 Offline only: no chain, no keys from disk.
 
-| ID | Result | Case | Detail |
-|---|---|---|---|
-${results.map((r) => `| ${r.id} | ${r.pass ? "PASS" : "FAIL"} | ${r.title} | ${r.detail} |`).join("\n")}
+| ID | Kind | Result | Case | Detail |
+|---|---|---|---|---|
+${results.map((r) => `| ${r.id} | ${r.kind} | ${r.pass ? "PASS" : "FAIL"} | ${r.title} | ${r.detail} |`).join("\n")}
 
-**${results.length - failed.length}/${results.length} passed.**
+**${summary}.**\n\nKinds: attack = adversarial input against real code; control = honest input that must pass; static = regex over source; model = JS stand-in, not the deployed code.
 `;
-  writeFileSync(path.join(ROOT, "redteam/RESULTS.md"), md);
-  console.log("wrote redteam/RESULTS.md");
-  try {
+  writeFileSync(resultsOut ?? path.join(ROOT, "redteam/RESULTS.md"), md);
+  console.log(`wrote ${resultsOut ?? "redteam/RESULTS.md"}`);
+  if (!resultsOut) try {
     const drill = runOfflineFraudDrill();
     mkdirSync(path.join(ROOT, "evidence"), { recursive: true });
     writeFileSync(path.join(ROOT, "evidence/fraud-drill.json"), JSON.stringify({

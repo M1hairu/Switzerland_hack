@@ -2,8 +2,19 @@
 
 **A post-quantum payment rollup on QoreChain: public settlement, sealed payment instructions, an always-on watchtower.**
 
+![Bergwacht: a post-quantum payment rollup on QoreChain](media/cover.png)
+
+- Live dashboard: https://bergwacht.5-129-231-165.sslip.io (key-less public mode: re-executes every batch itself, so each ✓ is a replay by that server; counts the wrong roots the chain rejected from its `rdk_fraud_upheld` events, since a resubmission reuses the index; escrow = the chain's `deposit_pool`; L2 balances from the replayed ledger; anchored / unanchored per batch)
+- Verify a receipt or ticket in your browser: https://bergwacht.5-129-231-165.sslip.io/verify.html
+
 *Bergwacht* is Swiss German for mountain rescue: the people who watch the mountain so nobody falls
 off it unseen. Here the mountain is a rollup.
+
+**The live run on testnet `qorechain-diana`** (rollup `bergwacht-1`):
+
+- **Wrong roots caught.** We published three deliberate wrong state roots. Three different independent watchtowers (challengers `qor1ua2d…`, `qor1raty…`, `qor1v5np…`) got them rejected 1–2 blocks after submission, and the operator bond was slashed 1,000 QOR each time. Our own replay agreed each time; our challenge for batch 5 was ready but not needed ([`evidence/ONCHAIN.md`](evidence/ONCHAIN.md), rows 20:17, 20:57, 21:44).
+- **Batching without the operator.** The watchtower account submitted batch 3 by hand and batches 4, 6 and 7 from its own replay (unanchored: it is not the rollup creator, THREAT_MODEL T18; [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md) rows 21:38, 21:40, 22:03, 22:19). All four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415, 11114050). Check them yourself with `curl https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/3` (and /4, /6, /7).
+- **A stolen secp256k1 key moved nothing.** The Q-Day drill rows in `evidence/ONCHAIN.md` (19:43, 20:09): the transfer was refused and the balance untouched; the inbox post as Ana was refused on `setoff-1`.
 
 Built for **Build Before Q-Day: The QoreChain Developer Fest**, category **Protocol Builders**.
 Testnet only (`qorechain-diana`).
@@ -16,7 +27,7 @@ with an empty key directory.
 ```sh
 git clone https://github.com/M1hairu/Switzerland_hack && cd Switzerland_hack
 npm ci                        # ~5 s
-npm test                      # ~1 s: all offline (sealing, binding, replay, watchtower, escape hatch, CBOM, …)
+npm test                      # ~3–7 s: all offline (sealing, binding, replay, watchtower, escape hatch, CBOM, …)
 export BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1
 node bin/bergwacht.mjs status                                         # ~7–15 s: every batch re-executed by YOUR machine
 node bin/bergwacht.mjs verify evidence/receipt-bergwacht-1-batch0.json      # ~2 s: VALID, 6 checks against the chain
@@ -33,9 +44,12 @@ What to expect:
 - `verify`: the settlement receipt of batch 0 checked against the chain (anchor on chain, creator's
   ML-DSA-87 key read from the chain, signature, chain id). Change one hex digit of `stateRoot` in a
   copy of the file and it says NOT VALID.
-- `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment with Travel
-  Rule data): the content key matches the on-chain commitment, the body decrypts, and it binds to
-  the L2 transfer that follows it. No ML-KEM secret key is in the ticket.
+- `check-ticket`: the disclosure ticket for inbox post #23 (an RF-referenced payment): prints
+  `VALID` with six ticks (post on chain, content key matches the on-chain commitment, body
+  decrypts, bound to the next L2 transfer, same wallet, amount and payee), then the disclosed line
+  `RF18539007547034 · ana → ben · 0.03 QOR (transfer)`, the note, and the three auditor addresses
+  it was sealed to. It prints no separate Travel Rule fields beyond that. No ML-KEM secret key is
+  in the ticket.
 - `check-settlement`: read-only `eth_call`s to BergwachtSettlement on QoreChain's EVM (chain id 9800):
   the real batch-0 anchor is accepted (ML-DSA-87 via the `pqcVerify` precompile), the same anchor
   with one bit of the root flipped reverts `BadAnchorSignature`, and the root the contract stored
@@ -45,6 +59,18 @@ What to expect:
   transaction, so there is no transaction to link.
 - The older ticket `evidence/ticket-setoff-1-3217.json` (shared rollup `setoff-1`, ~3,200 posts) also
   checks VALID but replays that rollup's history first: ~2.5 min.
+
+**No Node at all:** [`web/verify.html`](web/verify.html) runs the same two checks in a browser tab.
+Drop a `receipt-*.json` or `ticket-*.json` (or pick one of ours, or pass `?file=`); the page reads
+QoreChain's public REST endpoint from your browser (it allows CORS, so no server of ours is involved)
+and shows each check VALID / NOT VALID, which reads it made, and a *flip one bit* button that changes
+one hex digit of the state root or content key and re-checks: NOT VALID. A ticket reads only its two
+posts by inbox sequence, so the `setoff-1` ticket takes ~1 s there. The page loads
+`web/verify/verify.js`, the committed esbuild bundle of `src/verify-core.mjs` (rebuild:
+`node scripts/build-web.mjs`); `test/web-verify.test.mjs` runs that bundle and the CLI on the same
+recorded chain responses and requires the same per-check result. If the endpoint ever refuses a
+browser, the page falls back to the dashboard's same-origin read-only proxy `/rpc/rest/…` and says
+so per read; through the proxy you trust our host to forward the chain's answers unchanged.
 
 ## Live on the testnet
 
@@ -215,10 +241,12 @@ bw rotate auditor                          # new ML-KEM-1024 key on chain; old p
 bw pay ana ben 0.05 --ref X --stale-auditor   # the watchtower flags it STALE
 bw qday                                    # a stolen secp256k1 key moves nothing
 
-bw board                                   # re-execute every based rollup on the testnet (read-only; the committed
+bw board                                   # ~9 min (measured 530 s); re-execute every based rollup on the testnet (read-only; the committed
                                            #   evidence/network-board.json lists other teams' rollups as net-NN)
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
+
+ExitVault, instant-exit and exit-relayer are modules with tests, not deployed and not in the CLI.
 
 `bw demo` runs pay → exit → peek → audit → batch → status in one go.
 
@@ -278,16 +306,21 @@ src/escape.mjs        escape hatch: when the watchtower takes over batching
 src/lifecycle.mjs     payment stages: posted → in batch → final → withdrawn
 src/replay.mjs        entry-by-entry qledger-v1 replay, wallet ↔ L2 link posts
 src/disclose.mjs      disclosure tickets: make and check against the chain
+src/inbox-read.mjs    inbox posts out of chain txs + the accumulator check (CLI and browser share it)
+src/verify-core.mjs   browser verifier: receipt and ticket checks, read routing (bundled to web/verify/)
 src/compliance.mjs    RF reference (ISO 11649), Travel Rule (IVMS101), camt.054 XML (ISO 20022)
 config/               fictional Travel Rule profiles for ana and ben
 src/evm.mjs           EVM side: unified account, PQC key registration, scoped EVM windows
 contracts/            BergwachtSettlement.sol (pqcVerify, pqcKeyStatus, SHA-256 state witness)
 media/                cover, demo-video builder (scenes from real command output)
-src/server.mjs        local dashboard API (127.0.0.1 only)
+src/server.mjs        dashboard API (127.0.0.1 only); public mode: no auditor view, read-only /rpc proxy
+deploy/vps/           the live site: systemd units, update and board timers, Caddy snippet
 web/index.html        dashboard: batches, watchtower log, inbox in public and auditor view
+web/verify.html       verify a receipt or ticket in the browser; web/verify/verify.js is its bundle
+scripts/build-web.mjs builds web/verify/verify.js (esbuild, dev only)
 test/                 node:test suite (offline)
 evidence/             settlement receipts anyone can verify
-THREAT_MODEL.md       assets, actors, 19 threats, residual risks
+THREAT_MODEL.md       assets, actors, 20 threats, residual risks
 ```
 
 ## Honest limits
@@ -304,10 +337,16 @@ THREAT_MODEL.md       assets, actors, 19 threats, residual risks
   official XSD.
 - Travel Rule data is what the payer's profile says; nothing verifies the identity behind it
   (no VASP-to-VASP protocol such as TRISA/TRP, no KYC).
-- The record has IVMS101 shape but is not a complete IVMS101 Travel Rule dataset: a natural-person
-  originator carries no geographic address, national ID, customer ID or date and place of birth
-  (IVMS101 requires one of them for a natural-person originator), and a legal person may have no
-  LEI or other national identifier. There is no room for them in a 3-recipient post at 6 KiB.
+- The record has IVMS101 shape but is not a complete IVMS101 Travel Rule dataset. One recipient
+  can carry a natural-person geographic address (street, post code, town, country) or a date and
+  place of birth, plus the existing name fields; countries are ISO 3166-1 alpha-2. `fit` in
+  `src/ivms-full.mjs` computes a lower bound of the signed post: compact JSON, the 2420-byte
+  ML-DSA-44 payer signature, one ML-KEM-1024 ciphertext (1568 bytes), the envelope overhead and
+  the post header (memo, ref and the fields `sealInstruction` adds are not counted; the real post
+  is 200–300 bytes larger in the tests). It accepts only exactly one recipient, under
+  `QLEDGER_MAX_POST_BYTES` (6144); any other recipient count is refused outright, not measured.
+  Both identifiers are accepted only when the same lower bound still fits. A national ID or customer ID is still absent, and a
+  legal person may have no LEI.
 
 ## Credits
 

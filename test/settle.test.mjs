@@ -83,7 +83,7 @@ function mock({ stored = `0x${ROOT}`, acceptReal = true, forgedError = revert("B
 }
 const run = (client) => checkSettlement({ client, address: "0xC0", abi: [], from: "0x" + "00".repeat(20), args: attestArgs(RECEIPT, CREATOR) });
 
-test("checkSettlement: real anchor accepted, forged root reverts BadAnchorSignature, stored root matches", async () => {
+test("T16: real anchor accepted, forged root reverts BadAnchorSignature, stored root matches", async () => {
   const client = mock();
   const r = await run(client);
   assert.equal(r.accepted, true);
@@ -134,4 +134,20 @@ test("checkSettlement: a failing key() read surfaces its error, not settled(null
   const rc = client.readContract;
   client.readContract = async (req) => { if (req.functionName === "key") throw new Error("rpc down"); return rc(req); };
   await assert.rejects(run(client), /rpc down/);
+});
+
+// ---- T16 residual (#156): attest is open and the last call wins; pinned until the AlreadyAttested redeploy ----
+import { readFileSync } from "node:fs";
+const CONTRACT_SRC = readFileSync(new URL("../contracts/BergwachtSettlement.sol", import.meta.url), "utf8");
+const CONTRACT_ABI = JSON.parse(readFileSync(new URL("../contracts/out/BergwachtSettlement.json", import.meta.url), "utf8")).abi;
+const attestBody = () => CONTRACT_SRC.slice(CONTRACT_SRC.indexOf("function attest("), CONTRACT_SRC.indexOf("// ---", CONTRACT_SRC.indexOf("function attest(")));
+
+// A source guard, not proof of on-chain behaviour: it reads the .sol text and the compiled ABI. The live proof is
+// `bergwacht check-settlement bergwacht-1 0` (see THREAT_MODEL T16).
+test("T16 source guard: attest has no caller restriction and no AlreadyAttested guard, so a later call overwrites the stored root", () => {
+  const body = attestBody();
+  assert.match(body, /external \{/, "attest is external with no modifier");
+  assert.doesNotMatch(body, /msg\.sender|onlyOwner|AlreadyAttested|settled\[[^\]]*\]\.stateRoot\s*!=|\.attestedAt\s*!=/);
+  assert.match(body, /settled\[key\(creator, layerId, batchIndex\)\] = Settled\(/, "unconditional overwrite of the slot");
+  assert.equal(CONTRACT_ABI.some((e) => e.type === "error" && e.name === "AlreadyAttested"), false);
 });

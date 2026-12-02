@@ -77,6 +77,11 @@ This document lists what we protect, against whom, how, and what we do **not** p
   chain, ML-DSA-87 signature over the anchor, chain id. `bergwacht receipt` shows that changing one
   hex digit makes it invalid. Receipts committed in `evidence/` can be checked by anyone with
   `bergwacht verify`.
+- **In a browser** (`web/verify.html`, #150): the same `verifySettlementReceipt`, bundled, reads
+  the public REST endpoint directly from the judge's browser. If the browser is refused and the
+  page falls back to the dashboard's same-origin proxy, it says so per read: through the proxy the
+  answers are only as honest as our host, which could serve a consistent fake chain. Direct reads
+  (the default; the testnet endpoint allows CORS) do not depend on us.
 
 ### T5. Harvest-now-decrypt-later on payment details
 
@@ -150,11 +155,15 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 - **Residual:** a compromised wallet can also rotate its KEM key; later instructions then go to
   the attacker's key. The watchtower shows every rotation, but cannot tell an honest rotation from
   a malicious one.
-- **Residual (STALE check):** the chain's KEM registry serves only the current key, with no history
-  by height. The watchtower flags a post as STALE only when it is sealed to a key that the
-  watchtower itself recorded as retired (`state.rotations`) and the post lands at or after the
-  current key's registration height (`bin/bergwacht.mjs:998-999`). That covers the drill's single
-  rotation. A post sealed to a key that an earlier rotation already retired, but that lands before the current key's registration height (between two rotations), is not flagged.
+- **Residual (STALE check):** `status` in `src/kem-history.mjs` reads the rotation list the
+  watchtower recorded (`{ fingerprint, fromHeight }`). `keyAt(height)` is the last rotation with
+  `fromHeight <= height`. A post is `current` when its fingerprint is that key, `stale` when the
+  fingerprint is an older rotation — including a post between two rotations sealed to the key the
+  earlier rotation already retired — and `unknown` when the fingerprint matches nothing in the
+  list. The chain's KEM registry still has no history by height, so the rotation list is only as
+  good as what the watchtower recorded. The CLI coverage line (`bin/bergwacht.mjs`, `stale`
+  filter) does not call `status` yet and still misses the between-rotations case;
+  `state.rotations` would need mapping to `{ fingerprint, fromHeight }`.
 
 ### T9. Data availability of instructions
 
@@ -192,7 +201,9 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   key of one envelope. Anyone checks it against the post on chain (`check-ticket`): the key must
   match the envelope's on-chain commitment, the body must decrypt (AES-256-GCM, header as
   associated data), and it must bind to the next L2 transaction. Other payments use other content
-  keys; no ML-KEM secret key is handed over.
+  keys; no ML-KEM secret key is handed over. `web/verify.html` runs the same `checkTicket` in a
+  browser; the two posts it reads are checked against the chain's inbox accumulator exactly as the
+  CLI does (`src/inbox-read.mjs`, shared), so a node that serves a changed post is caught.
 - **Residual:** revocation is honored only by clients that hold the list; a ticket already copied out is still readable.
 
 ### T14. Running on a shared host rollup
@@ -228,6 +239,16 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   a contract-side finality check would need a chain query precompile that the testnet lacks.
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.
+- **Residual (overwrite):** `attest` is open to anyone and the last call wins: it writes
+  `settled[creator, layerId, batchIndex]` unconditionally. A validly signed anchor for a root that
+  the chain later rejected, at a reused batch index, can overwrite an honest stored root. Live
+  evidence, read-only: `BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1 node bin/bergwacht.mjs check-settlement bergwacht-1 0`
+  replays the real anchor into the already-filled slot and the deployed contract accepts it
+  (`✓ accepted: the contract takes the real anchor (ML-DSA-87 via pqcVerify)`), so there is no
+  `AlreadyAttested` on chain. `test/settle.test.mjs` adds a source guard (the .sol text and the
+  compiled ABI have no such guard); it is not proof of on-chain behaviour. Fix: an `AlreadyAttested`
+  revert when the slot is already filled. That changes the contract, so it needs a redeploy; not
+  done, nothing was deployed for this.
 
 ### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
 
@@ -262,7 +283,9 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   submitter. Then `watch --takeover 30`, with the operator idle, submitted batch 4 on its own
   (`24269A4E…`, `media/captures/17-escape.txt`). Its replay verified both. Later the persistent
   watchtower (`watch --subscribe --takeover 60`) batched posts #23–#24 the same way as batch 6
-  (`894C0114…`, `media/captures/28-escape-live.txt`).
+  (`894C0114…`, `media/captures/28-escape-live.txt`), and posts #25–#29 as batch 7 (`AD8520E6…`,
+  submitted at height 11111589, `finalized_at` 11114050). All four watcher batches are unanchored;
+  the public dashboard marks each batch anchored / unanchored from the chain's `state_anchored` events.
 - **Why it grants no extra power:** a watchtower batch is an ordinary batch: anyone can challenge
   it for a full window and the watchtower's bond is slashed if it is wrong.
 - **Residual:** whoever takes over needs 1,000 QOR of bond and pays fees; it never takes over
@@ -301,11 +324,38 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   (no KYC, no VASP-to-VASP exchange such as TRISA/TRP), and a payer can lie about the beneficiary's
   name; the payee and the auditor can see the lie but the chain cannot. Compact keys and a size
   limit mean long legal names (> 50 bytes) do not fit. Profiles in the repo are fictional.
-  The record has IVMS101 shape but is **not a complete IVMS101 Travel Rule dataset**: a
-  natural-person originator has no geographic address, national ID, customer ID or date and place
-  of birth (IVMS101 requires one of them), and a legal person may come without an LEI. A real
-  VASP would have to add them, which a 3-recipient post at 6 KiB has no room for.
+  The record has IVMS101 shape but is **not a complete IVMS101 Travel Rule dataset**. For one
+  recipient, a natural-person originator can carry a geographic address or a date and place of
+  birth (IVMS101 requires one of them) plus the name fields; countries are ISO 3166-1 alpha-2.
+  `fit` (`src/ivms-full.mjs`) computes a lower bound of the signed post: compact JSON, the
+  2420-byte ML-DSA-44 payer signature, one ML-KEM-1024 ciphertext (1568 bytes), the envelope
+  overhead and the post header, without memo, ref and the fields `sealInstruction` adds. The
+  function only accepts one recipient (any other count is refused without a size check) and
+  only when that lower bound is within `QLEDGER_MAX_POST_BYTES` (6144). Both identifiers are
+  accepted only when the lower bound still fits. A national ID or customer ID is still absent, and
+  a legal person may come without an LEI.
   The payee learns the payer's name, which a plain on-chain transfer would not tell it.
+
+### T20. The public dashboard host (bergwacht.5-129-231-165.sslip.io)
+
+- **Threat:** a public web host leaks a key, decrypts sealed instructions for anyone, serves files
+  outside the site, or becomes an open relay that writes to QoreChain.
+- **Mitigation:** no keys on the host. With `BERGWACHT_PUBLIC=1` the server refuses to start if
+  any role file is in `BERGWACHT_DIR`, answers 403 to the auditor view without reading the auditor
+  account, and binds 127.0.0.1 behind Caddy. Static files: only `web/`, an extension allowlist,
+  no dotfiles, real path checked (no `..`, encoded separators or symlinks out). The `/rpc/*` proxy
+  has fixed upstreams (the public QoreChain REST, CometBFT RPC and EVM endpoints), GET/HEAD only for
+  REST and CometBFT, and for CometBFT only single-segment read routes (`broadcast_*`, `unsafe_*`, sub-paths and
+  encoded slashes refused). EVM accepts POST of read methods only (`eth_call`, `eth_getCode`, …;
+  `eth_send*` refused). The upstream gets a body rebuilt from the checked `jsonrpc`/`id`/`method`/`params`
+  fields, never the client's bytes, and a key that differs from these only in case (`"Method"`) is
+  refused. This matters because geth reads keys case-insensitively and the last one wins. Every
+  proxied answer is served as `application/json` with `nosniff` and a sandbox CSP, so the
+  upstream's own HTML is never served as a page. Caps: 64 KiB request, 8 MiB answer,
+  600 requests a minute per client. Tests: `test/server-public.test.mjs`.
+- **Residual:** the page and its numbers come from our server; a judge who does not trust it
+  re-runs the same reads with `bergwacht status` (Judge in 5 minutes). The proxy is an open read
+  relay to public endpoints, rate-limited, not authenticated.
 
 ## Out of scope
 
