@@ -11,7 +11,7 @@ import { parseShots } from "../media/video/shots.mjs";
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p) => readFileSync(path.join(ROOT, p), "utf8");
 
-test("#231 captions, cards and the cover: reading text in --sans, nothing italic", () => {
+test("#231 captions, cards and the cover: reading text in --text (Source Serif 4), nothing italic", () => {
   for (const p of ["media/video/caption.html", "media/video/card.html", "media/cover.html"]) {
     const s = read(p);
     assert.doesNotMatch(s, /italic/, `${p}: no italic`);

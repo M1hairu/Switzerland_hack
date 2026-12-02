@@ -31,8 +31,8 @@ caption length (≤ 12 words) and that every file named here exists.
 | 06b | 7 | web-ticket | 05 · Disclosure · live /verify.html | same take, the six checks and the disclosed payment | Six checks against QoreChain, in the browser: VALID. |
 | 06c | 7 | web-ticket | 05 · Disclosure · live /verify.html | same take, "Flip one bit and re-check" | Flip one bit of the ticket: NOT VALID. |
 | 07a | 8 | web-bundle | 06 · Proof bundle · live /verify.html | https://bergwacht.nedovost.org/verify.html → `evidence/proof-bundle-bergwacht-1-batch8.json` | A portable proof of batch 8: hashed parts, root chain, re-execution. |
-| 07b | 7 | web-bundle | 06 · Proof bundle · live /verify.html | same take, chain rows, then "Flip one bit and re-check" | Matched against the chain's batch record. One bit flipped: NOT VALID. |
-| 07c | 7 | term-settle | 06 · Settlement · read-only, run 2 Dec 2026 | `bergwacht check-settlement bergwacht-1 0` → `media/video/live/check-settlement.txt` | The EVM contract checks the anchor with pqcVerify; a forgery reverts. |
+| 07b | 8 | web-bundle | 06 · Proof bundle · live /verify.html | same take, chain rows, then "Flip one bit and re-check" | Matched against the chain's batch record. One bit flipped: NOT VALID. |
+| 07c | 6 | term-settle | 06 · Settlement · read-only, run 2 Dec 2026 | `bergwacht check-settlement bergwacht-1 0` → `media/video/live/check-settlement.txt` | The EVM contract checks the anchor with pqcVerify; a forgery reverts. |
 | 08a | 9 | term-qday | 07 · Stolen key · CLI output from the testnet run | `bergwacht qday` → `media/captures/05-qday.txt` | A stolen secp256k1 key moves nothing: classical-only transactions are refused. |
 | 08b | 7 | term-cosigner | 07 · Stolen key · co-signer probe, testnet | `evidence/cosigner-probe.json` → `media/video/live/cosigner.txt` | Smuggled in as a second signer, the stolen key is refused too. |
 | 09a | 7 | term-escape | 08 · The watch batches too · CLI output | `bergwacht watch` → `media/captures/28-escape-live.txt` | Operator quiet: the watcher submitted batches 4, 6 and 7 itself — |
