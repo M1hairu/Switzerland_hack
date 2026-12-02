@@ -1,0 +1,53 @@
+// #230: claims a judge can check in minutes. The docs must not promise more than the evidence holds:
+// no "always-on" watchtower, no "independent" challengers (they are watchtowers not run by us), our
+// own stolen-key exercise is not called a "Q-Day drill" (that is the organisers' event), and the
+// network-board numbers in SUBMISSION are the snapshot's own, with its height and time.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const read = (name) => readFileSync(join(root, name), "utf8");
+const DOCS = ["README.md", "docs/SUBMISSION.md", "THREAT_MODEL.md", "AI_USAGE.md"];
+
+/** Prose only: fenced blocks and inline code spans removed (commands and file names keep old names). */
+function prose(markdown) {
+  return markdown.replace(/```[\s\S]*?```/g, "").replace(/`[^`\n]*`/g, "");
+}
+
+for (const name of DOCS) {
+  test(`${name}: no "always-on" watchtower, no "independent" challengers`, () => {
+    const text = prose(read(name));
+    assert.doesNotMatch(text, /always[- ]on/i);
+    assert.doesNotMatch(text, /independent (testnet )?(watchtowers?|challengers?)/i);
+  });
+
+  test(`${name}: our exercise is not called a "Q-Day drill" in prose`, () => {
+    assert.doesNotMatch(prose(read(name)), /Q-Day drill/i);
+  });
+}
+
+test("README says where the armed watchtower runs and that batch txs are hybrid-signed", () => {
+  const readme = read("README.md");
+  assert.match(readme, /watch --subscribe --takeover 60/);
+  assert.match(readme, /hybrid_signature_mode/);
+});
+
+test("SUBMISSION opens with the pitch and states the network board snapshot it quotes", () => {
+  const sub = read("docs/SUBMISSION.md");
+  const board = JSON.parse(read("evidence/network-board.json"));
+  const rows = board.rows.filter((r) => typeof r.batches === "number");
+  const withBatches = rows.filter((r) => r.batches > 0).length;
+  const verified = rows.reduce((s, r) => s + r.verified, 0);
+  const fraud = rows.reduce((s, r) => s + r.fraud, 0);
+  const firstSection = sub.split(/^## /m)[1] ?? "";
+  assert.match(firstSection, /^Pitch/, "the first section is the pitch");
+  assert.ok(sub.includes(String(board.height)), `board height ${board.height} quoted`);
+  assert.ok(sub.includes(board.at.slice(0, 16).replace("T", " ")), `board time ${board.at} quoted`);
+  assert.ok(sub.includes(`${board.rows.length} rollups`), `${board.rows.length} rollups listed`);
+  assert.ok(sub.includes(`${withBatches} with batches`), `${withBatches} rollups with batches`);
+  assert.ok(sub.includes(`${verified} batches`), `${verified} batches re-executed`);
+  assert.ok(sub.includes(`${fraud} fraud`), `${fraud} fraud found`);
+});
