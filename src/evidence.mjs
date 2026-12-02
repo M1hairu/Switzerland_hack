@@ -108,7 +108,7 @@ export async function fetchChainTimes(hashes, { rest, evm, rollups }) {
       else {
         const j = await (await fetch(`${rest}/cosmos/tx/v1beta1/txs/${h}`, { signal: AbortSignal.timeout(15000) })).json();
         if (j.tx_response?.timestamp) out[h] = j.tx_response.timestamp;
-        if (rollups) rollups[h] = txRollups(j);
+        if (rollups && j.tx_response) rollups[h] = txRollups(j);
       }
     } catch { /* offline or pruned: fall back to the logged time */ }
   }));
