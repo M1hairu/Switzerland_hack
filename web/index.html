@@ -255,7 +255,7 @@
   }
   /* ── #315 demo polish: chips, live dot, hero figures, stagger, new-row highlight ─────────────
      Appended last so it wins; colour only, no data or text changes. Motion sits in the no-preference block below. */
-  :root { --ok: #6fb8ff; --warn: #e5c18e; --bad: #ff7ac8; }
+  :root { --ok: #f1f1f5; --warn: #e5c18e; --bad: #ff7ac8; }
   html { overflow-x: clip; }
   .st { display: inline-block; padding: 0; border: 0; border-radius: 0; background: none;
     font: 600 13px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
@@ -276,7 +276,7 @@
   tbody tr:hover td { background: rgba(255,255,255,.035); }
   th { color: var(--silver); letter-spacing: .04em; }
   .tabs #t-dash::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%;
-    background: var(--ok); vertical-align: 2px; box-shadow: 0 0 0 0 rgba(111,184,255,.5); }
+    background: var(--ok); vertical-align: 2px; box-shadow: 0 0 0 0 rgba(255,255,255,.5); }
   @media (max-width: 1500px) { .figs { gap: 16px; } .fig { padding: 18px 20px 16px; } .fig .v { font-size: 76px; } .fig .k { font-size: 15px; } }
   @media (max-width: 1100px) { .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fig .v { font-size: 56px; } }
   @media (max-width: 760px) { .figs { grid-template-columns: 1fr; } .fig .v { font-size: 48px; } }
@@ -289,7 +289,7 @@
     .tabs #t-dash::before { animation: live-dot 2.2s ease-out infinite; }
     #batches tr:first-child td { animation: row-new 1800ms ease-out 200ms both; }
   }
-  @keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(118,213,173,.55); } 100% { box-shadow: 0 0 0 9px rgba(111,184,255,0); } }
+  @keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.55); } 100% { box-shadow: 0 0 0 9px rgba(255,255,255,0); } }
   @keyframes row-new { from { background-color: rgba(210,210,225,.2); } to { background-color: transparent; } }
   /* ── #315 hero: monochrome photo, halftone grain, light trail, measurement layer ── */
   .strip { filter: none; background: var(--night); isolation: isolate; }
@@ -323,7 +323,7 @@
 <script src="waves.js"></script>
 <header class="strip">
   <svg class="hud" id="hud" viewBox="0 0 1920 300" preserveAspectRatio="xMaxYMax slice" fill="none" aria-hidden="true">
-    <defs><linearGradient id="trailg" gradientUnits="userSpaceOnUse" x1="350" y1="0" x2="1713" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#6fb8ff"/><stop offset="1" stop-color="#ff7ac8"/></linearGradient>
+    <defs><linearGradient id="trailg" gradientUnits="userSpaceOnUse" x1="350" y1="0" x2="1713" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".75" stop-color="#fff"/><stop offset="1" stop-color="#ff7ac8"/></linearGradient>
       <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs>
     <g class="rings" transform="translate(1713 46)" stroke="#ffffff26" stroke-width="1">
       <g class="spin"><path d="M41.3 -15.0A44 44 0 1 1 -44.0 0.0"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(-20)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(-10)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(0)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(10)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(20)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(30)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(40)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(50)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(60)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(70)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(80)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(90)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(100)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(110)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(120)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(130)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(140)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(150)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(160)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(170)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(180)"/><path d="M-10.8 61.1A62 62 0 1 1 31.0 -53.7"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(100)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(110)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(120)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(130)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(140)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(150)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(160)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(170)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(180)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(190)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(200)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(210)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(220)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(230)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(240)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(250)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(260)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(270)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(280)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(290)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(300)"/></g>
