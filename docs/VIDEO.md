@@ -103,7 +103,7 @@ Caption: Same ticket in the browser, straight against QoreChain. One bit flipped
 Evidence: output of the page's checks (run 2 Dec 2026): six VALID rows and the disclosed RF18539007547034; after "Flip one bit and re-check": `NOT VALID`, "one bit of contentKey flipped", "why: does not decrypt". Same ticket `evidence/ticket-bergwacht-1-23.json` as shot 7.
 URL: https://bergwacht.nedovost.org/verify.html?file=ticket-bergwacht-1-23.json
 
-Wait for VALID (~2 s), let the six checks sit, then click **Flip one bit and re-check**.
+Wait for the large blue VALID card (~2 s), let the six checks tick in, then click **Flip one bit and re-check**: the card turns pink NOT VALID and the failed check is outlined.
 
 ## 9 · Q-Day: a stolen secp256k1 key · 22 s
 
@@ -129,11 +129,14 @@ node bin/bergwacht.mjs status
 
 ## 11 · The live dashboard · 12 s
 
-Caption: Live dashboard: drill batch 8 rejected, every batch re-executed by our replay, inbox sealed.
-Evidence: output of the page (2 Dec 2026): batches 9 final · 0 pending · 4 rejected, row `8 rejected · our replay agrees · unanchored 4bf6288243…1923849a` above `8 finalized ✓ replay · anchored`, inbox in Public view; the same batches in the output of `status` (shot 10).
+Caption: Live dashboard: every batch re-executed by our replay, the drill batches' wrong roots rejected.
+Evidence: output of the page (2 Dec 2026, #315 layout): the watch-tower drawing, one ring per batch, callouts "15 batches final · all re-executed" and "4 wrong roots caught · rejected on chain"; in Settlement batches, row `8 REJECTED — our replay agrees 4bf6288243…1923849a` under `8 FINAL ✓ re-executed anchored …1923849b`; the same batches in the output of `status` (shot 10).
 URL: https://bergwacht.nedovost.org/
 
-Scroll slowly from the overview to Settlement batches (batch 8's two rows) and the inbox.
+Timed to the voiceover (2:45–2:57):
+- 2:45–2:51 "every batch re-executed by our replay": page top, hold on the turning tower and the blue callout "15 batches final".
+- 2:51–2:54 "and the drill batch rejected": hold on the pink callout "4 wrong roots caught" by the pink rings.
+- 2:54–2:57 "code and evidence on GitHub": scroll slowly to Settlement batches, batch 8's two rows (pink REJECTED, blue FINAL).
 
 Total: 172 s.
 
