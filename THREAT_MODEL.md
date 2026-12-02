@@ -286,16 +286,27 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   a contract-side finality check would need a chain query precompile that the testnet lacks.
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.
-- **Residual (overwrite):** `attest` is open to anyone and the last call wins: it writes
-  `settled[creator, layerId, batchIndex]` unconditionally. A validly signed anchor for a root that
-  the chain later rejected, at a reused batch index, can overwrite an honest stored root. Live
-  evidence, read-only: `BERGWACHT_DIR=$(mktemp -d) BERGWACHT_ROLLUP=bergwacht-1 node bin/bergwacht.mjs check-settlement bergwacht-1 0`
-  replays the real anchor into the already-filled slot and the deployed contract accepts it
-  (`✓ accepted: the contract takes the real anchor (ML-DSA-87 via pqcVerify)`), so there is no
-  `AlreadyAttested` on chain. `test/settle.test.mjs` adds a source guard (the .sol text and the
-  compiled ABI have no such guard); it is not proof of on-chain behaviour. Fix: an `AlreadyAttested`
-  revert when the slot is already filled. That changes the contract, so it needs a redeploy; not
-  done, nothing was deployed for this.
+- **Overwrite (#265, fixed in the source, not yet on Diana):** `attest` used to write
+  `settled[creator, layerId, batchIndex]` unconditionally, so a validly signed anchor for a root
+  the chain later rejected, at a reused batch index, could overwrite an honest stored root (the
+  deployed contract still behaves so: `check-settlement bergwacht-1 0` replays the real anchor into
+  the filled slot and it is accepted). The source now keys a record by `(creator, layerId,
+  batchIndex, stateRoot)` (`key` takes the root; `proveBalance` takes the root it trusts), so two
+  signed roots at one index are two records and neither replaces nor blocks the other. No
+  first-come reservation: a squatter cannot lock the slot. A record means only "the creator signed
+  this root"; the contract still has no finality input, so a record for a rejected root exists and
+  must be ignored by whoever reads it.
+- **Finality is read from Diana, not from the contract:** `bergwacht verify` and the web verifier
+  show a receipt's anchor as final (row `anchorFinal`) only when its root equals the root of the
+  chain's finalized batch (`anchorFinality`, src/settle.mjs). A different root at that index is
+  `root-mismatch` (not valid); the same root with the window open or the batch rejected is
+  `not-final`; a failed or empty read is `unavailable` (NOT CHECKED, never final). Tests:
+  `test/settle.test.mjs`, `test/web-verify.test.mjs`. The contract tests are source and compiled-ABI
+  guards (no EVM offline), not proof of on-chain behaviour.
+- **Pending a human:** the Diana redeploy. The artifact in `contracts/out/` is recompiled
+  (`node scripts/compile.mjs`), but the contract at the address in `evidence/ONCHAIN.md` is the old
+  one (last-write-wins, old `key`/`proveBalance` signatures) and `bytecode-pin` will report drift
+  until it is redeployed. Nothing was deployed for this change.
 
 ### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
 

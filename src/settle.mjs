@@ -47,10 +47,37 @@ export async function checkSettlement({ client, address, abi, args, from }) {
   const forged = [...args]; forged[3] = flipBit(args[3]);
   try { await sim(forged); out.forgedReverted = false; } catch (e) { out.forgedReverted = true; out.forgedError = errName(e); }
   out.forgedRevertedAsExpected = out.forgedReverted && out.forgedError === "BadAnchorSignature";
-  const k = await client.readContract({ address, abi, functionName: "key", args: [args[0], args[1], args[2]] });
+  const k = await client.readContract({ address, abi, functionName: "key", args: [args[0], args[1], args[2], args[3]] });
   const s = await client.readContract({ address, abi, functionName: "settled", args: [k] });
   out.storedRoot = Array.isArray(s) ? s[0] : s.stateRoot;
   out.stored = out.storedRoot !== ZERO32;
   out.storedMatches = out.stored && out.storedRoot.toLowerCase() === args[3].toLowerCase();
   return out;
+}
+
+// ---- #265: an anchor is "final" only against the canonical finalized Diana batch ----
+const bare = (h) => String(h ?? "").replace(/^0x/i, "").toLowerCase();
+
+/**
+ * Compare a settlement receipt's signed root with the chain's own record of that batch.
+ * `rest` needs getBatch(rollupId, batchIndex) (the RDK RestClient). Never throws.
+ * state: "final" (root equals the finalized batch's), "root-mismatch" (the chain has another root at
+ * that index: a signed anchor is not a canonical one), "not-final" (same root, window open or
+ * rejected), "unavailable" (the read failed or answered nothing usable: nothing is decided).
+ */
+export async function anchorFinality(receipt, rest) {
+  let batch;
+  try {
+    batch = await rest.getBatch(receipt.rollupId, receipt.batchIndex);
+  } catch (err) {
+    const notFound = err?.status === 404 || /not found|404/i.test(String(err?.message ?? ""));
+    return { state: "unavailable", error: String(err?.message ?? err), ...(notFound ? { notFound: true } : {}) };
+  }
+  if (!batch) return { state: "unavailable", error: `no batch ${receipt.batchIndex} returned`, notFound: true };
+  if (Number(batch.batchIndex) !== Number(receipt.batchIndex)) return { state: "unavailable", error: `chain returned batch ${batch.batchIndex} for ${receipt.batchIndex}` };
+  const chainRoot = bare(batch.stateRoot ?? batch.state_root);
+  if (!chainRoot) return { state: "unavailable", error: "the chain's batch record carries no state root" };
+  if (chainRoot !== bare(receipt.stateRoot)) return { state: "root-mismatch", chainRoot, receiptRoot: bare(receipt.stateRoot), status: batch.status };
+  if (isRejected(batch.status ?? "") || !isFinal(batch.status ?? "")) return { state: "not-final", status: batch.status, chainRoot };
+  return { state: "final", chainRoot };
 }

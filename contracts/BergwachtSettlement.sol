@@ -22,7 +22,7 @@ interface IQorePQC {
 /// 2. `verifyAccount` opens one L2 account (balance, nonce) against a stored root with a
 ///    qledger-v1 sparse Merkle witness (SHA-256, depth 256), the same tree the chain re-executes
 ///    in fraud proofs.
-/// 3. `proveBalance` combines both: "this L2 account held at least X in a batch the rollup's
+/// 3. `proveBalance` combines both: "this L2 account held at least X in a batch root the rollup's
 ///    operator signed post-quantum" — usable by escrows, credit lines, proof of reserves.
 contract BergwachtSettlement {
     IQorePQC internal constant PQC_VERIFY = IQorePQC(0x0000000000000000000000000000000000000a01);
@@ -39,7 +39,10 @@ contract BergwachtSettlement {
         uint64 attestedAt;
     }
 
-    /// keccak256(creator, layerId, batchIndex) => settled batch
+    /// keccak256(creator, layerId, batchIndex, stateRoot) => attested record. The root is part of the
+    /// key (#265): two validly signed anchors for one batch index (Diana can reuse an index after a
+    /// rejection) get two records and cannot overwrite each other. A record proves only that the
+    /// creator signed that root; it says nothing about finality (see THREAT_MODEL T16).
     mapping(bytes32 => Settled) public settled;
 
     event Attested(address indexed creator, string layerId, uint64 indexed batchIndex, bytes32 stateRoot);
@@ -56,8 +59,8 @@ contract BergwachtSettlement {
         chainId = chainId_;
     }
 
-    function key(address creator, string memory layerId, uint64 batchIndex) public pure returns (bytes32) {
-        return keccak256(abi.encode(creator, layerId, batchIndex));
+    function key(address creator, string memory layerId, uint64 batchIndex, bytes32 stateRoot) public pure returns (bytes32) {
+        return keccak256(abi.encode(creator, layerId, batchIndex, stateRoot));
     }
 
     /// The exact bytes the rollup's creator signs for a batch anchor (v2).
@@ -93,7 +96,7 @@ contract BergwachtSettlement {
         if (!proven) revert PossessionNotProven();
         bytes memory message = anchorMessage(layerId, batchIndex, stateRoot, validatorSetHash, txCount);
         if (!PQC_VERIFY.pqcVerify(pubkey, signature, message)) revert BadAnchorSignature();
-        settled[key(creator, layerId, batchIndex)] = Settled(stateRoot, txCount, uint64(block.number));
+        settled[key(creator, layerId, batchIndex, stateRoot)] = Settled(stateRoot, txCount, uint64(block.number));
         emit Attested(creator, layerId, batchIndex, stateRoot);
     }
 
@@ -143,6 +146,7 @@ contract BergwachtSettlement {
         address creator,
         string calldata layerId,
         uint64 batchIndex,
+        bytes32 stateRoot,
         bytes32 id,
         uint64 balance,
         uint64 nonce,
@@ -150,7 +154,8 @@ contract BergwachtSettlement {
         bytes32[] calldata siblings,
         uint64 atLeast
     ) external returns (bool) {
-        Settled memory s = settled[key(creator, layerId, batchIndex)];
+        // The caller names the root it trusts (e.g. the finalized Diana batch's); only that record counts.
+        Settled memory s = settled[key(creator, layerId, batchIndex, stateRoot)];
         if (s.stateRoot == bytes32(0)) revert NotSettled();
         if (accountRoot(id, balance, nonce, bitmap, siblings) != s.stateRoot) revert BadWitness();
         if (balance < atLeast) revert BelowThreshold();
