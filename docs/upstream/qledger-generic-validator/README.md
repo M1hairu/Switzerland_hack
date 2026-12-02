@@ -1,6 +1,6 @@
 # Draft for qorechain/qorechain-rdk: qledger-v1 vs the generic transition-root validator
 
-Status: DRAFT, NOT SUBMITTED. Nothing here was posted to github.com/qorechain/*. Publishing is a human decision (#294).
+Status: published on 2 Dec 2026 as https://github.com/qorechain/qorechain-rdk/issues/6 (human decision, #294). The text below is the draft it was written from; no PR has been sent.
 
 ## Finding
 

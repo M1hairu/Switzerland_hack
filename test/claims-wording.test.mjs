@@ -121,3 +121,10 @@ test("no other team is named anywhere: the challengers are watchtowers not run b
     assert.doesNotMatch(read(f), /wicketgate|timix648/i, f);
   }
 });
+
+test("the RDK finding is linked as published upstream, and the draft no longer says it was not submitted (#294)", () => {
+  assert.match(read("README.md"), /github\.com\/qorechain\/qorechain-rdk\/issues\/6/);
+  const draft = read("docs/upstream/qledger-generic-validator/README.md");
+  assert.doesNotMatch(draft, /NOT SUBMITTED/);
+  assert.match(draft, /qorechain-rdk\/issues\/6/);
+});
