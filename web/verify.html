@@ -101,7 +101,6 @@
   td.st { width: 132px; font: 600 16px/1 var(--text); letter-spacing: 0; text-transform: lowercase; white-space: nowrap; }
   td .key { display: block; font: 400 11.5px/1.6 var(--mono); color: var(--silver-dim); }
   td .what { font-size: 15.5px; color: var(--parchment-dim); }
-  #checks tr:first-child td { border-top: 1px solid var(--hair); }
   .reads td { font: 400 12px/1.4 var(--mono); padding: 6px 12px 6px 0; color: var(--parchment-dim); }
   .reads td.path { word-break: break-all; color: var(--silver); }
   .reads td.bad { color: var(--coral); }
@@ -142,7 +141,6 @@
   .checklist .ci { width: 32px; height: 32px; fill: none; stroke-width: 4; stroke-linecap: square; }
   .checklist li.valid .ci { stroke: var(--ok); } .checklist li.bad .ci { stroke: var(--coral); } .checklist li.skip .ci { stroke: var(--silver-dim); }
   .checklist .what { display: block; font-size: 18px; line-height: 1.35; color: var(--parchment); }
-  .checklist li.bad .what { color: var(--parchment); }
   .checklist .key { display: block; margin-top: 4px; font: 400 12.5px/1.4 var(--mono); color: var(--silver); }
   .checklist .val { font: 400 14px/1.3 var(--mono); color: var(--parchment-dim); text-align: right; white-space: nowrap; }
   .checklist .stw { display: block; font: 600 14px/1.3 var(--text); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
@@ -386,13 +384,13 @@ const pre = (v, n = 12) => (v ? `${String(v).slice(0, n)}…` : "");
 function checkValue(key, f, r) {
   const k = kindOf(f);
   const v = k === "ticket" ? {
-    postOnChainMatches: pre(f.postSha256), keyMatchesCommitment: pre(f.contentKey), decrypts: "AES-256-GCM",
+    postOnChainMatches: pre(f.postSha256), keyMatchesCommitment: pre(f.contentKey),
     boundToNextTx: pre(f.l2Tx), sameWallet: pre(f.issuer, 14), amountAndPayee: r.body ? qor(r.body.amount) : "",
   } : k === "receipt" ? {
     rollupLayerBinding: f.rollupId, batchStateRoot: pre(f.batchStateRoot ?? f.stateRoot), anchorOnChain: f.mainChainHeight != null ? `height ${f.mainChainHeight}` : "",
-    creatorAuthority: pre(f.creator, 14), chainBinding: f.chainId, pqcSignature: "ML-DSA-87", anchorFinal: f.batchIndex != null ? `batch ${f.batchIndex}` : "",
+    creatorAuthority: pre(f.creator, 14), chainBinding: f.chainId, anchorFinal: f.batchIndex != null ? `batch ${f.batchIndex}` : "",
   } : {};
-  return v[key] ?? "";
+  return v[key] ? `file claims ${v[key]}` : ""; // what the file states, not what the chain returned
 }
 
 function showResult(r) {
@@ -405,14 +403,18 @@ function showResult(r) {
       { opacity: 1, transform: "translateY(0)" },
     ], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
-  const state = r.valid ? (cls === "skip" ? "skip" : "valid") : cls === "skip" ? "skip" : "bad";
+  const full = r.valid && (!r.headline || r.headline === "VALID"); // same rule as the headline above (#265)
+  const state = full ? "valid" : r.valid || cls === "skip" ? "skip" : "bad";
   $("card").dataset.state = state;
   $("ico").innerHTML = ICON[state] ?? "";
   const failed = r.rows.filter((x) => x.status === "not-valid");
   const total = r.rows.length;
   const first = failed[0];
-  $("summary").textContent = r.valid ? `All ${r.rows.filter((x) => x.status === "valid").length} of ${total} checks passed against QoreChain.`
-    : first ? `${failed.length} of ${total} ${failed.length === 1 ? "check" : "checks"} failed: ${first.label}.` : (r.reason ?? r.error ?? "");
+  const passed = r.rows.filter((x) => x.status === "valid").length, unchecked = r.rows.filter((x) => x.status === "not-checked").length;
+  $("summary").textContent = passed === total && full ? `All ${total} of ${total} checks passed against QoreChain.`
+    : first ? `${passed} of ${total} passed, ${failed.length} failed: ${first.label}.`
+    : !r.valid && (r.reason ?? r.error) ? (r.reason ?? r.error)
+    : `${passed} of ${total} passed${unchecked ? `, ${unchecked} not checked` : ""}${r.headline ? `: ${r.headline}` : ""}.`;
   $("title").textContent = `${{ receipt: "settlement receipt", ticket: "disclosure ticket", bundle: "batch proof bundle" }[r.kind]} · ${r.title}${flip ? ` · one bit of ${flip.field} flipped (${flip.before} → ${flip.after})` : ""}`;
   $("checks").innerHTML = r.rows.map((row, i) => {
     const c = STATUS[row.status][1];
