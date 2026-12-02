@@ -108,3 +108,18 @@ test("after rotation only the new key can name the next one", () => {
   assert.equal(bytesToHex(again.publicKey), bytesToHex(third.publicKey));
   assert.equal(again.rotationHeight, 11);
 });
+
+test("a new key that is not a 1312-byte ML-DSA-44 public key is refused (review FIX)", () => {
+  const short = randomBytes(32);
+  assert.throws(() => sign({ newPublicKey: short, height: 10 }), /public key/);
+  const next = qledgerKeypairFromSeed(randomBytes(32));
+  const good = sign({ newPublicKey: next.publicKey, height: 10 });
+  const forged = { ...good, newPublicKeyHex: bytesToHex(short) };
+  forged.signature = ml_dsa44.sign(
+    rotationMessage({ chainId, rollupId, accountId, newPublicKeyHex: forged.newPublicKeyHex, height: 10 }),
+    old.secretKey,
+  );
+  assert.throws(() => apply(account(), forged), /public key/);
+  assert.throws(() => apply(account(), { ...good, newPublicKeyHex: "" }), /public key/);
+  assert.throws(() => apply(account(), { ...good, newPublicKeyHex: bytesToHex(next.publicKey).slice(1) }), /public key/);
+});
