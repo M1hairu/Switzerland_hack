@@ -27,7 +27,7 @@ import { wallet } from "../src/wallet.mjs";
 import { Replayer, isFinal, isRejected, batchKey, allBatches } from "../src/watchtower.mjs";
 import { encodeLink, replayDetailed, isLinkPost } from "../src/replay.mjs";
 import { makeTicket, checkTicket } from "../src/disclose.mjs";
-import { classifyCheck, statusExit, statusWord } from "../src/check-status.mjs";
+import { classifyCheck, statusExit, statusWord, trackTransport } from "../src/check-status.mjs";
 const statusColor = (st) => (st === "valid" ? c.g : st === "invalid" ? c.r : c.y);
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
@@ -598,11 +598,11 @@ const cmds = {
     if (!file) throw new Error("usage: bergwacht verify <receipt.json>");
     const { readFileSync } = await import("node:fs");
     const r = JSON.parse(readFileSync(file, "utf8"));
-    let v, error;
-    try { v = await verifySettlementReceipt(r, { client: rdk }); } catch (e) { error = e; }
-    const st = classifyCheck({ ...v, error });
+    const { value: v, error, transportFailed } = await trackTransport(() => verifySettlementReceipt(r, { client: rdk }));
+    const st = classifyCheck({ valid: v?.valid, transportFailed });
     console.log(`${path.basename(file)}: ${statusColor(st)(statusWord(st))}`);
-    if (st === "unreachable") console.log(`  the chain could not be reached (${error?.message ?? v?.reason}); nothing was checked`);
+    if (st === "unreachable") console.log("  the chain could not be reached; nothing was checked");
+    else if (!v) console.log(`  ${c.r("✗")} ${error.message}`);
     else for (const [k, ok] of Object.entries(v.checks)) console.log(`  ${ok ? c.g("✓") : c.r("✗")} ${k}`);
     process.exitCode = statusExit(st);
   },
@@ -678,20 +678,17 @@ const cmds = {
     if (!file) throw new Error("usage: bergwacht check-ticket <ticket.json>");
     const { readFileSync } = await import("node:fs");
     const t = JSON.parse(readFileSync(file, "utf8"));
-    let r;
-    try {
+    const { value: r, error, transportFailed } = await trackTransport(async () => {
       const [sealedEntry, nextEntry] = await entriesBetween(t.rollupId, t.seq - 1, t.seq + 1);
-      r = checkTicket(t, sealedEntry, nextEntry);
-    } catch (error) {
-      const st = classifyCheck({ error });
-      if (st !== "unreachable") throw error;
-      console.log(c.b(`ticket for ${t.rollupId} post #${t.seq}: ${statusColor(st)(statusWord(st))}`));
-      console.log(`  the chain could not be reached (${error.message}); nothing was checked`);
+      return checkTicket(t, sealedEntry, nextEntry);
+    });
+    const st = classifyCheck({ valid: r?.valid, transportFailed });
+    console.log(c.b(`ticket for ${t.rollupId} post #${t.seq}: ${statusColor(st)(statusWord(st))}`));
+    if (!r) {
+      console.log(st === "unreachable" ? "  the chain could not be reached; nothing was checked" : `  ${c.r("✗")} ${error.message}`);
       process.exitCode = statusExit(st);
       return;
     }
-    const st = classifyCheck(r);
-    console.log(c.b(`ticket for ${t.rollupId} post #${t.seq}: ${statusColor(st)(statusWord(st))}`));
     for (const [k, ok] of Object.entries(r.checks)) console.log(`  ${ok ? c.g("✓") : c.r("✗")} ${k}`);
     if (r.body) {
       console.log(c.b("  disclosed:") + ` ${r.body.ref || "no ref"} · ${r.body.payer} → ${r.body.payee} · ${qor(r.body.amount)} (${r.body.kind})`);

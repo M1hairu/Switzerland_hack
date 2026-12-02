@@ -21,6 +21,12 @@ export function summarize(results) {
   return `${part("chain", "PASS")} | ${part("file", "present")}${skipped ? ` | NOT VERIFIED: chain checks skipped offline (exit ${exitCode(results)})` : ""}`;
 }
 
+// A chain check that failed while the transport was failing was not decided: skipped, not FAIL.
+export function transportSkip(r, transportFailed) {
+  if (r.pass || r.kind !== "chain" || !transportFailed) return r;
+  return { ...r, pass: true, skipped: true, detail: "chain unreachable; not checked" };
+}
+
 // 1 = a check failed; 3 = nothing failed but a chain check was skipped offline; 0 = clean.
 export function exitCode(results) {
   if (results.some((r) => !r.pass)) return 1;

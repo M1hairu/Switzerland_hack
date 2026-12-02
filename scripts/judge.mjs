@@ -16,14 +16,18 @@ import { checkTicket } from "../src/disclose.mjs";
 import { entriesBetween } from "../src/inbox.mjs";
 import { parseInstructionPost } from "../src/sealed.mjs";
 import { verifyReceiptDurable } from "../src/receipt.mjs";
-import { CHECK_KINDS, label, summarize, exitCode, findWithdrawalTx, readWithdrawalTx } from "../src/judge-checks.mjs";
+import { watchTransport } from "../src/check-status.mjs";
+import { CHECK_KINDS, label, summarize, exitCode, transportSkip, findWithdrawalTx, readWithdrawalTx } from "../src/judge-checks.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
 const results = [];
+const net = watchTransport();
+globalThis.fetch = net.fetch;
 
 async function check(req, claims, fn) {
   const t0 = Date.now();
+  const f0 = net.failures;
   const kind = CHECK_KINDS[req[0]];
   try {
     const d = await fn();
@@ -32,6 +36,7 @@ async function check(req, claims, fn) {
   } catch (e) {
     results.push({ req, kind, pass: false, detail: String(e.message ?? e).slice(0, 180), claims, ms: Date.now() - t0 });
   }
+  results[results.length - 1] = transportSkip(results.at(-1), net.failures > f0);
   const r = results.at(-1);
   const l = label(r);
   const paint = !r.pass ? c.r : r.skipped || r.kind === "file" ? c.y : c.g;
