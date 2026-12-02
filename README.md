@@ -266,6 +266,9 @@ bw qday                                    # a stolen secp256k1 key moves nothin
 
 bw board                                   # re-execute every based rollup on the testnet (read-only; the committed
                                            #   evidence/network-board.json lists other teams' rollups as net-NN)
+bw board --coverage --jobs 8               # dated count of independently replayed batches, no post cap (read-only, no key):
+                                           #   reproduced = inbox range hash AND state root match; see evidence/net-coverage.json
+bw board --only bergwacht-1 --batch 3      # reproduce one batch of that count (any rollup id, or sha256(id) for a net-NN row)
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 
