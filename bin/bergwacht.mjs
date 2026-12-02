@@ -33,7 +33,7 @@ const statusColor = (st) => (st === "valid" ? c.g : st === "invalid" ? c.r : c.y
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, rfCompact, matchesInvoice, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
-import { createStreamObserver } from "../src/stream-observer.mjs";
+import { createStreamObserver, pickCheckpoint } from "../src/stream-observer.mjs";
 import { postsFromTx, depositsFromTx } from "../src/inbox-read.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 import { compareBoard, formatCompare, boardRoot, boardStatus, scanBoardRows } from "../src/board-compare.mjs";
@@ -1152,17 +1152,17 @@ const cmds = {
       if (!stream) {
         const tip = rp.tip;
         if (!tip) return; // nothing verified yet: the canonical sync seeds us
-        const good = (rp.batches ?? []).filter((b) => !isRejected(b.status) && rp.verdicts.get(batchKey(b))?.valid);
-        const last = good[good.length - 1];
-        stream = createStreamObserver({ rest, chainId: CHAIN, rollupId: id, checkpoint: {
-          batchIndex: last ? last.batchIndex : -1, height: last ? last.submittedAt : 0, inboxEnd: tip.inboxEnd, ledger: tip.ledger.clone(), links: new Map(tip.links) } });
-      }
-      const since = stream.checkpoint.height ? ` AND tx.height>=${Math.max(1, stream.checkpoint.height - 1)}` : "";
-      for (const q of ["rdk_data_posted", "rdk_rollup_deposit"]) {
-        for (const t of await rest.searchTxs(`${q}.rollup_id='${id}'${since}`, { pageLimit: 100, maxPages: 5 })) stream.ingest((q === "rdk_data_posted" ? postsFromTx : depositsFromTx)(t, id));
+        const cp = pickCheckpoint({ batches: rp.batches, verdicts: rp.verdicts, tip, final: rp.final, keyOf: batchKey, isRejected });
+        stream = createStreamObserver({ rest, chainId: CHAIN, rollupId: id, checkpoint: { ...cp, ledger: tip.ledger.clone(), links: new Map(tip.links) } });
       }
       const t0 = Date.now();
-      const r = await stream.onBatchEvent(ev);
+      let searches = 0;
+      const since = stream.checkpoint.height ? ` AND tx.height>=${Math.max(1, stream.checkpoint.height - 1)}` : "";
+      for (const q of ["rdk_data_posted", "rdk_rollup_deposit"]) {
+        searches++;
+        for (const t of await rest.searchTxs(`${q}.rollup_id='${id}'${since}`, { pageLimit: 100, maxPages: 5 })) stream.ingest((q === "rdk_data_posted" ? postsFromTx : depositsFromTx)(t, id));
+      }
+      const r = await stream.onBatchEvent(ev, { priorCalls: searches });
       const note = `${Date.now() - t0} ms, ${r.rpcCalls} RPC calls`;
       if (r.kind === "match") console.log(c.d(`  stream: batch ${ev.batchIndex} state and withdrawals roots match (${note})`));
       else if (r.kind === "mismatch") console.log(c.r(`  stream: batch ${ev.batchIndex} ${[!r.stateOk && "state root", !r.withdrawalsOk && "withdrawals root"].filter(Boolean).join(" and ")} mismatch`) + c.d(` (${note}); canonical replay confirms next`));
@@ -1177,7 +1177,7 @@ const cmds = {
       subscribeBatches(wsUrl, id, (ev) => {
         if (challenger) eventAt.set(`${ev.batchIndex}@${ev.height}`, Date.now());
         console.log(c.d(`  event: batch ${ev.batchIndex} submitted in block ${ev.height} (${short(ev.txHash)})`));
-        if (observe) streamCheck(ev).catch((e) => console.log(c.d(`  (stream check error: ${e.message.slice(0, 120)})`)));
+        if (observe) streamCheck(ev).catch((e) => console.log(c.d(`  (stream check error: ${String(e?.message ?? e).slice(0, 120)})`)));
         runSync();
       }, { onState: (st) => console.log(c.d(`  events: ${st} (${wsUrl})`)) });
     }

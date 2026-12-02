@@ -13,6 +13,18 @@ import { checkedRange } from "./inbox-read.mjs";
 import { replayDetailed } from "./replay.mjs";
 
 /**
+ * Where the stream starts: the last batch this sync found valid; else the saved final checkpoint
+ * (a restart with nothing new to judge); else genesis. `inboxEnd` always belongs to the same state.
+ */
+export function pickCheckpoint({ batches = [], verdicts, tip, final = {}, keyOf, isRejected }) {
+  const good = batches.filter((b) => !isRejected(b.status) && verdicts.get(keyOf(b))?.valid);
+  const last = good[good.length - 1];
+  if (last) return { batchIndex: last.batchIndex, height: last.submittedAt, inboxEnd: tip.inboxEnd };
+  if (final.batchIndex !== undefined) return { batchIndex: final.batchIndex, height: final.lastSubmittedAt, inboxEnd: final.inboxEnd };
+  return { batchIndex: -1, height: 0, inboxEnd: tip.inboxEnd };
+}
+
+/**
  * @param {{ rest: object, chainId: string, rollupId: string,
  *   checkpoint: { batchIndex: number, height: number, inboxEnd: number, ledger: object, links: Map<string,string> } }} o
  *   checkpoint: the state after the last batch a canonical (or already stream-verified) replay accepted;
@@ -34,7 +46,7 @@ export function createStreamObserver({ rest, chainId, rollupId, checkpoint }) {
       for (const e of entries) {
         if (e.seq <= o.checkpoint.inboxEnd) continue; // already consumed by a verified batch
         const have = o.bySeq.get(e.seq);
-        if (have) o.dirty = same(have, e) ? `duplicate entry ${e.seq}` : `conflicting entry ${e.seq}`;
+        if (have) { if (!same(have, e)) o.dirty = `conflicting entry ${e.seq}`; } // an identical repeat is harmless
         else o.bySeq.set(e.seq, e);
       }
     },
@@ -44,8 +56,8 @@ export function createStreamObserver({ rest, chainId, rollupId, checkpoint }) {
       o.checkpoint = cp; o.bySeq = new Map(); o.dirty = null; o.seen = new Set();
     },
 
-    async onBatchEvent(ev) {
-      calls = 0;
+    async onBatchEvent(ev, { priorCalls = 0 } = {}) {
+      calls = priorCalls;
       const out = (r) => ({ ...r, rpcCalls: calls });
       const cp = o.checkpoint;
       const key = `${ev.batchIndex}@${ev.height}`;

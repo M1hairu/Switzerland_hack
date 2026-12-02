@@ -98,9 +98,9 @@ test("a reused batch index (chain batch has another submittedAt than the event) 
   assert.equal(r.kind, "fallback"); assert.match(r.reason, /reused|height/);
 });
 
-test("duplicate or conflicting entries mark the stream dirty: fallback until reseeded", async () => {
+test("conflicting entries mark the stream dirty: fallback until reseeded", async () => {
   const w = world(); const o = mk(w);
-  o.ingest(w.posts.slice(0, 3)); o.ingest([w.posts[1]]);
+  o.ingest(w.posts.slice(0, 3)); o.ingest([{ ...w.posts[1], payload: encodeQledgerDeposit(new Uint8Array(32).fill(8), 1n) }]);
   assert.equal((await o.onBatchEvent(ev(0, 200))).kind, "fallback");
   o.reseed({ batchIndex: -1, height: 0, inboxEnd: 0, ledger: new QledgerLedger(), links: new Map() });
   o.ingest(w.posts.slice(0, 3));
