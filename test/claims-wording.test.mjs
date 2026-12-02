@@ -44,10 +44,11 @@ test("SUBMISSION opens with the pitch and states the network board snapshot it q
   const fraud = rows.reduce((s, r) => s + r.fraud, 0);
   const firstSection = sub.split(/^## /m)[1] ?? "";
   assert.match(firstSection, /^Pitch/, "the first section is the pitch");
-  assert.ok(sub.includes(String(board.height)), `board height ${board.height} quoted`);
-  assert.ok(sub.includes(board.at.slice(0, 16).replace("T", " ")), `board time ${board.at} quoted`);
-  assert.ok(sub.includes(`${board.rows.length} rollups`), `${board.rows.length} rollups listed`);
-  assert.ok(sub.includes(`${withBatches} with batches`), `${withBatches} rollups with batches`);
-  assert.ok(sub.includes(`${verified} batches`), `${verified} batches re-executed`);
-  assert.ok(sub.includes(`${fraud} fraud`), `${fraud} fraud found`);
+  const flat = sub.replace(/\s+/g, " "); // markdown wraps lines anywhere
+  assert.ok(flat.includes(String(board.height)), `board height ${board.height} quoted`);
+  assert.ok(flat.includes(board.at.slice(0, 16).replace("T", " ")), `board time ${board.at} quoted`);
+  assert.ok(flat.includes(`${board.rows.length} rollups`), `${board.rows.length} rollups listed`);
+  assert.ok(flat.includes(`${withBatches} with batches`), `${withBatches} rollups with batches`);
+  assert.ok(flat.includes(`${verified} batches`), `${verified} batches re-executed`);
+  assert.ok(flat.includes(`${fraud} fraud`), `${fraud} fraud found`);
 });

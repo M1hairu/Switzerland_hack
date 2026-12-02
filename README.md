@@ -1,6 +1,6 @@
 # Bergwacht
 
-**A post-quantum payment rollup on QoreChain: public settlement, sealed payment instructions, an always-on watchtower.**
+**A post-quantum payment rollup on QoreChain: public settlement, sealed payment instructions, and a watchtower that re-executes every batch. Anyone can run it without keys.**
 
 ![Bergwacht: a post-quantum payment rollup on QoreChain](media/cover.png)
 
@@ -11,12 +11,17 @@
 *Bergwacht* is Swiss German for mountain rescue: the people who watch the mountain so nobody falls
 off it unseen. Here the mountain is a rollup.
 
-**The live run on testnet `qorechain-diana`** (rollup `bergwacht-1`):
+**The live run on testnet `qorechain-diana`** (rollup `bergwacht-1`). We lied to the chain four times on
+purpose. Each line says what it shows and what it does not:
 
-- **Wrong roots caught.** We published three deliberate wrong state roots. Three different independent watchtowers (challengers `qor1ua2d…`, `qor1raty…`, `qor1v5np…`) got them rejected 1–2 blocks after submission, and the operator bond was slashed 1,000 QOR each time. Our own replay agreed each time; our challenge for batch 5 was ready but not needed ([`evidence/ONCHAIN.md`](evidence/ONCHAIN.md), rows 20:17, 20:57, 21:44).
-- **Our watchtower's own challenge, upheld.** Racing outside watchtowers is a lottery, so for batch 8 the wrong root and our fraud proof went in **one transaction**: the operator granted the watchtower `MsgSubmitBatch` only (authz, 2 h, revoked right after), and the watchtower alone signed `[MsgExec{batch 8 with one bit of the state root flipped}, MsgChallengeBatch]`. The chain re-executed the batch inside that tx and emitted `rdk_fraud_upheld` with `challenger` = our watchtower: 1,000 QOR of operator bond slashed, 500 QOR to us, 500 burned. Then the honest batch 8 went in, anchored with ML-DSA-87. Tx [`4BEAC716…`](https://explore.qore.network/qorechain-diana/tx/4BEAC716B8C3DAF3C589EBBC52A4D582670DCC1B7655C89391706ADDE717E7DE), [`evidence/atomic-drill-bergwacht-1-batch8.json`](evidence/atomic-drill-bergwacht-1-batch8.json), rerun with `node scripts/atomic-drill.mjs` (simulate only without `--send`). It is a drill: the lie is ours.
-- **Batching without the operator.** The watchtower account submitted batch 3 by hand and batches 4, 6 and 7 from its own replay (unanchored: it is not the rollup creator, THREAT_MODEL T18; [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md) rows 21:38, 21:40, 22:03, 22:19). All four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415, 11114050). Check them yourself with `curl https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/3` (and /4, /6, /7).
-- **A stolen secp256k1 key moved nothing.** The Q-Day drill rows in `evidence/ONCHAIN.md` (19:43, 20:09): the transfer was refused and the balance untouched; the inbox post as Ana was refused on `setoff-1`.
+- **Detection: our replay agreed with the challengers 3 of 3 times.** We published three deliberate wrong state roots (batches 1, 2 and 5). Three different watchtowers not run by us (challengers `qor1ua2d…`, `qor1raty…`, `qor1v5np…`) got them rejected 1–2 blocks after submission, and the operator bond was slashed 1,000 QOR each time. Our own replay reached the same verdict each time; our challenge for batch 5 was ready but not needed ([`evidence/ONCHAIN.md`](evidence/ONCHAIN.md), rows 20:17, 20:57, 21:44). It shows our replay finds what others find, not that we win the race.
+- **Proof: our own fraud proof upheld by the chain, once, in a drill we set up.** Racing outside watchtowers is a lottery, so for batch 8 the wrong root and our fraud proof went in **one transaction**: the operator granted the watchtower `MsgSubmitBatch` only (authz, 2 h, revoked right after), and the watchtower alone signed `[MsgExec{batch 8 with one bit of the state root flipped}, MsgChallengeBatch]`. The chain re-executed the batch inside that tx and emitted `rdk_fraud_upheld` with `challenger` = our watchtower: 1,000 QOR of operator bond slashed, 500 QOR to us, 500 burned. Then the honest batch 8 went in, anchored with ML-DSA-87. Tx [`4BEAC716…`](https://explore.qore.network/qorechain-diana/tx/4BEAC716B8C3DAF3C589EBBC52A4D582670DCC1B7655C89391706ADDE717E7DE), [`evidence/atomic-drill-bergwacht-1-batch8.json`](evidence/atomic-drill-bergwacht-1-batch8.json), rerun with `node scripts/atomic-drill.mjs` (simulate only without `--send`). The lie is ours, and authz is how we made sure nobody else could land in between.
+- **Liveness: the watchtower batched when the operator did not.** The watchtower account submitted batch 3 by hand, then, with the operator idle, batches 4, 6 and 7 on its own from its replay (unanchored: it is not the rollup creator, THREAT_MODEL T18; [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md) rows 21:38, 21:40, 22:03, 22:19). All four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415, 11114050). Check them yourself with `curl https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/3` (and /4, /6, /7).
+- **Every batch transaction is hybrid-signed.** All 13 transactions that submitted a batch to `bergwacht-1` (the four wrong roots, the honest ones and the watchtower's) carry a `PQCHybridSignature` extension: ML-DSA-87 next to secp256k1. Every Bergwacht account registers its ML-DSA-87 key before its first transaction, and the testnet runs `hybrid_signature_mode=required` (`curl https://api-testnet.qore.host/qorechain/pqc/v1/params`), which refuses a classical-only tx from such an account (THREAT_MODEL T12). "Unanchored" means a batch has no creator's multilayer anchor (so no settlement receipt yet), not that it is unsigned.
+- **A stolen secp256k1 key moved nothing.** Our stolen-key probe (`bw qday`; labelled `Q-Day drill` in `evidence/ONCHAIN.md`, rows 19:43 and 20:09): the transfer was refused and the balance untouched; the inbox post as Ana was refused on `setoff-1`.
+
+<!-- #230: change the next sentence (and "Where it runs" in docs/SUBMISSION.md) if the armed watcher moves to the VPS. -->
+**Where the watchtower runs (2 Dec 2026):** the armed watchtower, `bergwacht watch --subscribe --takeover 60` (it holds the watcher key, challenges and batches), runs on the operator's machine; the public server runs only the keyless replay behind the dashboard and the network board.
 
 Built for **Build Before Q-Day: The QoreChain Developer Fest**, category **Protocol Builders**.
 Testnet only (`qorechain-diana`).
@@ -40,9 +45,11 @@ npm run dashboard             # http://127.0.0.1:8787 : batches, verdicts, inbox
 
 What to expect:
 
-- `status`: batches 0…N of `bergwacht-1` (the rollup is live, so N and the amounts grow), each
+- `status`: batches 0…N of `bergwacht-1` (N = 8 on 2 Dec 2026), each
   `✓ re-executed` by your own replay from the inbox on QoreChain, the L2 balances, and a line
-  `solvency: escrow X ≥ liabilities X`.
+  `solvency: escrow X ≥ liabilities X`. The last activity in `evidence/ONCHAIN.md` is the honest
+  batch 8 at 2026-12-02 09:54 UTC; the inbox is open (based sequencing), so a later post and batch
+  would raise N and the amounts.
 - `verify`: the settlement receipt of batch 0 checked against the chain (anchor on chain, creator's
   ML-DSA-87 key read from the chain, signature, chain id). Change one hex digit of `stateRoot` in a
   copy of the file and it says NOT VALID.
@@ -57,8 +64,8 @@ What to expect:
   with one bit of the root flipped reverts `BadAnchorSignature`, and the root the contract stored
   equals the chain's. A batch still in its challenge window is refused.
 - [`evidence/ONCHAIN.md`](evidence/ONCHAIN.md): every transaction of the live run with explorer
-  links. The Q-Day drill row has no hash on purpose: the chain refused the classical-only
-  transaction, so there is no transaction to link.
+  links. The stolen-key probe rows (labelled `Q-Day drill` there) have no hash on purpose: the
+  chain refused the classical-only transaction, so there is no transaction to link.
 - The older ticket `evidence/ticket-setoff-1-3217.json` (shared rollup `setoff-1`, ~3,200 posts) also
   checks VALID but replays that rollup's history first: ~2.5 min.
 
@@ -100,7 +107,7 @@ It is re-execution, not a succinct proof.
 What the live run showed:
 
 - **Wrong roots die in one or two blocks.** We published three batches with a deliberately wrong
-  state root (`bergwacht cheat`). Three *different* independent watchtowers on the testnet proved
+  state root (`bergwacht cheat`). Three *different* watchtowers on the testnet, not run by us, proved
   them wrong one or two blocks later; the chain rejected each batch, rolled the inbox back and
   slashed our submitter bond (1,000 QOR each time). Our own watchtower re-executed every one and
   reached the same verdict with a fraud proof that checks locally. With `--subscribe` the event
@@ -195,7 +202,7 @@ that lifecycle and adds:
 | Inbox index that reads each post once and checks every range against the chain's accumulator (minutes → seconds on busy rollups) | `fetchQledgerEntries` re-downloads the whole inbox per call |
 | **Disclosure ticket**: open ONE payment for a regulator, verified against the chain, no key handed over | — |
 | **Crypto-agility drill**: rotate the auditor's ML-KEM key; watchtower flags payments sealed to the retired key | — |
-| **Q-Day drill**: a stolen secp256k1 key gets nothing (chain refuses classical-only txs) | — |
+| **Stolen-key probe** (`bw qday`): a stolen secp256k1 key gets nothing (chain refuses classical-only txs) | — |
 | Runs on our own rollup **or as an app layer on any based qledger-v1 rollup** (`bw use <id>`) | own rollup |
 | **Fast exit**: a liquidity provider pays at once against its own replay, signs an ML-DSA-87 receipt, collects after the window | wait one hour |
 | **EVM settlement check**: `BergwachtSettlement.sol` checks the anchor with `pqcVerify`, reads the creator key with `pqcKeyStatus`, then proves an L2 balance with a SHA-256 state witness | — |
