@@ -21,6 +21,11 @@ const ROOT_B = "22".repeat(32);
 const watcherA = qledgerKeypairFromSeed(new Uint8Array(32).fill(1));
 const watcherB = qledgerKeypairFromSeed(new Uint8Array(32).fill(2));
 const watcherC = qledgerKeypairFromSeed(new Uint8Array(32).fill(3));
+const ctx = {
+  rollupId: "bergwacht-1",
+  batchIndex: 4,
+  trustedKeys: [watcherA, watcherB, watcherC].map((k) => bytesToHex(k.publicKey)),
+};
 
 function payload(over = {}) {
   return {
@@ -68,7 +73,7 @@ test("two valid verdicts with different state roots hold", () => {
     signed(payload({ stateRoot: ROOT_A }), watcherA),
     signed(payload({ stateRoot: ROOT_B }), watcherB),
   ];
-  assert.equal(quorum(split), "hold");
+  assert.equal(quorum(split, ctx), "hold");
 });
 
 test("two valid verdicts with the same state root agree", () => {
@@ -76,14 +81,14 @@ test("two valid verdicts with the same state root agree", () => {
     signed(payload({ stateRoot: ROOT_A, ok: true }), watcherA),
     signed(payload({ stateRoot: ROOT_A, ok: false }), watcherB),
   ];
-  assert.equal(quorum(same), "agree");
+  assert.equal(quorum(same, ctx), "agree");
 });
 
 test("one valid verdict agrees; none when no valid signature remains", () => {
-  assert.equal(quorum([signed(payload(), watcherA)]), "agree");
-  assert.equal(quorum([]), "none");
-  assert.equal(quorum([corrupt(signed(payload(), watcherA))]), "none");
-  assert.equal(quorum([signed(payload(), watcherA), { publicKey: "00", signature: "11" }]), "agree");
+  assert.equal(quorum([signed(payload(), watcherA)], ctx), "agree");
+  assert.equal(quorum([], ctx), "none");
+  assert.equal(quorum([corrupt(signed(payload(), watcherA))], ctx), "none");
+  assert.equal(quorum([signed(payload(), watcherA), { publicKey: "00", signature: "11" }], ctx), "agree");
 });
 
 test("an invalid signature is ignored and is not a disagreement", () => {
@@ -91,9 +96,9 @@ test("an invalid signature is ignored and is not a disagreement", () => {
   const forged = corrupt(signed(payload({ stateRoot: ROOT_B }), watcherB));
   const wrongKey = signed(payload({ stateRoot: ROOT_B }), watcherB);
   wrongKey.publicKey = bytesToHex(watcherC.publicKey);
-  assert.equal(quorum([honest, forged]), "agree");
-  assert.equal(quorum([honest, wrongKey]), "agree");
-  assert.equal(quorum([forged, wrongKey]), "none");
+  assert.equal(quorum([honest, forged], ctx), "agree");
+  assert.equal(quorum([honest, wrongKey], ctx), "agree");
+  assert.equal(quorum([forged, wrongKey], ctx), "none");
 });
 
 test("a signature over a different domain or an extra field is ignored", () => {
@@ -101,8 +106,8 @@ test("a signature over a different domain or an extra field is ignored", () => {
   const otherDomain = signed(payload({ stateRoot: ROOT_B }), watcherB, { domain: "bergwacht-verdict-v0" });
   const extraField = signed(payload({ stateRoot: ROOT_B }), watcherC);
   extraField.verdict = { ...extraField.verdict, note: "forged" };
-  assert.equal(quorum([honest, otherDomain, extraField]), "agree");
-  assert.equal(quorum([otherDomain, extraField]), "none");
+  assert.equal(quorum([honest, otherDomain, extraField], ctx), "agree");
+  assert.equal(quorum([otherDomain, extraField], ctx), "none");
 });
 
 test("a later valid root still splits the quorum", () => {
@@ -111,13 +116,32 @@ test("a later valid root still splits the quorum", () => {
     signed(payload({ stateRoot: ROOT_A }), watcherB),
     signed(payload({ stateRoot: ROOT_B }), watcherC),
   ];
-  assert.equal(quorum(rows), "hold");
+  assert.equal(quorum(rows, ctx), "hold");
 });
 
 test("the same root in a different hex case still agrees", () => {
   const root = "ab".repeat(32);
   const lower = signed(payload({ stateRoot: root }), watcherA);
   const upper = signed(payload({ stateRoot: root.toUpperCase() }), watcherB);
-  assert.equal(quorum([lower, upper]), "agree");
+  assert.equal(quorum([lower, upper], ctx), "agree");
   assert.notEqual(root, root.toUpperCase());
+});
+
+test("a verdict from an untrusted key with a different root does not hold (review FIX)", () => {
+  const stranger = qledgerKeypairFromSeed(new Uint8Array(32).fill(9));
+  const honest = signed(payload({ stateRoot: ROOT_A }), watcherA);
+  const selfSigned = signed(payload({ stateRoot: ROOT_B }), stranger);
+  assert.equal(quorum([honest, selfSigned], ctx), "agree");
+  assert.equal(quorum([selfSigned], ctx), "none");
+  const upper = { ...honest, publicKey: honest.publicKey.toUpperCase() };
+  assert.equal(quorum([upper], ctx), "agree", "the file key is compared lowercased");
+});
+
+test("a verdict for a different batch or rollup is ignored (review FIX)", () => {
+  const honest = signed(payload({ stateRoot: ROOT_A }), watcherA);
+  const otherBatch = signed(payload({ batchIndex: 5, stateRoot: ROOT_B }), watcherA);
+  const otherRollup = signed(payload({ rollupId: "bergwacht-2", stateRoot: ROOT_B }), watcherB);
+  assert.equal(quorum([honest, otherBatch, otherRollup], ctx), "agree");
+  assert.equal(quorum([otherBatch], ctx), "none");
+  assert.equal(quorum([honest], { ...ctx, batchIndex: 5 }), "none");
 });
