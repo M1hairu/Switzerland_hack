@@ -46,6 +46,10 @@ main() {
   if [[ "$old" != "$new" ]] || (( changed )) || ! systemctl --user is-active --quiet bergwacht-dashboard.service; then
     systemctl --user restart bergwacht-dashboard.service
   fi
+  # the armed watcher (#235) is enabled by hand on a host that holds its key; follow the code
+  if [[ "$old" != "$new" ]] || (( changed )); then
+    if systemctl --user is-enabled --quiet bergwacht-watch.service 2>/dev/null; then systemctl --user restart bergwacht-watch.service; fi
+  fi
 }
 
 main "$@"

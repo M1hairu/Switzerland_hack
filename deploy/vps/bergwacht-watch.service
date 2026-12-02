@@ -1,0 +1,20 @@
+[Unit]
+Description=Bergwacht armed watchtower: re-executes every bergwacht-1 batch, challenges a wrong root, batches if the operator stalls (#235)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+WorkingDirectory=%h/apps/bergwacht
+# Its own key dir, mode 700: watcher.json (testnet watcher key) and state.json only — never the
+# operator's key, and never the dashboard's dir (public mode refuses to start next to any key).
+# Installed by hand once: `systemctl --user enable --now bergwacht-watch.service`; update.sh then
+# restarts it on every code change.
+Environment=NODE_ENV=production BERGWACHT_ROLLUP=bergwacht-1
+Environment=BERGWACHT_DIR=%h/.config/bergwacht-watch
+ExecStart=/usr/bin/node bin/bergwacht.mjs watch --subscribe --takeover 60 --interval 5
+Restart=always
+RestartSec=10
+MemoryMax=600M
+
+[Install]
+WantedBy=default.target
