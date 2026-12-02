@@ -12,7 +12,9 @@ import {
 
 export const DIR = process.env.BERGWACHT_DIR ?? path.join(os.homedir(), ".config", "bergwacht");
 export const CHAIN = "qorechain-diana";
-export const EXPLORER = "https://explore.qore.network/qorechain-diana/tx/";
+export const EXPLORER = "https://explore.qore.network/tx/";
+export const EXPLORER_SUFFIX = "?network=testnet";
+export const explorerTx = (hash) => `${EXPLORER}${hash}${EXPLORER_SUFFIX}`;
 export const rdk = createRdkClient({ network: "testnet" });
 export const rest = new RestClient(rdk.network.endpoints.rest);
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -122,7 +124,7 @@ export function check(res, what) {
     const d = decodeRdkTxError({ code: res.code, codespace: res.codespace ?? "", rawLog: res.rawLog });
     throw new Error(`${what} refused: ${d.message} | ${res.rawLog ?? ""}`);
   }
-  console.log(`  ${c.g("ok")}  ${what}  ${c.d(`block ${res.height}  ${EXPLORER}${res.transactionHash}`)}`);
+  console.log(`  ${c.g("ok")}  ${what}  ${c.d(`block ${res.height}  ${explorerTx(res.transactionHash)}`)}`);
   log({ kind: "tx", what: stripAnsi(what), height: res.height, hash: res.transactionHash });
   return res;
 }

@@ -76,7 +76,7 @@ test("an EVM row prints the full hash and says there is no EVM explorer (no inve
   for (const h of [DEPLOY, ATTEST]) {
     assert.ok(md.includes(h), "full 66-char hash present");
     assert.ok(!md.includes(`${h.slice(0, 18)}…`), "no truncation");
-    assert.ok(!md.includes(`](https://explore.qore.network/qorechain-diana/tx/${h}`), "no native-explorer link for an EVM hash");
+    assert.ok(!md.includes(`](https://explore.qore.network/tx/${h}`), "no native-explorer link for an EVM hash");
   }
   assert.match(md, /no EVM explorer/i);
 });
