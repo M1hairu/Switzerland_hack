@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Bergwacht mark: a ridge outline with the watch's fire above the highest peak. Palette: web/brand.css -->
+  <rect width="32" height="32" fill="#05070d"/>
+  <path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="#ece6d8" stroke-width="1.6" stroke-linejoin="miter" stroke-linecap="square"/>
+  <circle cx="12.5" cy="7" r="3.6" fill="none" stroke="#E8B04B" stroke-width=".8" stroke-opacity=".55"/>
+  <circle cx="12.5" cy="7" r="1.7" fill="#E8B04B"/>
+</svg>
