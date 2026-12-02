@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { QledgerLedger, qledgerAccumulate, EMPTY_INBOX_ACC, bytesToHex, encodeQledgerDeposit, QLEDGER_DEPOSIT_POSTER_PREFIX } from "@qorechain/rdk";
 import { replayDetailed } from "../src/replay.mjs";
-import { createStreamObserver } from "../src/stream-observer.mjs";
+import { createStreamObserver, pickCheckpoint } from "../src/stream-observer.mjs";
 
 const CHAIN = "test-chain", ROLLUP = "stream-test";
 const env = { chainId: CHAIN, rollupId: ROLLUP };
@@ -113,4 +113,35 @@ test("a batch that does not start at the verified checkpoint falls back", async 
   o.ingest(w.posts);
   const r = await o.onBatchEvent(ev(1, 210));
   assert.equal(r.kind, "fallback"); assert.match(r.reason, /checkpoint/);
+});
+
+test("an identical repeat of an ingested entry is ignored; only a conflicting one breaks the stream", async () => {
+  const w = world(); const o = mk(w);
+  o.ingest(w.posts.slice(0, 3)); o.ingest([w.posts[1]]);
+  assert.equal(o.dirty, null);
+  assert.equal((await o.onBatchEvent(ev(0, 200))).kind, "match");
+  const o2 = mk(w);
+  o2.ingest(w.posts.slice(0, 3)); o2.ingest([{ ...w.posts[1], payload: encodeQledgerDeposit(new Uint8Array(32).fill(9), 1n) }]);
+  assert.match(o2.dirty, /conflicting/);
+  assert.equal((await o2.onBatchEvent(ev(0, 200))).kind, "fallback");
+});
+
+test("pickCheckpoint: last valid batch; else the saved final checkpoint (restart); else genesis", () => {
+  const b = (i, at) => ({ batchIndex: i, submittedAt: at, status: "submitted" });
+  const valid = (x) => ({ valid: x });
+  const batches = [b(4, 40), b(5, 50), b(6, 60)];
+  const key = (x) => `${x.batchIndex}@${x.submittedAt}`;
+  const verdicts = new Map([[key(batches[0]), valid(true)], [key(batches[1]), valid(true)], [key(batches[2]), valid(false)]]);
+  const tip = { inboxEnd: 30 };
+  const final = { batchIndex: 3, lastSubmittedAt: 33, inboxEnd: 20 };
+  assert.deepEqual(pickCheckpoint({ batches, verdicts, tip, final, keyOf: key, isRejected: () => false }), { batchIndex: 5, height: 50, inboxEnd: 30 });
+  assert.deepEqual(pickCheckpoint({ batches: [], verdicts: new Map(), tip: { inboxEnd: 20 }, final, keyOf: key, isRejected: () => false }), { batchIndex: 3, height: 33, inboxEnd: 20 });
+  assert.deepEqual(pickCheckpoint({ batches: [], verdicts: new Map(), tip: { inboxEnd: 0 }, final: { inboxEnd: 0 }, keyOf: key, isRejected: () => false }), { batchIndex: -1, height: 0, inboxEnd: 0 });
+});
+
+test("priorCalls (the tx searches before the event) are counted in rpcCalls", async () => {
+  const w = world(); const o = mk(w);
+  o.ingest(w.posts.slice(0, 3));
+  const r = await o.onBatchEvent(ev(0, 200), { priorCalls: 2 });
+  assert.equal(r.rpcCalls, 2 + w.calls.length);
 });
