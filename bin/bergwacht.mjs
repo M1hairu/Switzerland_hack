@@ -33,6 +33,8 @@ const statusColor = (st) => (st === "valid" ? c.g : st === "invalid" ? c.r : c.y
 import { paymentStage, withdrawnIndices } from "../src/lifecycle.mjs";
 import { checkRef, checkMemo, rfMake, rfFormat, rfValid, rfCompact, matchesInvoice, travelRule, partyName, camt054, camtEntry, checkTravelRule, printable, auditArgs } from "../src/compliance.mjs";
 import { subscribeBatches } from "../src/subscribe.mjs";
+import { createStreamObserver } from "../src/stream-observer.mjs";
+import { postsFromTx, depositsFromTx } from "../src/inbox-read.mjs";
 import { anonymizeBoardRows } from "../src/peer-anon.mjs";
 import { compareBoard, formatCompare, boardRoot, boardStatus, scanBoardRows } from "../src/board-compare.mjs";
 const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
@@ -1142,12 +1144,40 @@ const cmds = {
       })();
       return syncing;
     };
+    // --observe --subscribe: a read-only fast path. It verifies the batch's inbox range against the
+    // chain's accumulator and compares both roots without listing every batch; anything unexpected
+    // falls back to the canonical replay (runSync), which stays authoritative and prints its own verdict.
+    let stream = null;
+    const streamCheck = async (ev) => {
+      if (!stream) {
+        const tip = rp.tip;
+        if (!tip) return; // nothing verified yet: the canonical sync seeds us
+        const good = (rp.batches ?? []).filter((b) => !isRejected(b.status) && rp.verdicts.get(batchKey(b))?.valid);
+        const last = good[good.length - 1];
+        stream = createStreamObserver({ rest, chainId: CHAIN, rollupId: id, checkpoint: {
+          batchIndex: last ? last.batchIndex : -1, height: last ? last.submittedAt : 0, inboxEnd: tip.inboxEnd, ledger: tip.ledger.clone(), links: new Map(tip.links) } });
+      }
+      const since = stream.checkpoint.height ? ` AND tx.height>=${Math.max(1, stream.checkpoint.height - 1)}` : "";
+      for (const q of ["rdk_data_posted", "rdk_rollup_deposit"]) {
+        for (const t of await rest.searchTxs(`${q}.rollup_id='${id}'${since}`, { pageLimit: 100, maxPages: 5 })) stream.ingest((q === "rdk_data_posted" ? postsFromTx : depositsFromTx)(t, id));
+      }
+      const t0 = Date.now();
+      const r = await stream.onBatchEvent(ev);
+      const note = `${Date.now() - t0} ms, ${r.rpcCalls} RPC calls`;
+      if (r.kind === "match") console.log(c.d(`  stream: batch ${ev.batchIndex} state and withdrawals roots match (${note})`));
+      else if (r.kind === "mismatch") console.log(c.r(`  stream: batch ${ev.batchIndex} ${[!r.stateOk && "state root", !r.withdrawalsOk && "withdrawals root"].filter(Boolean).join(" and ")} mismatch`) + c.d(` (${note}); canonical replay confirms next`));
+      else {
+        console.log(c.d(`  stream: batch ${ev.batchIndex} ${r.kind}: ${r.reason}; canonical replay decides`));
+        stream = null; // reseed from the canonical sync's verified state on the next event
+      }
+    };
     // --subscribe: react to batch_submitted events pushed by the node, not to the next poll.
     if (f.subscribe && !f.once) {
       const wsUrl = `${rdk.network.endpoints.rpc.replace(/^http/, "ws")}/websocket`;
       subscribeBatches(wsUrl, id, (ev) => {
         if (challenger) eventAt.set(`${ev.batchIndex}@${ev.height}`, Date.now());
         console.log(c.d(`  event: batch ${ev.batchIndex} submitted in block ${ev.height} (${short(ev.txHash)})`));
+        if (observe) streamCheck(ev).catch((e) => console.log(c.d(`  (stream check error: ${e.message.slice(0, 120)})`)));
         runSync();
       }, { onState: (st) => console.log(c.d(`  events: ${st} (${wsUrl})`)) });
     }

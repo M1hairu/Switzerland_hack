@@ -302,6 +302,15 @@ BERGWACHT_DIR="$HOME/.config/bergwacht-observer" BERGWACHT_ROLLUP=bergwacht-1 \
   node bin/bergwacht.mjs watch --observe --subscribe
 ```
 
+With `--subscribe`, the observer also runs a read-only fast path (`src/stream-observer.mjs`): on a
+batch event it fetches only that batch, checks the entries it consumed against the chain's inbox
+accumulator, replays them from a verified checkpoint and compares the state and withdrawals roots,
+printing `stream: batch N ... match (X ms, K RPC calls)`. A dropped or duplicate entry or event, a
+skipped block or batch index, a reused index or a restart makes it fall back to the canonical
+replay, which stays authoritative; data it cannot verify is reported as indeterminate, never as a
+match or mismatch. Entries are still read with a transaction search per event (not pushed over the
+WebSocket), and the before/after p50/p95 comes from #295.
+
 The network board scans three rollups concurrently by default. Set `bw board --jobs 1` for serial
 requests or choose up to eight workers.
 

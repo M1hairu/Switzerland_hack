@@ -65,6 +65,13 @@ This document lists what we protect, against whom, how, and what we do **not** p
 - **Residual:** safety needs at least one honest, live watchtower within the window. The testnet
   already runs several, and anyone can run ours.
 
+- **Streaming observer (read-only, `watch --observe --subscribe`, #296):** a faster verdict path that
+  never replaces the canonical replay. It emits a match or mismatch only for an inbox range that
+  passed the chain's accumulator check, replayed from a checkpoint the canonical replay (or its own
+  earlier verified match) produced; a dropped/duplicate entry or event, skipped block, reused batch
+  index or restart falls back to canonical replay, and unverifiable data is "indeterminate". It holds
+  no key and sends no transaction.
+
 ### T2. Operator reorders, censors or invents transactions
 
 - **Mitigation:** based sequencing. Users post directly to the rollup inbox on QoreChain; the
