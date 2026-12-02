@@ -114,9 +114,9 @@ Live on testnet as `bergwacht-1`:
   watchtower alone), so nobody could land in between. The chain named our watchtower as challenger
   and paid it 500 QOR of the slashed bond (`evidence/atomic-drill-bergwacht-1-batch8.json`). It
   proves the proof path end to end, not that we win a race.
-- **Where the watchtower runs (2 Dec 2026).** The armed watchtower (`bergwacht watch --subscribe
-  --takeover 60`, which holds the watcher key) runs on the operator's machine; the public server
-  runs only the keyless replay behind the dashboard and the network board.
+- **Where the watchtower runs.** The armed watchtower (`bergwacht watch --subscribe --takeover 60`,
+  which holds the watcher key) runs on our VPS as a systemd service (`deploy/vps/`), next to the
+  keyless replay behind the dashboard; anyone can run the same replay without keys.
 - **Hybrid signatures.** Every transaction that submitted a batch, the watchtower's included,
   carries an ML-DSA-87 signature next to secp256k1; the testnet runs
   `hybrid_signature_mode=required`. "Unanchored" means a batch has no creator's multilayer anchor,

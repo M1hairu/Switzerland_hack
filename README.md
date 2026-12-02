@@ -20,8 +20,8 @@ purpose. Each line says what it shows and what it does not:
 - **Every batch transaction is hybrid-signed.** All 13 transactions that submitted a batch to `bergwacht-1` (the four wrong roots, the honest ones and the watchtower's) carry a `PQCHybridSignature` extension: ML-DSA-87 next to secp256k1. Every Bergwacht account registers its ML-DSA-87 key before its first transaction, and the testnet runs `hybrid_signature_mode=required` (`curl https://api-testnet.qore.host/qorechain/pqc/v1/params`), which refuses a classical-only tx from such an account (THREAT_MODEL T12). "Unanchored" means a batch has no creator's multilayer anchor (so no settlement receipt yet), not that it is unsigned.
 - **A stolen secp256k1 key moved nothing.** Our stolen-key probe (`bw qday`; labelled `Q-Day drill` in `evidence/ONCHAIN.md`, rows 19:43 and 20:09): the transfer was refused and the balance untouched; the inbox post as Ana was refused on `setoff-1`.
 
-<!-- #230: change the next sentence (and "Where it runs" in docs/SUBMISSION.md) if the armed watcher moves to the VPS. -->
-**Where the watchtower runs (2 Dec 2026):** the armed watchtower, `bergwacht watch --subscribe --takeover 60` (it holds the watcher key, challenges and batches), runs on the operator's machine; the public server runs only the keyless replay behind the dashboard and the network board.
+<!-- #230: the one place (with "Where the watchtower runs" in docs/SUBMISSION.md) that says where the armed watcher runs; change both together. -->
+**Where the watchtower runs:** the armed watchtower, `bergwacht watch --subscribe --takeover 60` (it holds the watcher key, challenges and batches), runs on our VPS as a systemd service (`deploy/vps/`), next to the keyless replay behind the dashboard; anyone can run the same replay without keys.
 
 Built for **Build Before Q-Day: The QoreChain Developer Fest**, category **Protocol Builders**.
 Testnet only (`qorechain-diana`).
