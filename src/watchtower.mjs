@@ -10,17 +10,17 @@
 // replayed once; batches still inside their challenge window are re-checked on every sync, and a
 // batch that the chain later rejects simply stops being applied.
 
-import { readFileSync, writeFileSync, existsSync } from "node:fs";
+import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import path from "node:path";
 import {
   buildQledgerFraudProof, checkQledgerFraud, withdrawalsRootMatches, QledgerLedger, bytesToHex, hexToBytes,
 } from "@qorechain/rdk";
-import { CHAIN, DIR, rest, ensureDir, ledgerFrom, ledgerToJson } from "./lib.mjs";
+import { CHAIN, DIR, rest, ensureDir, ledgerFrom, ledgerToJson, log } from "./lib.mjs";
 import { batchEntries, accAt, entriesBetween } from "./inbox.mjs";
 import { replayDetailed } from "./replay.mjs";
 
 import { isFinal, isRejected } from "./lifecycle.mjs";
-import { standingFraud } from "./escape.mjs";
+import { standingFraud, takeOverDecision } from "./escape.mjs";
 export { isFinal, isRejected };
 const order = (a, b) => a.submittedAt - b.submittedAt || a.batchIndex - b.batchIndex;
 export const batchKey = (b) => `${b.batchIndex}@${b.submittedAt}`;
@@ -43,6 +43,52 @@ export async function allBatches(rollupId) {
 
 const wJson = (ws) => ws.map((w) => ({ index: String(w.index), recipient: w.recipient, amount: String(w.amount) }));
 
+/** Log a new alert when a watch condition first occurs. */
+export function watchAlerts(rollup) {
+  let delayedSequence = 0;
+  let reserveDeficit = false;
+  return {
+    roots(b, v, fresh) {
+      if (!fresh || v.rejected || v.valid !== false) return;
+      const stateMismatch = !v.stateOk;
+      log({
+        kind: "fraud-detected", rollup, index: b.batchIndex, submittedAt: b.submittedAt,
+        stateMismatch, withdrawalsMismatch: !v.withdrawalsOk,
+        ...(stateMismatch ? { root: b.stateRoot, honest: v.honestRoot } : {}),
+      });
+    },
+
+    async delay(tip, stallBlocks) {
+      const consumed = tip.inboxEnd;
+      const head = Number((await rest.getInbox(rollup)).headSequence);
+      const firstSequence = consumed + 1;
+      const first = head > consumed ? (await entriesBetween(rollup, consumed, firstSequence).catch(() => []))[0] : undefined;
+      const oldestPendingHeight = first && Number(first.height);
+      const tipHeight = first && await rest.getLatestHeight();
+      const d = takeOverDecision({ head, consumed, oldestPendingHeight, tipHeight, stallBlocks, unresolvedFraud: tip.standingFraud });
+
+      if (consumed >= delayedSequence) delayedSequence = 0;
+      const alert = d.takeOver && firstSequence !== delayedSequence;
+      if (alert) {
+        log({
+          kind: "batch-delay", rollup, firstSequence, lastSequence: head,
+          waitedBlocks: tipHeight - oldestPendingHeight, limitBlocks: stallBlocks, reason: d.reason,
+        });
+        delayedSequence = firstSequence;
+      }
+      return { ...d, alert };
+    },
+
+    reserve(s) {
+      if (s.unknown) return false;
+      const alert = !s.ok && !reserveDeficit;
+      reserveDeficit = !s.ok;
+      if (alert) log({ kind: "solvency-breach", rollup, escrow: String(s.escrow), liabilities: String(s.liabilities) });
+      return alert;
+    },
+  };
+}
+
 export class Replayer {
   /**
    * @param {string} rollupId
@@ -59,14 +105,21 @@ export class Replayer {
     this.file = path.join(DIR, `replay-${rollupId}.json`);
     this.final = { lastSubmittedAt: -1, inboxEnd: 0, ledger: [], links: [], withdrawals: {}, ourBatches: [] };
     if (resume && existsSync(this.file)) {
-      try { this.final = JSON.parse(readFileSync(this.file, "utf8")); } catch { /* start over */ }
+      try {
+        const saved = JSON.parse(readFileSync(this.file, "utf8"));
+        // Older checkpoints could include withdrawals from batches replayed after the final batch.
+        saved.withdrawals = Object.fromEntries(Object.entries(saved.withdrawals).filter(([index]) => Number(index) <= saved.batchIndex));
+        this.final = saved;
+      } catch { /* start over */ }
     }
     this.verdicts = new Map(); // batchKey → { valid, ... } for batches seen this session
   }
 
   save() {
     ensureDir();
-    writeFileSync(this.file, JSON.stringify(this.final), { mode: 0o600 });
+    const tmp = `${this.file}.${process.pid}.tmp`;
+    writeFileSync(tmp, JSON.stringify(this.final), { mode: 0o600 });
+    renameSync(tmp, this.file);
   }
 
   /** Check one batch against `ledger`/`links` (mutated only when the batch is valid). */
@@ -127,7 +180,8 @@ export class Replayer {
     if (this.final.batchIndex !== undefined) ledgerAt.set(this.final.batchIndex, ledger);
     const pending = [];
     for (const b of batches) {
-      if (b.submittedAt <= this.final.lastSubmittedAt) continue;
+      if (b.submittedAt < this.final.lastSubmittedAt ||
+        (b.submittedAt === this.final.lastSubmittedAt && b.batchIndex <= (this.final.batchIndex ?? Infinity))) continue;
       const key = batchKey(b);
       if (isRejected(b.status)) {
         let own = this.verdicts.get(key) ?? {};
@@ -148,7 +202,7 @@ export class Replayer {
           ourBatches.push({ index: b.batchIndex, submittedAt: b.submittedAt, final: isFinal(b.status) });
         }
         if (canAdvance && isFinal(b.status)) {
-          this.final = { batchIndex: b.batchIndex, lastSubmittedAt: b.submittedAt, inboxEnd: b.inboxEnd, ledger: ledgerToJson(ledger), links: [...links], withdrawals, ourBatches: ourBatches.filter((o) => o.final) };
+          this.final = { batchIndex: b.batchIndex, lastSubmittedAt: b.submittedAt, inboxEnd: b.inboxEnd, ledger: ledgerToJson(ledger), links: [...links], withdrawals: { ...withdrawals }, ourBatches: ourBatches.filter((o) => o.final) };
         } else {
           canAdvance = false;
           pending.push(b.batchIndex);

@@ -269,6 +269,13 @@ bw board                                   # ~9 min (measured 530 s); re-execute
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 
+Keep the same `BERGWACHT_DIR` when you restart `bw watch`. It loads
+`replay-<rollup>.json` and re-checks batches after the saved final batch.
+Watch alerts go to the terminal or service journal and to `events.jsonl`
+in that directory. The event kinds are `batch-delay`, `fraud-detected`
+and `solvency-breach`. The delay limit is 120 blocks by default.
+Set `--takeover <blocks>` to change that limit and enable takeover.
+
 ExitVault, instant-exit and exit-relayer are modules with tests, not deployed and not in the CLI.
 `src/scenario-cycle.mjs` runs the whole instant-exit cycle **offline, on fixtures** (no chain, no
 keys; `node --test test/scenario-cycle.test.mjs`): a sealed L2 withdrawal to the vault's exit

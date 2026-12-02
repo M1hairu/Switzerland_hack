@@ -43,7 +43,8 @@ This document lists what we protect, against whom, how, and what we do **not** p
   bond: half burned, half to the challenger. (The RDK's generic `transitionRootValidator` flags
   honest qledger-v1 batches on the testnet, so we do not use it.) A batch is marked checked only
   after the check succeeded; a fraudulent batch is never applied, so later batches are judged on
-  the honest state.
+  the honest state. The live watch logs which roots mismatch for each newly detected fraud.
+  On restart it resumes from its saved final batch and re-checks batches after that checkpoint.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
 - **Live result:** we published three wrong roots on `bergwacht-1` (batches 1, 2 and 5). Three
   different testnet watchtowers not run by us proved them wrong one or two blocks later (txs
@@ -310,8 +311,9 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   (`rdk_withdrawal_executed`) are not counted, since they already left the escrow. The ledger's
   withdrawal-counter pseudo-account is not a balance. `bergwacht status` prints
   `solvency: escrow X ≥ liabilities Y`; a breach is a red `SOLVENCY BREACH` line and a
-  `solvency-breach` event in the log. Tested for solvent, exactly solvent, short by 1 uqor and
-  paid-out withdrawals.
+  `solvency-breach` event in the log. The watch loop confirms the deficit with a second
+  read. It reports one alert until a later check confirms the reserve has recovered.
+  Tested for solvent, exactly solvent, short by 1 uqor and paid-out withdrawals.
 - **Residual:** an alarm, not a fix: there is no on-chain action to take against it. It trusts the
   chain's `deposit_pool` field (we cross-checked it once against `rdk_rollup_deposit` events minus
   `rdk_withdrawal_executed`, but the watch loop does not recompute it). The invariant is
@@ -320,6 +322,9 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
 
 ### T18. The operator stops batching (liveness)
 
+- **Alert:** the watchtower logs `batch-delay` once for the oldest unbatched post when it
+  has waited 120 blocks. A configured takeover limit also sets the alert limit. A wrong batch
+  still standing is handled by the fraud check first.
 - **Mitigation, escape hatch** (`bergwacht watch --takeover <blocks>`, `src/escape.mjs`). On a
   based qledger-v1 rollup submitter bonds are per account, so any account that bonds may submit
   the next batch. When posts have waited `<blocks>` without a batch, and no wrong batch is still

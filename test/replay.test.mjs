@@ -7,7 +7,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
@@ -164,10 +164,17 @@ test("restart resumes after the saved final batch, including a pending batch at 
   assert.equal(rootOf(tip.ledger), b1.b.stateRoot);
   assert.deepEqual(tip.withdrawals[1], [{ index: "1", recipient: ADDR_B, amount: "200000" }]);
   assert.equal(resumed.verdicts.has(key(b0.b)), false, "the final batch is not replayed again");
+
+  // A checkpoint written by the previous version can contain pending withdrawals.
+  writeFileSync(original.file, JSON.stringify({ ...checkpoint, withdrawals: tip.withdrawals }));
+  assert.deepEqual(new Replayer(id).final.withdrawals, checkpoint.withdrawals);
 });
 
-const alertsFor = (id) => readFileSync(LOG_FILE(), "utf8").trim().split("\n")
-  .map(JSON.parse).filter((event) => event.rollup === id);
+const alertsFor = (id) => {
+  const file = LOG_FILE();
+  if (!existsSync(file)) return [];
+  return readFileSync(file, "utf8").trim().split("\n").map(JSON.parse).filter((event) => event.rollup === id);
+};
 
 test("watchtower alerts once when the oldest unbatched post reaches the delay limit", async () => {
   const id = freshId();
