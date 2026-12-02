@@ -1,5 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { CHECK_KINDS, label, summarize, findWithdrawalTx, readWithdrawalTx, exitCode, checkRejections, parseOnchain, pickRows, checkTxRows } from "../src/judge-checks.mjs";
 
 const H = "1506DF0148".padEnd(64, "A");
@@ -159,6 +164,41 @@ test("row 4: fails when no resubmission is final (pending, rejected or not liste
 test("row 4: fails when nothing was rejected or the rejected submission is not on chain", async () => {
   await assert.rejects(checkRejections({ rest: restOf([subTx], []), rollupId: "bergwacht-1", honestRoot: async () => "bb" }), /no rdk_fraud_upheld/);
   await assert.rejects(checkRejections({ rest: restOf([], [fraudTx]), rollupId: "bergwacht-1", honestRoot: async () => "bb" }), /rejected submission/);
+});
+
+function runJudgeRow5(t, inboxUnavailable = false) {
+  const dir = mkdtempSync(join(tmpdir(), "bw-judge-ticket-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const auditReads = `const replay = globalThis.fetch;
+    globalThis.fetch = (url, init) => {
+      const request = decodeURIComponent(String(url));
+      if (request.includes("setoff-1")) console.error("unexpected setoff-1 read");
+      if (${inboxUnavailable} && request.endsWith("/posted_data/bergwacht-1/24")) {
+        return Promise.resolve(new Response("{}", { status: 503 }));
+      }
+      return replay(url, init);
+    };`;
+  return spawnSync(process.execPath, [
+    "--import", "./test/fixtures/web-verify/fetch-fixture.mjs",
+    "--import", `data:text/javascript,${encodeURIComponent(auditReads)}`,
+    "scripts/judge.mjs",
+  ], {
+    cwd: fileURLToPath(new URL("..", import.meta.url)),
+    encoding: "utf8",
+    env: { ...process.env, FIXTURE_FILE: "test/fixtures/web-verify/chain.json.gz", FIXTURE_RECORD: "", BERGWACHT_DIR: dir, BERGWACHT_ROLLUP: "bergwacht-1", FORCE_COLOR: "0" },
+  });
+}
+
+test("row 5: validates the same ticket with and without a flipped content key", (t) => {
+  const { stdout, stderr } = runJudgeRow5(t);
+  assert.doesNotMatch(stderr, /unexpected setoff-1 read/);
+  assert.match(stdout, /^PASS +5\. .*ticket #23 opens on chain; content key bit flip refused/m);
+});
+
+test("row 5: a failed inbox read cannot report that the changed ticket was refused", (t) => {
+  const { stdout } = runJudgeRow5(t, true);
+  assert.match(stdout, /^skipped \(offline\) 5\. .*chain unreachable; not checked/m);
+  assert.doesNotMatch(stdout, /^.*5\. .*bit flip refused/m);
 });
 
 const ADDR = { operator: "qor1op", ana: "qor1ana", ben: "qor1ben", watcher: "qor1wat", auditor: "qor1aud" };
