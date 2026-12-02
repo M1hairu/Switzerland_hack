@@ -2,8 +2,12 @@
 // birth, plus the existing name fields, estimated into a one-recipient sealed post.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KEM_CIPHERTEXT_SIZE, QLEDGER_MAX_POST_BYTES } from "@qorechain/rdk";
-import { MAGIC } from "../src/sealed.mjs";
+import { randomBytes } from "node:crypto";
+import {
+  KEM_CIPHERTEXT_SIZE, QLEDGER_MAX_POST_BYTES,
+  qledgerKeypairFromSeed, kemKeypairFromSeed, signQledgerTx, encodeQledgerTx,
+} from "@qorechain/rdk";
+import { MAGIC, sealInstruction } from "../src/sealed.mjs";
 import { compactIvms, fit } from "../src/ivms-full.mjs";
 
 const POST_HEADER = MAGIC.length + 1 + 32; // BWSI | version | SHA-256 of the L2 tx
@@ -146,4 +150,21 @@ test("IVMS101 refuses a record that is not one natural-person identifier", () =>
   bad({ ...withAddress, account: "qor1<script>" }, /account/);
   bad({ ...withAddress, geographicAddress: { street: "Bahnhofstrasse 1", postCode: "8001", country: "CH" } }, /town/);
   bad("not a record", /object/);
+});
+
+test("fit is a lower bound of the real signed one-recipient post, within 400 bytes of it", () => {
+  const chainId = "qorechain-diana";
+  const rollupId = "bergwacht-test";
+  const ana = qledgerKeypairFromSeed(randomBytes(32));
+  const ben = qledgerKeypairFromSeed(randomBytes(32));
+  const benKem = kemKeypairFromSeed(randomBytes(64));
+  const txBytes = encodeQledgerTx(signQledgerTx({ chainId, rollupId, ...ana, nonce: 0, to: ben.accountId, amount: 500_000 }));
+  const recipients = [{ member: "qor1" + "b".repeat(38), encapsulationKey: benKem.publicKey }];
+  for (const record of [withAddress, withBirth, withBoth]) {
+    const post = sealInstruction({ chainId, rollupId, txBytes, body: { ivms: compactIvms(record) }, recipients, signer: ana });
+    const est = fit(record, 1).bytes;
+    assert.ok(est <= post.length, `estimate ${est} must not exceed the real post ${post.length}`);
+    assert.ok(post.length - est < 400, `estimate ${est} is far below the real post ${post.length}`);
+    console.log(`    real signed post ${post.length} bytes, lower bound ${est}`);
+  }
 });
