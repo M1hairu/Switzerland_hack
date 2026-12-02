@@ -25,7 +25,7 @@ process.env.BERGWACHT_ROLLUP = "bergwacht-1";
 globalThis.fetch = fixtureFetch(load(path.join(ROOT, "test/fixtures/dash-truth/chain.json.gz")));
 
 const { createApp } = await import("../src/server.mjs");
-const { parseSubmissions, parseRejections, batchCounts } = await import("../src/chain-history.mjs");
+const { parseSubmissions, parseRejections, batchCounts, historyLines } = await import("../src/chain-history.mjs");
 
 const OPERATOR = "qor1mluuy0te6j5fg56p4tfg4s645jczemqn7laxrx";
 const WATCHER = "qor1ydnclwx5e88lsetuxfvku9ttejhxpys5h85h3x";
@@ -188,4 +188,24 @@ test("parseRejections (#264): the challenger's reward and the burn as Diana attr
   assert.equal(none.burned, null);
   const [orphan] = parseRejections([fraudTx({ height: 300, index: 9 })], subs, "r-1");
   assert.equal(orphan.secondsAfter, null);
+});
+
+test("historyLines (#263/#264): who submitted, anchored or not, the inbox range, and each rejection with challenger, reward, burn and delay", () => {
+  const subs = parseSubmissions([
+    submitTx({ height: 100, index: 0 }),
+    submitTx({ height: 110, index: 1, sequencer: WATCHER, anchored: false, start: 2, end: 5 }),
+    submitTx({ height: 120, index: 2 }),
+  ], "r-1");
+  const rej = parseRejections([fraudTx({ height: 122, index: 2, challenger: WATCHER })], subs, "r-1");
+  const lines = historyLines({ submissions: subs, rejections: rej }, { watcher: WATCHER, operator: OPERATOR });
+  assert.equal(lines.length, 4);
+  assert.match(lines[0], /^batch 0 .*block 100 .*submitter operator .*anchored .*inbox 0→2 .*tx H100/);
+  assert.match(lines[1], /^batch 1 .*block 110 .*submitter watcher .*unanchored .*inbox 2→5 .*tx H110/);
+  assert.match(lines[2], /^batch 2 .*block 120 .*submitter operator .*\banchored\b/);
+  assert.doesNotMatch(lines[2], /unanchored/);
+  assert.match(lines[3], /^batch 2 REJECTED .*block 122 .*2 blocks .*challenger watcher .*reward 500000000uqor .*burned 400000000uqor .*slashed 1000000000uqor .*tx F122/);
+  // someone we do not know is named by address, never relabelled
+  const other = historyLines({ submissions: [], rejections: parseRejections([fraudTx({ height: 5, index: 3, challenger: "qor1stranger" })], [], "r-1") }, { watcher: WATCHER, operator: OPERATOR });
+  assert.match(other[0], /challenger qor1stranger/);
+  assert.doesNotMatch(other[0], /challenger (watcher|operator)/);
 });
