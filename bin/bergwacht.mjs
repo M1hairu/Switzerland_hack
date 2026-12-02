@@ -40,6 +40,7 @@ import { takeOverDecision } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
+import { parseQor } from "../src/amount.mjs";
 import { SigningStargateClient, GasPrice } from "@cosmjs/stargate";
 import { qorToEvm, pqcSign, pqcVerify } from "@qorechain/sdk";
 import { pqcKeypairFromEnv, isRestNotFound } from "@qorechain/rdk";
@@ -48,11 +49,7 @@ import { settler, saveSettler, registerPqc, openWindow, windowStatus, walletFor,
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EVIDENCE = path.join(ROOT, "evidence");
 const addr = (role) => loadAccount(role).address;
-const toUqor = (q) => {
-  const v = Math.round(Number(q) * 1e6);
-  if (!Number.isFinite(v) || v <= 0) throw new Error(`bad amount: ${q}`);
-  return v;
-};
+const toUqor = (q) => parseQor(q);
 
 /**
  * Travel Rule profiles per role (fictional): $BERGWACHT_DIR/profiles.json if present, else the
