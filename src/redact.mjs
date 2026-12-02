@@ -2,8 +2,13 @@
 // A hex run of 64+ characters is a seed or a key unless the caller lists it in
 // publicHex (a tx hash). A PEM block whose label contains KEY is hidden, body
 // included. A 40-hex address and a short amount are left as they are.
+// A BIP39 mnemonic is hidden three ways: the value of a JSON "mnemonic" key, the
+// value of QORE_MNEMONIC=, and any run of 12+ space-separated lowercase 3–8 letter words.
 
 const HEX_RUN = /[0-9a-fA-F]{64,}/g;
+const JSON_MNEMONIC = /("mnemonic"\s*:\s*)"[^"]*"/gi;
+const ENV_MNEMONIC = /(QORE_MNEMONIC=)(?:"[^"]*"|'[^']*'|\S+)/g;
+const WORD_RUN = /\b[a-z]{3,8}(?: +[a-z]{3,8}){11,}\b/g;
 // Closed armor: -----BEGIN … KEY----- through -----END … KEY-----.
 const PEM_CLOSED = /-----BEGIN[ \t]+[^-]*?KEY[ \t]*-----[\s\S]*?-----END[ \t]+[^-]*?KEY[ \t]*-----/gi;
 // Header with no END. Body lines are entirely base64, so a following
@@ -31,6 +36,9 @@ function redactPem(text) {
  */
 export function redact(line, { publicHex = [] } = {}) {
   const allowed = listedHex(publicHex);
-  const hidden = redactPem(String(line));
+  const hidden = redactPem(String(line))
+    .replace(JSON_MNEMONIC, '$1"[redacted]"')
+    .replace(ENV_MNEMONIC, "$1[redacted]")
+    .replace(WORD_RUN, "[redacted]");
   return hidden.replace(HEX_RUN, (run) => (allowed.has(run.toLowerCase()) ? run : "[redacted]"));
 }

@@ -103,7 +103,7 @@ test("a QORE_MNEMONIC= value becomes [redacted], quoted or bare", () => {
 });
 
 test("a run of 12 or 24 lowercase 3–8 letter words is a mnemonic", () => {
-  assert.equal(redact(`seed words ${WORDS12}.`), "seed words [redacted].");
+  assert.equal(redact(`Seed: ${WORDS12}.`), "Seed: [redacted].");
   assert.equal(redact(`${WORDS12} ${WORDS12}`), "[redacted]");
 });
 
