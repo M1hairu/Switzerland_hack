@@ -86,3 +86,33 @@ test("an unclosed PEM key header still hides the following key body", () => {
   assert.equal(out.includes("BEGIN"), false);
   assert.match(out, /next ok/);
 });
+
+const WORDS12 = "abandon ability able about above absent absorb abstract absurd abuse access accident";
+
+test("a JSON mnemonic value becomes [redacted], whatever its length", () => {
+  assert.equal(
+    redact('{"user":"ana","mnemonic":"abandon ability able","n":1}'),
+    '{"user":"ana","mnemonic":"[redacted]","n":1}',
+  );
+  assert.equal(redact('{"mnemonic" : ""}'), '{"mnemonic" : "[redacted]"}');
+});
+
+test("a QORE_MNEMONIC= value becomes [redacted], quoted or bare", () => {
+  assert.equal(redact("env QORE_MNEMONIC=abandon rest"), "env QORE_MNEMONIC=[redacted] rest");
+  assert.equal(redact(`QORE_MNEMONIC="${WORDS12}" next`), "QORE_MNEMONIC=[redacted] next");
+});
+
+test("a run of 12 or 24 lowercase 3–8 letter words is a mnemonic", () => {
+  assert.equal(redact(`seed words ${WORDS12}.`), "seed words [redacted].");
+  assert.equal(redact(`${WORDS12} ${WORDS12}`), "[redacted]");
+});
+
+test("an ordinary log line of fewer than 12 such words stays", () => {
+  const eleven = "posted the batch for ana and ben then waited for block";
+  assert.equal(eleven.split(" ").length, 11);
+  assert.equal(redact(eleven), eleven);
+  const words11 = WORDS12.split(" ").slice(0, 11).join(" ");
+  assert.equal(redact(`${words11} 42 ${words11}`), `${words11} 42 ${words11}`);
+  const line = "opened channel 7 for ana with 1500000 uqor at height 123, fee paid by ben";
+  assert.equal(redact(line), line);
+});
