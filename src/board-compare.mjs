@@ -61,3 +61,17 @@ export function boardStatus(row) {
   if (!row.batches) return "0 batches: nothing to verify";
   return `${row.verified} batches re-executed, all roots match`;
 }
+
+/** Scan independent rollups with a bounded number of workers, preserving listing order. */
+export async function scanBoardRows(rollups, jobs, scan) {
+  const rows = new Array(rollups.length);
+  let next = 0;
+  async function worker() {
+    while (next < rollups.length) {
+      const index = next++;
+      rows[index] = await scan(rollups[index]);
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(jobs, rollups.length) }, worker));
+  return rows;
+}
