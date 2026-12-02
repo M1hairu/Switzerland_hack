@@ -132,6 +132,7 @@ test("row 4: our honest root equals the accepted resubmission's root and differs
   assert.equal(r[0].chainRoot, "aa".repeat(32));
   assert.equal(r[0].honestRoot, BB);
   assert.equal(r[0].resubmissionTx, resubOf().txhash);
+  assert.equal(r[0].challenger, "qor1chal", "#217: who proved it is reported");
 });
 
 test("row 4: a wrong replay (off-range or zeros) fails, as does a resubmission over another inbox range", async () => {
