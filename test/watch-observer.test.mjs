@@ -56,7 +56,7 @@ test("watch --observe --once fails if the batch endpoint is unavailable", (t) =>
 test("watch --observe --once reports a withdrawals root mismatch", (t) => {
   const result = runObserver(t, { mismatch: true });
   assert.equal(result.status, 1, result.stderr);
-  assert.match(result.stdout, /batch 0: withdrawals root differs/);
+  assert.match(result.stdout, /batch 0: withdrawals root mismatch/);
   assert.doesNotMatch(result.stdout, /fraud proof/);
 });
 

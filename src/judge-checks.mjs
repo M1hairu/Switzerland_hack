@@ -1,5 +1,7 @@
+import { buildSettlementReceipt, bytesToHex, decodeWireBytes, verifySettlementReceipt } from "@qorechain/rdk";
 import { batchHistory } from "./chain-history.mjs";
 import { isFinal, isRejected } from "./lifecycle.mjs";
+import { isTransportError } from "./check-status.mjs";
 
 // Pure helpers for scripts/judge.mjs: what kind of evidence each check rests on, and how it is reported.
 // A "file" check reads local .md/.json only; it can say "file present", never PASS.
@@ -35,6 +37,44 @@ export function transportSkip(r, transportFailed) {
 export function exitCode(results) {
   if (results.some((r) => !r.pass)) return 1;
   return results.some((r) => r.skipped) ? 3 : 0;
+}
+
+export async function checkFinalAnchors(rollupId, { rest, network }) {
+  try {
+    const finals = (await rest.listBatches(rollupId)).filter((batch) => isFinal(batch.status));
+    if (!finals.length) throw new Error("no final batches yet");
+    const rollup = await rest.getRollup(rollupId);
+    if (!rollup.layerId) throw new Error(`rollup ${rollupId} has no multilayer layer`);
+    const anchors = await rest.getAnchors(rollup.layerId);
+    const byIndex = new Map(anchors.map((anchor) => [anchor.layerHeight, anchor]));
+    let verified = 0;
+    let creatorAccount;
+    for (const batch of finals) {
+      const anchor = byIndex.get(batch.batchIndex);
+      if (!anchor) continue;
+      if (!anchor.stateRoot || anchor.stateRoot !== bytesToHex(decodeWireBytes(batch.stateRoot))) {
+        throw new Error(`batch ${batch.batchIndex}: anchor root does not match the final state root`);
+      }
+      // The SDK builder finds anchors by root. Scope it to the matched index so equal roots
+      // across consecutive batches never select a different batch's anchor.
+      creatorAccount ??= await rest.getPqcAccount(rollup.creator);
+      const client = { network, rest: {
+        getRollup: async () => rollup,
+        getBatch: async () => batch,
+        getAnchors: async () => [anchor],
+        getPqcAccount: async () => creatorAccount,
+      } };
+      const receipt = await buildSettlementReceipt(client, rollupId, batch.batchIndex);
+      const result = await verifySettlementReceipt(receipt, { client });
+      if (!result.valid) throw new Error(`batch ${batch.batchIndex}: ${result.reason}`);
+      verified++;
+    }
+    if (!verified) throw new Error("no verified creator anchors for final batches");
+    return `${verified} verified anchor signature(s); ${finals.length - verified} final batch(es) without a creator anchor`;
+  } catch (error) {
+    if (!isTransportError(error) && error?.status !== 429 && !(error?.status >= 500)) throw error;
+    return { skipped: true, detail: "NOT CHECKED: could not read batch, anchor or creator key from the chain" };
+  }
 }
 
 // The tx hash on the ONCHAIN.md row "… withdraws #<index> …(…/tx/<HASH>)".

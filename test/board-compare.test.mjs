@@ -112,7 +112,7 @@ test("an empty snapshot is never ok, even with new live rows", () => {
   assert.equal(compareBoard(snap(), snap(row("new"))).ok, false);
 });
 
-test("board scans rollups concurrently up to the limit and preserves listing order", async () => {
+test("board scans rollups concurrently up to the limit and preserves listing order", { timeout: 2000 }, async () => {
   let active = 0;
   let peak = 0;
   const finished = [];

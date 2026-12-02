@@ -1,9 +1,5 @@
 // Repeated ISO 11649 creditor references (#74).
-// rfCompact is not exported from compliance.mjs, so the one-line normaliser is duplicated:
-// strip whitespace, then uppercase. Only a ref that passes rfValid is grouped.
-import { rfValid } from "./compliance.mjs";
-
-const rfCompact = (ref) => String(ref ?? "").replace(/\s+/g, "").toUpperCase();
+import { rfCompact, rfValid } from "./compliance.mjs";
 
 /**
  * @param {{ seq: number, ref: string }[]} rows

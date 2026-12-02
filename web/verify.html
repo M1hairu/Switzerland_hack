@@ -331,10 +331,18 @@ function showReads(reads) {
   showWarnings();
 }
 
+const motion = matchMedia("(prefers-reduced-motion: no-preference)");
+
 function showResult(r) {
   const [word, cls] = r.valid ? ["VALID", "valid"] : r.verdict === "offline-only" ? ["OFFLINE CHECKS PASSED · CHAIN NOT CHECKED", "skip"] : ["NOT VALID", "bad"];
   $("verdict").textContent = word;
   $("verdict").className = `big ${cls}`;
+  if (motion.matches) {
+    $("verdict").animate([
+      { opacity: 0.65, transform: "translateY(6px)" },
+      { opacity: 1, transform: "translateY(0)" },
+    ], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
+  }
   $("title").textContent = `${{ receipt: "settlement receipt", ticket: "disclosure ticket", bundle: "batch proof bundle" }[r.kind]} · ${r.title}${flip ? ` · one bit of ${flip.field} flipped (${flip.before} → ${flip.after})` : ""}`;
   $("checks").tBodies[0].innerHTML = r.rows.map((row) => {
     const [w, c] = STATUS[row.status];
@@ -362,7 +370,7 @@ async function run(file) {
   $("out").classList.remove("hidden");
   showFields(file);
   // issue 247: the answer appears below the fold; take the reader to it
-  $("out").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("out").scrollIntoView({ behavior: motion.matches ? "smooth" : "instant", block: "start" });
   $("verdict").textContent = "…"; $("verdict").className = "big skip";
   $("checks").tBodies[0].innerHTML = "";
   $("reason").classList.add("hidden");
