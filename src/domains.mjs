@@ -16,6 +16,7 @@ export const DOMAINS = [
   { name: "ticket-revoke", prefix: "bergwacht-ticket-revoke-v1" },
   { name: "verdict", prefix: "bergwacht-verdict-v1" },
   { name: "withdrawal-passport", prefix: "bergwacht-withdrawal-passport" },
+  { name: "bonded-exit-advance", prefix: "bergwacht/bonded-exit/v1/advance" },
   { name: "exit-cancel", prefix: "bergwacht/exit-cancel/v1" },
   { name: "exit-packet", prefix: "bergwacht/exit-packet/v1" },
   { name: "instant-exit-attest", prefix: "bergwacht/instant-exit/v1/attest" },

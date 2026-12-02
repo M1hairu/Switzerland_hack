@@ -69,15 +69,23 @@
           },
           {
             "location": "contracts/BergwachtSettlement.sol",
-            "additionalContext": "the only caller of the PQC precompile 0x0a01 (verify) and 0x0a02 (key lookup): checks the creator's ML-DSA-87 anchor signature before a state root is stored"
+            "additionalContext": "uses the PQC precompile 0x0a01 (verify) and 0x0a02 (key lookup): checks the creator's ML-DSA-87 anchor signature before a state root is stored"
           },
           {
             "location": "src/instant-exit.mjs",
             "additionalContext": "ML-DSA-87 exit claim attestations"
           },
           {
+            "location": "src/bonded-exit.mjs",
+            "additionalContext": "ML-DSA-87 signature over the replay-checked bonded exit route"
+          },
+          {
             "location": "contracts/BergwachtExitVault.sol",
             "additionalContext": "PQC verify/key-status precompiles and keccak ids"
+          },
+          {
+            "location": "contracts/BergwachtBondedExitVault.sol",
+            "additionalContext": "ML-DSA-87 watcher attestations and withdrawals via PQC precompiles; Keccak-256 scope domains and CREATE2 addresses"
           },
           {
             "location": "src/atomic-drill.mjs",
@@ -585,6 +593,10 @@
           {
             "location": "contracts/BergwachtExitVault.sol",
             "additionalContext": "PQC verify/key-status precompiles and keccak ids"
+          },
+          {
+            "location": "contracts/BergwachtBondedExitVault.sol",
+            "additionalContext": "ML-DSA-87 watcher attestations and withdrawals via PQC precompiles; Keccak-256 scope domains and CREATE2 addresses"
           }
         ]
       },
