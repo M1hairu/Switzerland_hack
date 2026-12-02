@@ -11,7 +11,9 @@
 *Bergwacht* is Swiss German for mountain rescue: the people who watch the mountain so nobody falls
 off it unseen. Here the mountain is a rollup.
 
-Built for **Build Before Q-Day: The QoreChain Developer Fest**, category **Protocol Builders**.
+Built for **Build Before Q-Day: The QoreChain Developer Fest**, category **Protocol Builders**,
+by a two-person team in about **1.5 days** (from empty repo to live `bergwacht-1` on Diana, sealed
+payments, watchtower, EVM settlement and the ExitVault drills in `evidence/`).
 Testnet only (`qorechain-diana`).
 
 ## The design
@@ -80,7 +82,7 @@ keeps that lifecycle and adds the payment layer Protocol Builders actually score
 | Escape hatch / takeover | `bw watch --takeover N` | batches 3, 4, 6, 7, 10, 12 on Diana (T18) |
 | Solvency invariant | [`src/solvency.mjs`](src/solvency.mjs) | `bw status` / `watch`: `escrow ≥ liabilities` |
 | Withdrawal (Merkle; second try refused) | `bw exit` → `bw withdraw` | ONCHAIN withdraw rows |
-| Fast exit (LP pays now, collects after window) | `bw fastexit` / `bw lp` | txs `F805B23C…` / `BD58462E…` / `8EFBFE2C…` + receipt in `evidence/` |
+| Fast exit (LP hand cycle + Diana ExitVault) | `bw fastexit` / `bw lp`; `node scripts/fastexit-live.mjs` | hand cycle + vault `0x8049…6a15` (2 exits): [`evidence/ONCHAIN-fast-exits.md`](evidence/ONCHAIN-fast-exits.md) |
 | Disclosure ticket (one payment, no ML-KEM secret handed over) | [`src/disclose.mjs`](src/disclose.mjs) | `bw check-ticket evidence/ticket-bergwacht-1-23.json` |
 | Settlement receipt verified against the chain | `bw receipt` / `bw verify` | `evidence/receipt-bergwacht-1-batch0.json` |
 | EVM settlement via `pqcVerify` | `contracts/BergwachtSettlement.sol` | `bw check-settlement bergwacht-1 0` |
@@ -201,14 +203,15 @@ We lied to the chain four times on purpose. Each line says what it shows and wha
   collected the full 0.3 QOR with
   [`8EFBFE2C…`](https://explore.qore.network/tx/8EFBFE2CCCD413FFA14344EAD601BA5A827AC1E67E9BB3812D691E2E38C8C532?network=testnet)
   at 21:17: it paid 0.2985 and collected 0.3, the 0.5% fee.
+- **ExitVault on Diana: two fast exits through the deployed contract.** `BergwachtExitVault` at `0x8049a4d8d44221b4f38dc20109fe723f479a6a15` (quorum of two ML-DSA-87 keys, 0.5 % fee); hashes and UTC times in [`evidence/exit-vault-live-diana.json`](evidence/exit-vault-live-diana.json), [`evidence/exit-vault-live-diana-2.json`](evidence/exit-vault-live-diana-2.json) and [`evidence/ONCHAIN-fast-exits.md`](evidence/ONCHAIN-fast-exits.md). Replay with `node scripts/fastexit-live.mjs` (`deploy | fund | request | attest | front | pay | sweep | report`). Honest scope: two exits, quorum of our own two keys (auditor and EVM settler), relayer is a script not a VPS service.
 - **Fast-exit pilot, OFFLINE campaign.** `npm run fastexit-pilot:offline` runs 120 distinct withdrawals through the exit relayer and the vault mirror
   (restart after payout, duplicate inputs, a reserve/exposure circuit breaker, an empty reserve, late repayments) and reconciles the reserve to the unit:
-  [`docs/fastexit-pilot-offline.md`](docs/fastexit-pilot-offline.md). Fixtures only, no transaction; the Diana pilot (up to five withdrawals, payout latency, hashes) is pending #261.
-- **Bonded fast-exit pool (local EVM).** [A separate Diana vault](contracts/BergwachtBondedExitVault.sol)
+  [`docs/fastexit-pilot-offline.md`](docs/fastexit-pilot-offline.md). Fixtures only, no transaction.
+- **Bonded fast-exit pool (local EVM).** [BergwachtBondedExitVault.sol](contracts/BergwachtBondedExitVault.sol)
   reserves the entire advance in two watchers' bonds, independently of LP liquidity. Each withdrawal
   has a dedicated CREATE2 repayment address. Repayment releases the reserve. At timeout the vault
-  charges the missing principal, then restores the bond if payment arrives late. See [T15](THREAT_MODEL.md#t15-fast-exit-through-a-liquidity-provider)
-  for the replay and integration steps. This pool has no published Diana deployment yet.
+  charges the missing principal, then restores the bond if payment arrives late. See [T15](THREAT_MODEL.md#t15-fast-exit-through-a-liquidity-provider).
+  This bonded pool has no published Diana deployment yet (the live vault above is `BergwachtExitVault`).
 
 The chain's batch listing hides rejected batches, so a watchtower that only lists batches never sees
 one somebody else already proved wrong. Ours fills the gaps (`allBatches` in
