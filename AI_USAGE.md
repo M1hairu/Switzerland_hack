@@ -2,23 +2,31 @@
 
 Bergwacht was built by a two-person student team for
 **Build Before Q-Day: The QoreChain Developer Fest** (Protocol Builders, and the
-**Best AI-Native Build** special award). The implementer for most of the
-repository is an AI coding agent (Claude Code, Claude Opus / Sonnet by role).
-The teammate also worked in Cursor: 23 of the teammate's commits on `main` carry its
-`Co-authored-by: Cursor` trailer (`git log --grep="Co-authored-by: Cursor"`).
-The humans set direction, chose scope, ran every wallet and testnet action that
-needs a real key, and decided what ships. This file is the disclosure the award
-asks for: the **workflow**, the **generated work**, and the **human
-contribution**. Every number below comes from a command, a commit, an issue or
-a file in `evidence/` — not from prose alone.
+**Best AI-Native Build** special award). Most lines of code in this repository
+were typed by an AI coding agent (Claude Code, Claude Opus / Sonnet by role;
+the teammate also used Cursor — 23 of that person's commits on `main` carry
+`Co-authored-by: Cursor`, `git log --grep="Co-authored-by: Cursor"`). That is
+implementation volume, not ownership of the product.
 
-The design choice that separates this entry from "we used ChatGPT a lot" is
-simple: **the process is code**. Agents cannot talk their way past it. Hooks in
-this repository refuse edits outside a taken issue's worktree, refuse ending a
-turn with a red `npm test`, and a mutation script breaks the guard twelve ways to
-prove the refusals still fire. A fresh-context reviewer agent sees only the
-diff. A jury agent scores the repo from artifacts. Issues are the shared memory
-between sessions, so progress survives context compaction.
+**Humans owned the architecture and the judgement.** The public/sealed payment
+split, the binding rules (T6), the watchtower's own replay (not the operator's
+word), solvency as a separate alarm, which critique ideas ship and in what
+order, every wallet and testnet action that needs a real key, the demo and the
+submission form — those calls are human. Agents draft options, write the code
+under gates, and stop when a decision is about money, public wording or access
+not yet given. This file is the disclosure the award asks for: the
+**workflow**, the **generated work**, and the **human contribution**. Every
+number below comes from a command, a commit, an issue or a file in `evidence/`
+— not from prose alone.
+
+What separates this from "we handed the repo to a model" is twofold:
+**architecture stays with the team**, and **the process is code**. Agents
+cannot talk their way past the gates. Hooks refuse edits outside a taken
+issue's worktree, refuse ending a turn with a red `npm test`, and a mutation
+script breaks the guard twelve ways to prove the refusals still fire. A
+fresh-context reviewer agent sees only the diff. A jury agent scores the repo
+from artifacts. Issues are the shared memory between sessions, so progress
+survives context compaction.
 
 ```
  research agents ──► prototype ──► parallel critique (4 agents) ──► humans pick scope
@@ -39,9 +47,13 @@ between sessions, so progress survives context compaction.
 
 ## Principles
 
-1. **Humans decide; agents draft and implement.** Track, product framing, which
+1. **Humans own architecture; agents implement.** The protocol shape (what is
+   public vs sealed, how an instruction binds to a payment, how fraud is
+   proved, what is in or out of scope), the track, product framing, which
    critique ideas ship, order of work, wallets, funds, organiser contact and
-   the submission form are human. Agents propose and build.
+   the submission form are human. Agents propose options and write the
+   implementation under those decisions — they do not set the architecture by
+   defaulting into a merge.
 2. **Nothing is true because an agent said it.** Chain facts are read from the
    live testnet or from installed package source (`@qorechain/rdk`,
    `@qorechain/sdk`). Docs numbers come from a command or from `evidence/`.
@@ -223,8 +235,9 @@ says so.
 
 ## Generated work
 
-Almost all of the repository was produced by agents under the workflow above
-and accepted through the gates:
+Agents produced most of the *files* under the workflow above and the gates —
+as implementation of architecture the humans had already locked, not as a
+substitute for that lock:
 
 - **Runtime**: `bin/bergwacht.mjs`, `src/` (sealing, binding, replay,
   watchtower, settlement, compliance / Travel Rule, fast exit, solvency,
@@ -243,7 +256,8 @@ and accepted through the gates:
   factory / product issues that followed), including the critique-round
   backlog
 
-Agents also found design-critical facts by reading code, not by guessing:
+Agents also surfaced design-critical facts by reading code, not by guessing;
+the humans decided what those facts meant for the product:
 
 - From `executeQledger`: qledger-v1 execution skips any inbox post that is not
   a well-formed L2 transaction, so sealed instructions share the inbox without
@@ -255,11 +269,15 @@ Agents also found design-critical facts by reading code, not by guessing:
 
 ## Human contribution
 
+This is the line that matters for "AI-native" vs "AI-did-it": **volume of
+generated text is not the same as who designed the system.**
+
 | Area | Humans | Agents |
 |---|---|---|
+| Architecture | Locked the protocol shape: public L2 settlement + ML-KEM-sealed instructions in the same based inbox; binding rules (T6); watchtower with its own replay and local proof check; solvency as a separate alarm; escape-hatch takeover; what stays out of scope (full amount privacy / zk) | Drafted alternatives, measured inbox size and RDK behaviour, implemented the chosen design |
 | Scope | Chose the fest, the Protocol Builders track, the Bergwacht framing; decided which critique ideas ship and in what order; descoped items with reasons when the deadline forced it | Proposed options, scored the prototype, drafted the plan issue |
-| Process | Insisted the factory be *enforced* (hooks, worktrees, reviewer-before-merge), not aspirational | Implemented `issues.sh`, hooks, agents, mutations, CI |
-| Product code | Reviewed design and framing; refused merges on `rework` | Wrote the implementation, tests and docs |
+| Process | Insisted the factory be *enforced* (hooks, worktrees, reviewer-before-merge), not aspirational — so an agent cannot merge architecture by chatting | Implemented `issues.sh`, hooks, agents, mutations, CI |
+| Product code | Reviewed design against the locked architecture; refused merges on `rework` | Wrote the implementation, tests and docs under that architecture |
 | Testnet | Registration, team, wallets, funding, faucet / faucet alternatives, contact with organisers; every action that needs a real key | Drove scripts against keys the humans already placed; diagnosed chain behaviour from live reads |
 | Demo / submission | What goes in the video and the submission form; checked live runs before recording | Drafted scripts, README judge path, evidence packaging |
 | Judgement calls | Anything about money, public wording in the team's name, mainnet, or access not yet given | Escalate and stop |
