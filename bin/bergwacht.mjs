@@ -38,6 +38,7 @@ import { compareBoard, formatCompare, boardRoot, boardStatus, scanBoardRows } fr
 const BOARD_IDS_NOTE = "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch";
 import { takeOverDecision, takeOverPlanMatches } from "../src/escape.mjs";
 import { makeChallenger } from "../src/challenge.mjs";
+import { batchHistory, historyLines } from "../src/chain-history.mjs";
 import { assertFinal, attestArgs, contractFromOnchain, checkSettlement } from "../src/settle.mjs";
 import { rollupSolvency, solvencyLine } from "../src/solvency.mjs";
 import { parseQor } from "../src/amount.mjs";
@@ -497,6 +498,17 @@ const cmds = {
     check(await tx.submitBatch({ ...plan.input, stateRoot: wrong }, { fee: "auto", anchor: "off" }), c.y(`batch ${plan.input.batchIndex}: published with a WRONG state root`));
     log({ kind: "batch", index: Number(plan.input.batchIndex), honest: false });
     console.log(c.d("  the operator's bond is now at stake: anyone may prove the root wrong during the challenge window"));
+  },
+
+  // Keyless, read-only: every batch submission (who, anchored or not) and every rejection with the
+  // challenger and reward as the chain's events name them (#263, #264).
+  async history() {
+    const id = rollupId();
+    const r = await rest.getRollup(id);
+    const names = { operator: r.creator, watcher: hasAccount("watcher") ? addr("watcher") : undefined };
+    const lines = historyLines(await batchHistory(rest, id), names);
+    if (!lines.length) console.log("  no batches yet");
+    for (const l of lines) console.log(l);
   },
 
   async status() {
@@ -1150,6 +1162,7 @@ ${c.b("Bergwacht")}: a post-quantum payment rollup on QoreChain (testnet).
     exit <user> <QOR> --ref R    L2 withdrawal to the user's qor1 address + sealed instruction
     batch                        re-execute the inbox, submit the next batch (ML-DSA-87 anchor)
     status                       rollup, bond, inbox, batches, L2 balances
+    history                      keyless: each batch's submitter, anchored or not, and each rejection's challenger and reward
     withdraw [batch] [i]         pay withdrawal i of a final batch with a Merkle proof
     receipt [batch]              build + verify a settlement receipt (saved to evidence/)
     verify <receipt.json>        verify a receipt against the chain
