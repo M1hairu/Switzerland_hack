@@ -201,6 +201,8 @@
     main { padding: 20px 18px 72px; gap: 44px; }
     .strip { height: auto; } .brand { top: auto; right: auto; left: auto; }
     .figs { grid-template-columns: 1fr; gap: 18px; }
+    .scroll, .board .scroll, .inbox .scroll { overflow-x: auto; }
+    .card, .side { min-width: 0; overflow-x: auto; } main > * { min-width: 0; }
     .reg { grid-template-columns: auto auto; }
     .side { grid-template-columns: 1fr; }
     .fig .v { font-size: 56px; }
@@ -376,7 +378,7 @@ async function loadBoard() {
   const r = await fetch("/api/board"), b = await r.json();
   if (b.error) { $("board-meta").textContent = b.error; $("board").innerHTML = ""; return; }
   $("board-meta").textContent = `${b.totals.reexecuted} of ${b.totals.rollups} rollups re-executed, ${b.totals.verified} batches, ${b.totals.fraud} frauds`;
-  $("board-note").textContent = `Snapshot at height ${b.height}, ${new Date(b.at).toLocaleString()}: ${b.totals.rootsChecked} with roots checked, ${b.totals.pruned} pruned, ${b.totals.skipped} skipped.${b.ids ? ` ${b.ids}` : ""}`;
+  $("board-note").textContent = `Snapshot at height ${b.height}, ${new Date(b.at).toLocaleString()}: ${b.totals.rootsChecked} of the ${b.totals.reexecuted} with roots checked, ${b.totals.pruned} pruned, ${b.totals.skipped} skipped.${b.ids ? ` ${b.ids.charAt(0).toUpperCase()}${b.ids.slice(1)}` : ""}`;
   $("board").innerHTML = b.rows.map((r) => `<tr><td class="mono">${esc(r.rollup)}</td><td class="num">${r.posts ?? "–"}</td><td class="num">${r.lag ?? "–"}</td>
     <td class="num">${r.verified ?? "–"}</td><td class="num ${r.fraud ? "bad" : ""}">${r.fraud ?? "–"}</td><td class="num mute">${ago(r.lastBatchAgo)}</td>
     <td>${r.noBatches ? '<span class="mute">no batches yet</span>' : r.state === "verified" ? `${CK} <span class="ok">all roots match</span>` : r.state === "fraud" ? `${X} <span class="bad">fraud</span>` : r.pruned ? '<span class="warn">history pruned</span>' : `<span class="mute">${esc(r.note)}</span>`}</td></tr>`).join("");
@@ -414,7 +416,7 @@ async function loadInbox() {
   const d = await (await fetch(`/api/inbox?view=${view}`)).json();
   if (d.error) throw new Error(d.error);
   $("inbox").innerHTML = (d.rows.slice(0, 12).map(inboxRow).join("") || `<div class="mute">inbox is empty</div>`)
-    + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain and in <code>bergwacht status</code>.</div>` : "");
+    + (d.rows.length > 12 ? `<div class="more">The latest 12 of ${d.rows.length} posts; every post is on QoreChain; <code>bergwacht peek</code> lists them all.</div>` : "");
   const total = d.coverage.sealed + d.coverage.bare;
   $("s-cover").textContent = total ? `${d.coverage.sealed} / ${total}` : "–";
 }
