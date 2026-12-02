@@ -334,7 +334,7 @@
   ],
   "reconciled": true,
   "scope": "active rollups on the testnet; total counts non-rejected batches (rejected ones are listed per rollup); reproduced = inbox range hash and state root both match",
-  "command": "node bin/bergwacht.mjs board --coverage --jobs 8 --cache <dir>",
+  "command": "node bin/bergwacht.mjs board --coverage --jobs 8 --cache <dir>, then the same command with --minutes -1 (budget already spent: rollups without a finished replay are listed unchecked with reason \"run budget exhausted\")",
   "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch",
   "sample": {
     "rollup": "bergwacht-1",

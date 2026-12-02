@@ -76,6 +76,10 @@
             "additionalContext": "ML-DSA-87 exit claim attestations"
           },
           {
+            "location": "src/fastexit-pilot.mjs",
+            "additionalContext": "offline pilot: fresh ML-DSA-87 test keys sign exit claims; no key leaves the process"
+          },
+          {
             "location": "src/bonded-exit.mjs",
             "additionalContext": "ML-DSA-87 signature over the replay-checked bonded exit route"
           },
@@ -836,6 +840,10 @@
       },
       "evidence": {
         "occurrences": [
+          {
+            "location": "src/fastexit-pilot.mjs",
+            "additionalContext": "offline pilot: fresh test keypairs"
+          },
           {
             "location": "src/evm.mjs",
             "additionalContext": "generateMnemonic for the settler account"

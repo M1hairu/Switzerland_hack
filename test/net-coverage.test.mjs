@@ -11,6 +11,7 @@ test("a batch is reproduced only when the inbox range hash AND the state root bo
   assert.equal(classifyBatch({ ...ok, replayedStateRoot: H("c") }).state, "divergent");
   assert.equal(classifyBatch({ ...ok, replayedDataHash: H("c") }).state, "divergent");
   assert.equal(classifyBatch({ ...ok, withdrawalsOk: false }).state, "divergent");
+  assert.equal(classifyBatch({ ...ok, withdrawalsOk: false }).state, "divergent", "state root matches, withdrawals root does not");
   assert.equal(classifyBatch({ ...ok, stateRoot: H("A") }).state, "reproduced", "hex case does not matter");
 });
 
@@ -132,4 +133,6 @@ test("the committed evidence/net-coverage.json reconciles", { skip: !existsSync(
   assert.deepEqual(checkCoverage(doc), []);
   assert.ok(doc.at && doc.height > 0 && doc.command);
   assert.ok(!JSON.stringify(doc).match(/"rollup":\s*"(?!net-\d+|bergwacht-|setoff-1)/), "other teams' ids stay anonymised");
+  const text = readFileSync(new URL("../evidence/net-coverage.md", import.meta.url), "utf8") + (doc.runNote ?? "") + (doc.command ?? "");
+  assert.ok(!/sealed-scouts|\bnet-\d+-/i.test(text) && !/[a-z]+-scouts-\d/.test(text), "no other team's rollup id in the md or the run note");
 });
