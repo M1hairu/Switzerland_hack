@@ -8,6 +8,7 @@
  * @returns {{ ok: boolean, reason: string }}
  */
 export function checkDust({ amountUqor, minUqor = 1000n }) {
+  if (typeof amountUqor !== "bigint" || typeof minUqor !== "bigint") throw new TypeError("amountUqor and minUqor must be bigint");
   if (minUqor < 0n) throw new RangeError("minUqor must not be negative");
   if (amountUqor < minUqor) return { ok: false, reason: "dust: amount is below the minimum" };
   return { ok: true, reason: "amount meets the minimum" };
