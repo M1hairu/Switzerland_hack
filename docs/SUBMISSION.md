@@ -90,8 +90,11 @@ Live on testnet as `bergwacht-1`:
   operator published three wrong roots on purpose. Independent challengers got all three rejected
   and the operator's bond slashed, and our replay agreed each time (`evidence/ONCHAIN.md`). For batch 5
   our own challenge was ready but not needed.
-- **Escape hatch.** When the operator stalled, the watchtower submitted batches 3, 4 and 6 itself.
-  All three are `finalized` on chain (heights 11112359, 11112437 and 11113415).
+- **Escape hatch.** Batching went on without the operator: the watchtower account submitted
+  batch 3 by hand and batches 4, 6 and 7 from its own replay (unanchored, THREAT_MODEL T18). All
+  four are `finalized` on chain (`finalized_at` 11112359, 11112437, 11113415 and 11114050; check
+  them with `curl https://api-testnet.qore.host/qorechain/rdk/v1/batch/bergwacht-1/3`, and /4, /6,
+  /7).
 - **Disclosure ticket.** It opens exactly one payment for a regulator. The other payments stay
   sealed.
 - **Q-Day drill.** With a stolen classical key, the chain still refuses a transfer and an inbox
@@ -129,7 +132,7 @@ the README.
   - Reviews caught real bugs before merge, each with a red test and a fix commit (`AI_USAGE.md`).
   - The team's people and their agent sessions worked in parallel, coordinating through issue comments.
 - **Tests.** *(live: `npm test`)* offline tests for sealing, binding, replay, the watchtower, the
-  escape hatch, solvency and the CBOM. Mutation passes run on the guards. The red-team runner
+  escape hatch, solvency and the CBOM. Mutation passes run on the process guard (`scripts/mutations.sh`). The red-team runner
   counts attacks, controls, static checks and model checks separately.
 - **Honest limits.** These are stated in the repository (README, THREAT_MODEL residuals, code
   comments):
