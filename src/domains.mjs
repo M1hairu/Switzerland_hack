@@ -4,6 +4,7 @@
 
 /** @type {{ name: string, prefix: string }[]} */
 export const DOMAINS = [
+  { name: "auditor-archive", prefix: "bergwacht-auditor-archive" },
   { name: "coverage-receipt", prefix: "bergwacht-coverage-receipt" },
   { name: "data-receipt", prefix: "bergwacht-data-receipt" },
   { name: "disclosure-ticket", prefix: "bergwacht-disclosure-ticket" },
