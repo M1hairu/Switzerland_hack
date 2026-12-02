@@ -264,7 +264,7 @@ bw rotate auditor                          # new ML-KEM-1024 key on chain; old p
 bw pay ana ben 0.05 --ref X --stale-auditor   # the watchtower flags it STALE
 bw qday                                    # a stolen secp256k1 key moves nothing
 
-bw board                                   # ~9 min (measured 530 s); re-execute every based rollup on the testnet (read-only; the committed
+bw board                                   # re-execute every based rollup on the testnet (read-only; the committed
                                            #   evidence/network-board.json lists other teams' rollups as net-NN)
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
@@ -275,6 +275,18 @@ Watch alerts go to the terminal or service journal and to `events.jsonl`
 in that directory. The event kinds are `batch-delay`, `fraud-detected`
 and `solvency-breach`. The delay limit is 120 blocks by default.
 Set `--takeover <blocks>` to change that limit and enable takeover.
+
+Run a second watchtower from a separate cache directory to monitor batch roots and solvency without
+wallet keys. Add `--once` for a single poll that exits with status 1 if batch replay fails or finds a
+root mismatch in a batch still on chain.
+
+```bash
+BERGWACHT_DIR="$HOME/.config/bergwacht-observer" BERGWACHT_ROLLUP=bergwacht-1 \
+  node bin/bergwacht.mjs watch --observe --subscribe
+```
+
+The network board scans three rollups concurrently by default. Set `bw board --jobs 1` for serial
+requests or choose up to eight workers.
 
 ExitVault, instant-exit and exit-relayer are modules with tests, not deployed and not in the CLI.
 `src/scenario-cycle.mjs` runs the whole instant-exit cycle **offline, on fixtures** (no chain, no

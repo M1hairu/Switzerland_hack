@@ -13,7 +13,7 @@
 import { readFileSync, writeFileSync, renameSync, existsSync } from "node:fs";
 import path from "node:path";
 import {
-  buildQledgerFraudProof, checkQledgerFraud, withdrawalsRootMatches, QledgerLedger, bytesToHex, hexToBytes,
+  buildQledgerFraudProof, checkQledgerFraud, isRestNotFound, withdrawalsRootMatches, QledgerLedger, bytesToHex, hexToBytes,
 } from "@qorechain/rdk";
 import { CHAIN, DIR, rest, ensureDir, ledgerFrom, ledgerToJson, log } from "./lib.mjs";
 import { batchEntries, accAt, entriesBetween } from "./inbox.mjs";
@@ -34,7 +34,13 @@ export const batchKey = (b) => `${b.batchIndex}@${b.submittedAt}`;
  */
 export async function allBatches(rollupId) {
   const have = new Map((await rest.listBatches(rollupId)).map((b) => [b.batchIndex, b]));
-  const get = (i) => rest.getBatch(rollupId, i).catch(() => null);
+  const get = async (i) => {
+    try { return await rest.getBatch(rollupId, i); }
+    catch (err) {
+      if (isRestNotFound(err)) return null;
+      throw err;
+    }
+  };
   const max = Math.max(-1, ...have.keys());
   for (let i = 0; i < max; i++) if (!have.has(i)) { const b = await get(i); if (b) have.set(i, b); }
   for (let i = max + 1; ; i++) { const b = await get(i); if (!b) break; have.set(i, b); }
@@ -97,13 +103,14 @@ export function watchAlerts(rollup) {
 export class Replayer {
   /**
    * @param {string} rollupId
-   * @param {{ ours?: Set<string>, resume?: boolean }} [opts] `ours`: addresses whose batches we remember;
+   * @param {{ ours?: Set<string>, resume?: boolean, prepareProofs?: boolean }} [opts] `ours`: addresses whose batches we remember;
    *   `resume: false` ignores a saved snapshot, so every batch is re-executed by this process (public dashboard)
    */
-  constructor(rollupId, { ours = new Set(), listBatches = allBatches, resume = true } = {}) {
+  constructor(rollupId, { ours = new Set(), listBatches = allBatches, resume = true, prepareProofs = true } = {}) {
     this.rollupId = rollupId;
     this.ours = ours;
     this.listBatches = listBatches;
+    this.prepareProofs = prepareProofs;
     this.queue = Promise.resolve(); // syncs run one after the other (watch loop, events, solvency)
     this.reported = new Map(); // batchKey → status last handed to an onBatch callback
     this.env = { chainId: CHAIN, rollupId };
@@ -137,6 +144,9 @@ export class Replayer {
     const wOk = withdrawalsRootMatches(b.withdrawalsRoot, r.withdrawalsRoot, Boolean(b.withdrawalsRootReduced));
     if (stateOk && wOk) {
       return { valid: true, entries, executed: r.executed, withdrawals: r.withdrawals, ledger: next, links: nextLinks, honestRoot: bytesToHex(r.stateRoot) };
+    }
+    if (!this.prepareProofs) {
+      return { valid: false, stateOk, withdrawalsOk: wOk, honestRoot: bytesToHex(r.stateRoot) };
     }
     const accFrom = await accAt(this.rollupId, b.inboxStart);
     const { proof, honest } = buildQledgerFraudProof(this.env, ledger.clone(), accFrom, entries);

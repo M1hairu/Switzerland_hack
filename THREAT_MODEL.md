@@ -333,7 +333,8 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   based qledger-v1 rollup submitter bonds are per account, so any account that bonds may submit
   the next batch. When posts have waited `<blocks>` without a batch, and no wrong batch is still
   standing, the watchtower bonds itself (1,000 QOR) and submits the batch its own replay computed.
-  Users' deposits, payments and exits therefore keep settling without the operator.
+  Takeover requires a successful replay in the current poll. Before submitting, the watchtower
+  checks that the plan still starts at the same consumed inbox sequence and accumulator.
 - **Live:** on `bergwacht-1` the watcher account (not the rollup's creator) bonded (tx `723E9237…`)
   and submitted batch 3 by hand (`1031FDA9…`), which shows the chain accepts a non-creator
   submitter. Then `watch --takeover 30`, with the operator idle, submitted batch 4 on its own

@@ -27,3 +27,10 @@ export function takeOverDecision({ head, consumed, oldestPendingHeight, tipHeigh
 export function standingFraud(batches, verdicts, keyOf) {
   return batches.some((b) => !/REJECT/i.test(String(b.status)) && verdicts.get(keyOf(b))?.valid === false);
 }
+
+/** Verify that the plan still starts at the same consumed inbox position. */
+export function takeOverPlanMatches(before, after, plan) {
+  return before.consumedSequence === after.consumedSequence
+    && before.consumedAcc === after.consumedAcc
+    && BigInt(plan.input.inboxEnd) - BigInt(plan.entries.length) === BigInt(before.consumedSequence);
+}
