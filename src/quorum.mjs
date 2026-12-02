@@ -1,7 +1,8 @@
 // Quorum of signed watchtower verdicts for one batch.
 //
-// A challenge must not go out while two honest signatures disagree on the state
-// root. Signatures are checked in this file. verdict-sign.mjs is a separate
+// A challenge must not go out while two trusted watchtowers disagree on the state
+// root of this batch. A verdict counts only when its key is in trustedKeys and it
+// names the expected rollupId and batchIndex. Signatures are checked in this file. verdict-sign.mjs is a separate
 // issue and is not imported; the signed bytes match that issue.
 //
 // SHA-256 of UTF-8 "bergwacht-verdict-v1" concatenated with the canonical JSON
@@ -11,7 +12,7 @@
 
 import { createHash } from "node:crypto";
 import { ml_dsa44 } from "@noble/post-quantum/ml-dsa.js";
-import { hexToBytes } from "@qorechain/rdk";
+import { bytesToHex, hexToBytes } from "@qorechain/rdk";
 import { canonical } from "./sealed.mjs";
 
 const enc = new TextEncoder();
@@ -82,17 +83,22 @@ function decide(roots) {
 
 /**
  * @param {object[]} verdicts  verdict files
+ * @param {{ rollupId: string, batchIndex: number, trustedKeys: (string|Uint8Array)[] }} expected
+ *   only verdicts for this rollup and batch, signed by one of these ML-DSA-44 keys, count
  * @returns {"agree" | "hold" | "none"}
- *   agree — at least one valid signature, and every valid one names the same root
- *   hold  — two or more valid signatures name different roots
- *   none  — no valid signature remains (an invalid signature does not count)
+ *   agree — at least one counted signature, and every counted one names the same root
+ *   hold  — two or more counted signatures name different roots
+ *   none  — nothing counts (an invalid signature, an untrusted key or another batch does not)
  */
-export function quorum(verdicts) {
+export function quorum(verdicts, { rollupId, batchIndex, trustedKeys } = {}) {
   const roots = new Set();
-  if (!Array.isArray(verdicts)) return "none";
+  if (!Array.isArray(verdicts) || !Array.isArray(trustedKeys)) return "none";
+  const trusted = new Set(trustedKeys.map((k) => (typeof k === "string" ? k : bytesToHex(k)).toLowerCase()));
   for (const verdict of verdicts) {
     const checked = verifyVerdict(verdict);
     if (!checked.ok) continue;
+    if (verdict.verdict.rollupId !== rollupId || verdict.verdict.batchIndex !== batchIndex) continue;
+    if (!trusted.has(verdict.publicKey.toLowerCase())) continue;
     roots.add(checked.stateRoot);
   }
   return decide(roots);
