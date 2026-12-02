@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { StargateClient } from "@cosmjs/stargate";
 import { resolveSignBytesVersion } from "@qorechain/sdk";
 import { planQledgerBatch, createRdkRegistry, signerFromEnv, pqcKeypairFromEnv, bytesToHex } from "@qorechain/rdk";
-import { CHAIN, EXPLORER, rdk, rest, loadAccount, waitBlocks, sleep } from "../src/lib.mjs";
+import { CHAIN, explorerTx, rdk, rest, loadAccount, waitBlocks, sleep } from "../src/lib.mjs";
 import { Replayer } from "../src/watchtower.mjs";
 import { accAt } from "../src/inbox.mjs";
 import { planAtomicDrill, buildMultiSignerHybridTx, grantSubmitMsg, revokeSubmitMsg } from "../src/atomic-drill.mjs";
@@ -68,7 +68,7 @@ operator.role = "operator"; watcher.role = "watcher";
 if (process.argv.includes("--grant")) {
   const expiration = new Date(Date.now() + 2 * 3600_000);
   const res = await sendAs(operator, [grantSubmitMsg({ granter: operator.address, grantee: watcher.address, expiration })], "bergwacht #217: watcher may submit ONE drill batch for the operator (MsgSubmitBatch only, 2 h)", 300_000n);
-  console.log(`grant MsgSubmitBatch → watcher until ${expiration.toISOString()}: code ${res.code} ${EXPLORER}${res.transactionHash}`);
+  console.log(`grant MsgSubmitBatch → watcher until ${expiration.toISOString()}: code ${res.code} ${explorerTx(res.transactionHash)}`);
   if (res.code !== 0) throw new Error(res.rawLog);
   process.exit(0);
 }
@@ -96,7 +96,7 @@ if (!send) { console.log("dry run: nothing broadcast (add --send)"); process.exi
 
 const before = { watcher: await balance(watcher.address), operator: await balance(operator.address), stake: r.stakeAmount, escrow: r.escrowBalance };
 const res = await sendAs(watcher, d.messages, MEMO, (gasUsed * 14n) / 10n);
-console.log(`  broadcast: code ${res.code} height ${res.height} ${EXPLORER}${res.transactionHash}`);
+console.log(`  broadcast: code ${res.code} height ${res.height} ${explorerTx(res.transactionHash)}`);
 if (res.code !== 0) throw new Error(`refused: ${res.rawLog}`);
 await sleep(3000);
 const batch = await rest.getBatch(id, plan.input.batchIndex);
@@ -106,7 +106,7 @@ const fraudUpheld = fu ? Object.fromEntries(fu.attributes.map((x) => [x.key, x.v
 const r2 = await rest.getRollup(id);
 const after = { watcher: await balance(watcher.address), operator: await balance(operator.address), stake: r2.stakeAmount, escrow: r2.escrowBalance };
 const rv = await sendAs(operator, [revokeSubmitMsg({ granter: operator.address, grantee: watcher.address })], "bergwacht #217: drill over, grant revoked", 300_000n);
-console.log(`  grant revoked: code ${rv.code} ${EXPLORER}${rv.transactionHash}`);
+console.log(`  grant revoked: code ${rv.code} ${explorerTx(rv.transactionHash)}`);
 if (rv.code !== 0) console.error(`  WARNING: revoke failed (${rv.rawLog}); the grant expires on its own within 2 h`);
 const str = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, String(v)]));
 const ev = {

@@ -47,7 +47,7 @@ This document lists what we protect, against whom, how, and what we do **not** p
   On restart it resumes from its saved final batch and re-checks batches after that checkpoint.
 - **Demo:** `bergwacht cheat` flips one bit of an honest root; `bergwacht watch` catches it.
 - **Live result:** we published three wrong roots on `bergwacht-1` (batches 1, 2 and 5). Three
-  different testnet watchtowers not run by us proved them wrong one or two blocks later (txs
+  testnet watchtowers of the Wicketgate team, not run by us, proved them wrong one or two blocks later (txs
   `3F0EBF0B…`, `A07740C7…`, `198EA429…` in `evidence/ONCHAIN.md`); the chain rejected each,
   rolled the inbox back and slashed 1,000 QOR of bond each time. Our watchtower reached the same
   verdict with a locally checked proof; with `watch --subscribe` the event for batch 5 arrived in
@@ -168,8 +168,8 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   instruction. Ana re-posts her instruction for the record.
 - **The BWSI version byte is not AEAD-bound.** Rewriting a v2 post as v1 yields a plaintext that
   does not parse (the 2420-byte signature comes first), so the post fails to open (`not valid JSON`;
-  version byte written at `src/sealed.mjs:97`, plaintext split in `splitPlaintext`, `src/sealed.mjs:125`,
-  surfaced as `openError` at `src/server.mjs:166`). A v1 post is only as authentic as its pairing
+  version byte written by `sealInstruction`, plaintext split in `splitPlaintext` (both `src/sealed.mjs`),
+  surfaced as `openError` in `inboxRows` in `src/server.mjs`). A v1 post is only as authentic as its pairing
   (same linked wallet, executed tx), and only the payer can produce that.
 - **Before this design:** an earlier version checked only rules 1–4; a reviewer showed that a
   replayed copy let anyone attach an annotation. That is fixed and covered by tests.
@@ -287,7 +287,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   only target) opened by a hybrid-signed native transaction, so a leaked ECDSA key of the settler
   can do almost nothing.
 - **Residual:** the anchor proves *who signed* the root, not that it is *final*. Callers must use
-  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal`, src/settle.mjs:10, called at bin/bergwacht.mjs:680 before anything is signed or simulated);
+  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal` in `src/settle.mjs`, called by the `settle` command in `bin/bergwacht.mjs` before anything is signed or simulated);
   a contract-side finality check would need a chain query precompile that the testnet lacks.
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.
@@ -301,6 +301,19 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   compiled ABI have no such guard); it is not proof of on-chain behaviour. Fix: an `AlreadyAttested`
   revert when the slot is already filled. That changes the contract, so it needs a redeploy; not
   done, nothing was deployed for this.
+
+- **Staged fix (#265), not deployed:** a per-record key `(creator, layerId, batchIndex, stateRoot)`
+  (two signed roots at one index become two records; `key` and `proveBalance` take the root) is
+  written, compiled and tested on branch `worktree-265-settle-contract`. It changes the ABI, so it
+  waits for a redeploy by a human; until then the overwrite above stays a residual of the deployed
+  contract and `check-settlement` is unchanged.
+- **Finality is read from Diana, not from the contract:** the web verifier (`web/verify.html`,
+  `verifyReceipt` in src/verify-core.mjs; not the CLI `bergwacht verify`) shows a receipt's anchor as
+  final (row `anchorFinal`) only when its root equals the root of the chain's finalized batch
+  (`anchorFinality`, src/settle.mjs). A different root at that index is `root-mismatch` (NOT VALID);
+  the same root with the window open or the batch rejected is `not-final` (headline "VALID · not
+  final yet"); a failed or empty read is `unavailable` (headline "VALID · finality not checked").
+  Only `final` reads as plain VALID. Tests: `test/settle.test.mjs`, `test/web-verify.test.mjs`.
 
 ### T17. The escrow no longer covers what the rollup owes (insolvency without a fraud proof)
 
