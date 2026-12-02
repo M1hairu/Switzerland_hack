@@ -168,8 +168,8 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   instruction. Ana re-posts her instruction for the record.
 - **The BWSI version byte is not AEAD-bound.** Rewriting a v2 post as v1 yields a plaintext that
   does not parse (the 2420-byte signature comes first), so the post fails to open (`not valid JSON`;
-  version byte written at `src/sealed.mjs:97`, plaintext split in `splitPlaintext`, `src/sealed.mjs:125`,
-  surfaced as `openError` at `src/server.mjs:166`). A v1 post is only as authentic as its pairing
+  version byte written by `sealInstruction`, plaintext split in `splitPlaintext` (both `src/sealed.mjs`),
+  surfaced as `openError` in `inboxRows` in `src/server.mjs`). A v1 post is only as authentic as its pairing
   (same linked wallet, executed tx), and only the payer can produce that.
 - **Before this design:** an earlier version checked only rules 1–4; a reviewer showed that a
   replayed copy let anyone attach an annotation. That is fixed and covered by tests.
@@ -287,7 +287,7 @@ Example: Mallory posts an instruction saying Ana's payment to Ben was for "INV-F
   only target) opened by a hybrid-signed native transaction, so a leaked ECDSA key of the settler
   can do almost nothing.
 - **Residual:** the anchor proves *who signed* the root, not that it is *final*. Callers must use
-  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal`, src/settle.mjs:10, called at bin/bergwacht.mjs:680 before anything is signed or simulated);
+  roots of batches past their challenge window (`bergwacht settle` only attests final batches: `assertFinal` in `src/settle.mjs`, called by the `settle` command in `bin/bergwacht.mjs` before anything is signed or simulated);
   a contract-side finality check would need a chain query precompile that the testnet lacks.
   The withdrawals tree uses SHAKE-256, not available in the EVM, so the contract verifies
   account balances, not withdrawals.

@@ -912,7 +912,7 @@ const cmds = {
     if (f.jobs === true || !Number.isInteger(jobs) || jobs < 1 || jobs > 8) throw new Error("usage: --jobs <1–8>");
     const tip = await rest.getLatestHeight();
     const all = (await rest.listRollups()).filter((r) => /^(ROLLUP_STATUS_)?ACTIVE$/i.test(r.status));
-    console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes each one`));
+    console.log(c.b(`Bergwacht network board: ${all.length} active rollups, our watchtower re-executes every based one whose history the node still serves (up to ${maxPosts} posts)`));
     const rows = await scanBoardRows(all, jobs, async (r) => {
       const row = { rollup: r.rollupId, idHash: idHash(r.rollupId) };
       try {
