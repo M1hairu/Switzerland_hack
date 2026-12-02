@@ -1,16 +1,15 @@
 {
-  "at": "2026-12-02T21:49:59.530Z",
-  "height": 11169487,
+  "at": "2026-12-02T23:56:26.290Z",
+  "height": 11174680,
   "rollupsListed": 26,
   "rollupsCovered": 16,
-  "total": 4861,
+  "total": 4883,
   "reproduced": 616,
   "divergent": 0,
-  "unchecked": 4245,
+  "unchecked": 4267,
   "reasons": {
     "not qledger-v1 (unknown)": 20,
-    "history pruned by the node: cannot re-execute from genesis": 282,
-    "run budget exhausted: the replay of this rollup did not complete": 3943
+    "history pruned by the node: cannot re-execute from genesis": 4247
   },
   "rollups": [
     {
@@ -204,18 +203,18 @@
     {
       "rollup": "net-16",
       "idHash": "8d693857c1c02a82fcfc98a75f9278e3c5632be0e0289e88072aa1c122867a1b",
-      "total": 3943,
+      "total": 3965,
       "reproduced": 0,
       "divergent": 0,
-      "unchecked": 3943,
+      "unchecked": 3965,
       "ranges": [
         {
           "from": 0,
-          "to": 3942,
-          "reason": "run budget exhausted: the replay of this rollup did not complete"
+          "to": 3964,
+          "reason": "history pruned by the node: cannot re-execute from genesis"
         }
       ],
-      "replayedAtHeight": 11169494
+      "replayedAtHeight": 11174686
     },
     {
       "rollup": "setoff-1",
@@ -334,12 +333,12 @@
   ],
   "reconciled": true,
   "scope": "active rollups on the testnet; total counts non-rejected batches (rejected ones are listed per rollup); reproduced = inbox range hash and state root both match",
-  "command": "node bin/bergwacht.mjs board --coverage --jobs 8 --cache <dir>, then the same command with --minutes -1 (budget already spent: rollups without a finished replay are listed unchecked with reason \"run budget exhausted\")",
+  "command": "node bin/bergwacht.mjs board --coverage --only 8d693857c1c02a82fcfc98a75f9278e3c5632be0e0289e88072aa1c122867a1b --merge-prev evidence/net-coverage.json (code at 85f506d, PR #327: --merge-prev is not on main yet; net-16 posts pre-fetched on the VPS into the Inbox cache, run log: evidence/net16-pruned-run-2026-12-02.md)",
   "ids": "other teams' rollup ids withheld (net-NN); reproduce the full table with: bergwacht board (read-only). idHash = sha256(rollup id), hex: it can be reversed against the public rollup list on purpose, so board --compare works for anyone. stateRoot = the chain's own state_root of batch rootBatch",
   "sample": {
     "rollup": "bergwacht-1",
     "batch": 12,
     "command": "node bin/bergwacht.mjs board --only bergwacht-1 --batch 12"
   },
-  "runNote": "net-16 (3,943 batches) did not finish: two full replay attempts (~16 and ~39 min) ended without a result before the deadline, so all its batches are unchecked and none counted as reproduced. The other rollups were replayed in full by the same command; a re-run with a working net-16 replay fills it in."
+  "runNote": "net-16 (3,965 batches) is unchecked, reason \"history pruned by the node\": all 42,649 of its inbox entries were downloaded and the replay ran to completion on 2 Dec 2026 at 23:56 UTC (run log: evidence/net16-pruned-run-2026-12-02.md), but the node no longer serves the inbox accumulator at its early sequences (\"the chain no longer holds the accumulator\"), so no range can be authenticated from genesis and no batch is counted as reproduced. Fix path, not done yet: authenticate the whole inbox at once by accumulating every entry from sequence 1 and comparing with the latest accumulator the node still serves."
 }

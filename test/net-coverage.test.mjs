@@ -136,3 +136,16 @@ test("the committed evidence/net-coverage.json reconciles", { skip: !existsSync(
   const text = readFileSync(new URL("../evidence/net-coverage.md", import.meta.url), "utf8") + (doc.runNote ?? "") + (doc.command ?? "");
   assert.ok(!/sealed-scouts|\bnet-\d+-/i.test(text) && !/[a-z]+-scouts-\d/.test(text), "no other team's rollup id in the md or the run note");
 });
+
+// #329: the run note gives the same reason for net-16's unchecked batches as the JSON does.
+test("evidence/net-coverage.md states the JSON's reason for net-16's unchecked batches", () => {
+  const doc = JSON.parse(readFileSync(new URL("../evidence/net-coverage.json", import.meta.url), "utf8"));
+  const md = readFileSync(new URL("../evidence/net-coverage.md", import.meta.url), "utf8");
+  const n16 = doc.rollups.find((r) => r.rollup === "net-16");
+  assert.ok(n16, "net-16 row");
+  const reasons = [...new Set((n16.ranges ?? []).map((g) => g.reason))];
+  assert.ok(reasons.length, "net-16 has unchecked ranges with a reason");
+  const note = (md.match(/^Run note:.*$/m) ?? [""])[0];
+  for (const why of reasons) assert.ok(note.includes(why.split(":")[0]), `run note says "${why.split(":")[0]}"`);
+  if (reasons.every((w) => /pruned/.test(w))) assert.doesNotMatch(note, /did not finish/, "not 'did not finish' when the node pruned it");
+});

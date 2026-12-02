@@ -277,6 +277,8 @@ bw board --coverage --jobs 8               # dated count of independently replay
                                            #   reproduced = inbox range hash AND state root match; see evidence/net-coverage.json
 bw board --only bergwacht-1 --batch 3      # reproduce one batch of that count (any rollup id, or sha256(id) for a net-NN row)
                                            #   dated counts, reasons for every unchecked range: evidence/net-coverage.md
+                                           #   limit: a rollup whose early inbox accumulator the node has pruned stays unchecked
+                                           #   (net-16: all posts downloaded, no range authenticable from genesis; see the run note)
 bw evidence                                # evidence/ONCHAIN.md from the event log
 ```
 
