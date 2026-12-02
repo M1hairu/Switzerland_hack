@@ -8,11 +8,10 @@
 <link rel="stylesheet" href="../../web/brand.css">
 <style>
 html,body{margin:0;width:1920px;height:1080px;overflow:hidden;background:var(--night)}
-body{background:radial-gradient(1400px 700px at 70% 0%,rgba(30,44,78,.35),transparent 70%),var(--night)}
-.win{position:absolute;left:120px;right:120px;top:72px;height:780px;border:1px solid var(--hair);background:rgba(4,6,12,.72);
-  box-shadow:0 30px 80px rgba(0,0,0,.45)}
+body{background:transparent}
+.win{position:absolute;left:120px;right:120px;top:72px;height:780px}
 .bar{height:54px;display:flex;align-items:center;gap:16px;padding:0 30px;border-bottom:1px solid var(--hair);
-  font:400 18px/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;color:var(--silver)}
+  font:400 21px/1 var(--text);color:var(--silver)}
 .bar svg{width:24px;height:24px}
 .bar .r{margin-left:auto;color:var(--silver-dim)}
 .bar b{color:var(--parchment);font-weight:600}
@@ -33,7 +32,8 @@ body{background:radial-gradient(1400px 700px at 70% 0%,rgba(30,44,78,.35),transp
 /* ANSI, mapped onto the brand: success = the one gold, failure/alert = coral, dim = silver */
 .a1{font-weight:600;color:#f6f1e6}.a2{color:var(--silver-dim)}.a32{color:var(--gold)}.a31{color:var(--coral)}.a33{color:var(--coral)}.a36{color:#aebbd0}
 </style></head><body>
-<div class="win">
+<script src="../../web/atmos.js"></script>
+<div class="win cell">
   <div class="bar">
     <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="#ece6d8" stroke-width="1.6" stroke-linecap="square"/><circle cx="12.5" cy="7" r="1.9" fill="#E8B04B"/></svg>
     <b>bergwacht</b><span id="title">cli</span><span class="r" id="right">qorechain-diana · testnet</span>

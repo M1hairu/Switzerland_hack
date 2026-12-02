@@ -15,7 +15,8 @@ test("#231 captions, cards and the cover: reading text in --sans, nothing italic
   for (const p of ["media/video/caption.html", "media/video/card.html", "media/cover.html"]) {
     const s = read(p);
     assert.doesNotMatch(s, /italic/, `${p}: no italic`);
-    assert.match(s, /var\(--sans\)/, `${p}: uses --sans`);
+    assert.match(s, /var\(--text\)/, `${p}: uses --text (Source Serif 4, #239)`);
+    assert.doesNotMatch(s, /var\(--sans\)|Inter/, `${p}: no Inter`);
   }
 });
 

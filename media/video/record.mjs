@@ -327,7 +327,7 @@ const RECIPES = {
   }, async (p, at) => {
     const r = p.r;
     // batches 7, 6, 4, 3: submitted by the watcher, unanchored, finalized
-    const fin = (n) => `#batches tr:has(td:text-is("${n}")):has-text("finalized") td:nth-child(2)`;
+    const fin = (n) => `#batches tr:has(td:text-is("${n}")):has-text("final") td:nth-child(2)`;
     for (const [t, n] of [[0.2, 7], [1.0, 6], [1.8, 4], [2.6, 3]]) { await at(t); await r.glide(fin(n), 700, { fx: 0.45 }); }
     await at(3.6); await r.scroll("max", 1500);
     await at(5.0); await r.glide("#parties tr:has-text('watcher') td:last-child", 1200, { fx: 0.45 });

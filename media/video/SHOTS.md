@@ -35,10 +35,10 @@ caption length (≤ 12 words) and that every file named here exists.
 | 07c | 7 | term-settle | 06 · Settlement · read-only, run 2 Dec 2026 | `bergwacht check-settlement bergwacht-1 0` → `media/video/live/check-settlement.txt` | The EVM contract checks the anchor with pqcVerify; a forgery reverts. |
 | 08a | 9 | term-qday | 07 · Stolen key · CLI output from the testnet run | `bergwacht qday` → `media/captures/05-qday.txt` | A stolen secp256k1 key moves nothing: classical-only transactions are refused. |
 | 08b | 7 | term-cosigner | 07 · Stolen key · co-signer probe, testnet | `evidence/cosigner-probe.json` → `media/video/live/cosigner.txt` | Smuggled in as a second signer, the stolen key is refused too. |
-| 09a | 7 | term-escape | 08 · The watch batches too · CLI output | `bergwacht watch` → `media/captures/28-escape-live.txt` | In the escape-hatch run the watcher submitted batches 3, 4, 6, 7 — |
+| 09a | 7 | term-escape | 08 · The watch batches too · CLI output | `bergwacht watch` → `media/captures/28-escape-live.txt` | Operator quiet: the watcher submitted batches 4, 6 and 7 itself — |
 | 09b | 4 | web-watchlog | 08 · The watch batches too · live site | https://bergwacht.nedovost.org batches 7, 6, 4, 3 (unanchored, finalized) | — all final. |
 | 09c | 3 | web-watchlog | 08 · The watch batches too · live site | same take: Parties, watcher row (no caption: the row is the caption) | — |
-| 10 | 7 | web-board | 09 · Network board · live site | https://bergwacht.nedovost.org → Network board tab (`evidence/network-board.json`) | Our watchtower re-executes every based rollup on the testnet. |
+| 10 | 7 | web-board | 09 · Network board · live site | https://bergwacht.nedovost.org → Network board tab (`evidence/network-board.json`) | We re-execute other teams' rollups too: no fraud found. |
 | 11 | 7 | card-outro | Build Before Q-Day · Protocol Builders | card `media/video/card.html` (`#outro`) | — |
 
 Total: 170 s (v2, #231: 05b cut, its time given to the drill and the judge).
