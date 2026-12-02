@@ -11,15 +11,22 @@ mkdirSync(OUT, { recursive: true });
 const jobs = [
   { file: "BergwachtSettlement.sol", names: ["BergwachtSettlement"] },
   { file: "BergwachtExitVault.sol", names: ["BergwachtExitVault", "BergwachtExitAddress"] },
+  {
+    file: "BergwachtBondedExitVault.sol",
+    imports: ["BergwachtExitVault.sol"],
+    names: ["BergwachtBondedExitVault", "BergwachtBondedExitAddress"],
+  },
   { file: "demo/ClassicalSettlement.sol", names: ["ClassicalSettlement"] },
   { file: "demo/ClassicalExit.sol", names: ["ClassicalExit"] },
 ];
 
-for (const { file, names } of jobs) {
-  const content = readFileSync(path.join(ROOT, "contracts", file), "utf8");
+for (const { file, imports = [], names } of jobs) {
+  const sources = Object.fromEntries([file, ...imports].map((name) => [
+    name, { content: readFileSync(path.join(ROOT, "contracts", name), "utf8") },
+  ]));
   const input = {
     language: "Solidity",
-    sources: { [file]: { content } },
+    sources,
     settings: {
       optimizer: { enabled: true, runs: 200 },
       viaIR: true,
@@ -42,5 +49,5 @@ for (const { file, names } of jobs) {
   }
 }
 
-const need = ["BergwachtSettlement.json", "BergwachtExitVault.json", "ClassicalSettlement.json", "ClassicalExit.json"];
+const need = ["BergwachtSettlement.json", "BergwachtExitVault.json", "BergwachtBondedExitVault.json", "ClassicalSettlement.json", "ClassicalExit.json"];
 for (const n of need) if (!readdirSync(OUT).includes(n)) { console.error(`missing ${n}`); process.exit(1); }

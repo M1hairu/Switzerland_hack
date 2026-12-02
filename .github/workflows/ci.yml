@@ -24,6 +24,16 @@ jobs:
           cache: npm
       - run: npm ci --no-fund --no-audit
       - run: npm test
+      - name: Bonded fast-exit contract
+        env:
+          FOUNDRY_SRC: contracts
+          FOUNDRY_TEST: contracts/test
+          FOUNDRY_OUT: ${{ runner.temp }}/bonded-forge-out
+          FOUNDRY_CACHE_PATH: ${{ runner.temp }}/bonded-forge-cache
+        run: |
+          node scripts/compile.mjs
+          git diff --exit-code -- contracts/out/BergwachtBondedExitVault.json contracts/out/BergwachtBondedExitAddress.json
+          npm exec --yes --package=@foundry-rs/forge-linux-amd64@1.7.1 -- forge test --use 0.8.28 --via-ir --optimize --evm-version cancun --match-contract BergwachtBondedExitVaultTest
       - name: Mutation pass, process guard (12)
         run: bash scripts/mutations.sh
       - name: Mutation pass, security code (20)
