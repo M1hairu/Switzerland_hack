@@ -1,0 +1,4 @@
+  contract 0x6feb4dbd8862cf19fae74cd4c77598631e243dea   bergwacht-1 batch 0 (final)   root b9697dde…78742afc   read-only eth_call, no key, no tx
+  [32m✓[0m accepted: the contract takes the real anchor (ML-DSA-87 via pqcVerify)
+  [32m✓[0m forged: reverts BadAnchorSignature (one bit of the root flipped)
+  [32m✓[0m stored root 0xb9697d…78742afc equals the chain's root

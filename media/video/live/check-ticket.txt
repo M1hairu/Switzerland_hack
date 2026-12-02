@@ -1,0 +1,10 @@
+[1mticket for bergwacht-1 post #23: [32mVALID[0m[0m
+  [32m✓[0m postOnChainMatches
+  [32m✓[0m keyMatchesCommitment
+  [32m✓[0m decrypts
+  [32m✓[0m boundToNextTx
+  [32m✓[0m sameWallet
+  [32m✓[0m amountAndPayee
+[1m  disclosed:[0m RF18539007547034 · ana → ben · 0.03 QOR (transfer)
+  “cheese order, Travel Rule demo”
+[2m  sealed to: qor16tgt…6yq9953q, qor1l9f6…rk8q5lq4, qor1dc5h…wu0wl3y4; every other payment stays sealed[0m
