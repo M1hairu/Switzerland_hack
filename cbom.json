@@ -154,6 +154,10 @@
           {
             "location": "src/l2-session.mjs",
             "additionalContext": "account key signs a session grant; verify checks the signature until expiry"
+          },
+          {
+            "location": "src/quorum.mjs",
+            "additionalContext": "ML-DSA-44 verify of a watchtower verdict over the bergwacht-verdict-v1 digest"
           }
         ]
       },
@@ -437,6 +441,10 @@
           {
             "location": "src/l2-session.mjs",
             "additionalContext": "SHA-256 of the session-grant payload; qledgerAccountId binds the account key"
+          },
+          {
+            "location": "src/quorum.mjs",
+            "additionalContext": "SHA-256 of the bergwacht-verdict-v1 domain and the canonical verdict JSON"
           },
           {
             "location": "src/atomic-drill.mjs",
