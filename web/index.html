@@ -14,7 +14,7 @@
   html { background: var(--night); } body > main, body > header { position: relative; }
   body { margin: 0; color: var(--parchment-dim); font: 400 16px/1.5 var(--text); background: transparent; min-height: 100vh;
     -webkit-font-smoothing: antialiased; }
-  ::selection { background: rgba(232,176,75,.3); color: var(--parchment); }
+  ::selection { background: rgba(210,210,225,.3); color: var(--parchment); }
   a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--hair); }
   a:hover { color: var(--parchment); border-bottom-color: var(--gold); }
   b { font-weight: 500; color: var(--parchment); }
@@ -23,10 +23,10 @@
   /* The HUD svg uses xMaxYMax slice = the same crop as background cover + right bottom, so the rings sit on the fires. */
   .go { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px 12px; position: relative; z-index: 2; }
   .go a { border-bottom: 0; }
-  .strip { position: relative; height: clamp(300px, 18vw, 380px); overflow: hidden;
+  .strip { position: relative; height: clamp(250px, 14vw, 300px); overflow: hidden;
     background: url(ridge-strip.jpg) right bottom / cover no-repeat var(--night); }
   .strip::before { content: ""; position: absolute; inset: 0; background:
-    linear-gradient(90deg, rgba(3,5,10,.86) 0%, rgba(3,5,10,.6) 26%, rgba(3,5,10,0) 52%),
+    linear-gradient(90deg, rgba(2,2,3,.86) 0%, rgba(2,2,3,.6) 26%, rgba(2,2,3,0) 52%),
     linear-gradient(0deg, rgba(2,2,3,1) 0%, rgba(2,2,3,0) 42%); }
   .hud { position: absolute; inset: 0; width: 100%; height: 100%; }
   .hud .lbl { font: 500 19px var(--text); fill: var(--gold); }
@@ -47,12 +47,12 @@
   .sub { margin-top: 12px; max-width: 27em; font: 400 19px/1.4 var(--text); color: var(--parchment-dim); }
 
   /* survey ruler under the strip */
-  .ruler { height: 13px; margin: 0 var(--pad); border-top: 1px solid rgba(236,230,216,.22); background:
-    repeating-linear-gradient(90deg, rgba(236,230,216,.32) 0 1px, transparent 1px 240px) 0 0 / 100% 12px no-repeat,
-    repeating-linear-gradient(90deg, rgba(236,230,216,.2) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat; }
+  .ruler { height: 13px; margin: 0 var(--pad); border-top: 1px solid rgba(241,241,245,.22); background:
+    repeating-linear-gradient(90deg, rgba(241,241,245,.32) 0 1px, transparent 1px 240px) 0 0 / 100% 12px no-repeat,
+    repeating-linear-gradient(90deg, rgba(241,241,245,.2) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat; }
 
   /* ── layout ─────────────────────────────────────────────────────────────────────────────── */
-  main { padding: 18px var(--pad) 56px; display: grid; gap: 28px; grid-template-columns: repeat(12, 1fr); }
+  main { padding: 10px var(--pad) 40px; display: grid; gap: 20px; grid-template-columns: repeat(12, 1fr); }
   .tabs { grid-column: 1 / -1; display: flex; gap: 34px; border-bottom: 1px solid var(--hair); }
   .tabs button, .toggle button { font: 500 16px/1 var(--text); padding: 10px 0 12px; margin-bottom: -1px; border: 0; border-bottom: 1px solid transparent;
     background: none; color: var(--silver); cursor: pointer; }
@@ -65,15 +65,17 @@
   .cap { font: 400 14px/1.3 var(--text); color: var(--silver); }
 
   /* the figures that matter, big, in the book face; the rest as one registry line */
-  .figs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, auto) 1fr; gap: 0 64px; align-items: end; padding: 8px 0 22px; border-bottom: 1px solid var(--hair); }
+  .figs { grid-column: 1 / -1; display: block; padding: 0 0 8px; border-bottom: 1px solid var(--hair); border-top: 1px solid var(--hair); }
+  .figs .fig { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } /* #315: the numbers now live in the tower callouts */
   .fig .v { font: 500 88px/0.9 var(--serif); letter-spacing: -.02em; color: var(--parchment); font-variant-numeric: lining-nums tabular-nums; white-space: nowrap; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
   .fig .v, .reg b { position: relative; }
   .fig .v small { font-size: .42em; letter-spacing: 0; color: var(--parchment-dim); margin-left: .18em; }
   .fig.alarm .v { color: var(--coral); }
   .fig .k { margin-top: 10px; font: 400 16px/1.35 var(--text); color: var(--silver); max-width: 15em; }
-  .reg { justify-self: end; display: grid; grid-template-columns: auto auto; gap: 6px 18px; font: 400 15px/1.3 var(--text); color: var(--silver); }
-  .reg b { font: 400 14px/1.3 var(--mono); color: var(--parchment); text-align: right; font-weight: 400; }
+  .reg { display: flex; flex-wrap: wrap; gap: 6px 8px; padding: 10px 0 2px; font: 400 11px/1.3 var(--mono); color: var(--silver); text-transform: uppercase; letter-spacing: .06em; }
+  .reg b { margin-right: 28px; }
+  .reg b { font: 400 12px/1.3 var(--mono); color: var(--parchment); font-weight: 400; text-transform: none; }
 
   .batches { grid-column: span 7; } .events { grid-column: span 5; }
   .inbox { grid-column: span 8; } .side { grid-column: span 4; display: grid; gap: 28px; align-content: start; }
@@ -124,15 +126,15 @@
   .tag.sealed::before { content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 8px 2px 1px; border: 1px solid var(--parchment-dim); transform: rotate(45deg); }
   .who { font: 400 13px/1.4 var(--text); color: var(--silver); margin-top: 3px; }
   .cipher { font: 400 11px/1.5 var(--mono); color: var(--silver-dim); opacity: .75; word-break: break-all; margin-top: 6px; padding-left: 10px; border-left: 1px solid var(--hair); }
-  .opened { margin-top: 8px; padding: 8px 12px; border-left: 1px solid var(--hair-strong); background: rgba(236,230,216,.035); }
-  .opened.badopen { border-left-color: var(--coral); background: rgba(255,122,102,.05); }
+  .opened { margin-top: 8px; padding: 8px 12px; border-left: 1px solid var(--hair-strong); background: rgba(241,241,245,.035); }
+  .opened.badopen { border-left-color: var(--coral); background: rgba(240,138,138,.05); }
   .opened .ref { font: 500 13px/1 var(--mono); color: var(--parchment); }
   .opened .chk { font-size: 14px; margin-top: 3px; }
 
   .board { grid-column: 1 / -1; display: none; }
   .board .scroll { max-height: 640px; }
   .tab-board .board { display: block; } .tab-board .dash { display: none; }
-  .err { grid-column: 1 / -1; border: 1px solid var(--coral); color: var(--coral); padding: 10px 14px; font: 400 13px/1.4 var(--mono); display: none; background: rgba(255,122,102,.06); }
+  .err { grid-column: 1 / -1; border: 1px solid var(--coral); color: var(--coral); padding: 10px 14px; font: 400 13px/1.4 var(--mono); display: none; background: rgba(240,138,138,.06); }
   .tagm { margin-left: 10px; font: 400 15px/1 var(--text); color: var(--parchment-dim); }
   .legend { font: 400 14.5px/1.5 var(--text); color: var(--silver); margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--faint); }
   #board-meta { font-size: 14px; }
@@ -146,7 +148,7 @@
   @media (max-width: 760px) {
     :root { --pad: 16px; }
     .strip { height: auto; min-height: 236px; background-position: 78% bottom; }
-    .strip::before { background: linear-gradient(180deg, rgba(3,5,10,.82) 0%, rgba(3,5,10,.5) 55%, rgba(3,5,10,.1) 100%); }
+    .strip::before { background: linear-gradient(180deg, rgba(2,2,3,.82) 0%, rgba(2,2,3,.5) 55%, rgba(2,2,3,.1) 100%); }
     .hud { display: none; }
     .brand { position: relative; right: auto; left: auto; top: auto; padding: 20px var(--pad) 22px; }
     .kicker { white-space: normal; line-height: 1.7; }
@@ -218,13 +220,13 @@
   }
   /* ── #247 UI critic: proof as legible as the pitch ─────────────────────────────────────── */
   .figs { align-items: start; }
-  .fig.alarm .v { color: var(--gold); }              /* four wrong roots caught is the product working, not a failure */
+  .fig.alarm .v { color: #fff; }              /* four wrong roots caught is the product working, not a failure */
   .reg { align-items: baseline; } .reg span, .reg b { white-space: nowrap; }
   .side tbody tr:first-child td { border-top: 0; }
   .side td.mono { white-space: nowrap; }
   .ev a, td.mono { white-space: nowrap; }
   tr.same td { border-top: 0; padding-top: 2px; }
-  mark.diff { background: rgba(255,122,102,.22); color: var(--parchment); outline: 1px solid var(--coral); padding: 0 1px; }
+  mark.diff { background: rgba(240,138,138,.22); color: var(--parchment); outline: 1px solid var(--coral); padding: 0 1px; }
   .toggle button { padding: 14px 0 12px; }
   .nofraud th:nth-child(5), .nofraud td:nth-child(5) { display: none; }
   #board tr.dim td { color: var(--silver-dim); } #board tr.dim td .ok, #board tr.dim td .warn { color: var(--silver-dim); }
@@ -251,32 +253,103 @@
     }
     .tabs button.on::after, .toggle button.on::after { opacity: 1; transform: scaleX(1); }
   }
+  /* ── #315 demo polish: chips, live dot, hero figures, stagger, new-row highlight ─────────────
+     Appended last so it wins; colour only, no data or text changes. Motion sits in the no-preference block below. */
+  :root { --ok: #f1f1f5; --warn: #e5c18e; --bad: #ff7ac8; }
+  html { overflow-x: clip; }
+  .st { display: inline-block; padding: 0; border: 0; border-radius: 0; background: none;
+    font: 600 13px/1.4 var(--mono); letter-spacing: .12em; text-transform: uppercase; white-space: nowrap; }
+  .st.ok { color: var(--ok); } .st.warn { color: var(--warn); } .st.bad { color: var(--bad); }
+  .fig { min-width: 0; padding: 22px 26px 24px; background: rgba(255,255,255,.06); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
+    border: 1px solid #ffffff1f; border-top-color: #ffffff40; border-radius: 14px; box-shadow: none; }
+  .fig.alarm { background: linear-gradient(120deg, rgba(111,184,255,.16), rgba(180,140,255,.12) 50%, rgba(255,122,200,.18));
+    box-shadow: 0 0 40px -6px rgba(255,122,200,.35), 0 0 60px -10px rgba(111,184,255,.3); }
+  .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; padding: 8px 0 32px; align-items: stretch; }
+  .reg { grid-column: 1 / -1; }
+  .st { vertical-align: middle; }
+  .fig .v { font-size: 96px; line-height: 1; min-width: 3ch; font-variant-numeric: lining-nums tabular-nums; }
+  .fig .k { font-size: 17px; color: var(--parchment-dim); max-width: none; text-transform: none; }
+  .fig .k::before { content: ""; display: block; width: 28px; height: 2px; margin-bottom: 12px; background: var(--hair-strong); }
+  .fig.alarm .k::before { background: var(--grad); }
+  .reg { margin-top: 8px; } .reg b { font-variant-numeric: tabular-nums; }
+  td.num, .reg b, .hud .val { font-variant-numeric: tabular-nums; }
+  tbody tr:hover td { background: rgba(255,255,255,.035); }
+  th { color: var(--silver); letter-spacing: .04em; }
+  .tabs #t-dash::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 10px; border-radius: 50%;
+    background: var(--ok); vertical-align: 2px; box-shadow: 0 0 0 0 rgba(255,255,255,.5); }
+  @media (max-width: 1500px) { .figs { gap: 16px; } .fig { padding: 18px 20px 16px; } .fig .v { font-size: 76px; } .fig .k { font-size: 15px; } }
+  @media (max-width: 1100px) { .figs { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fig .v { font-size: 56px; } }
+  @media (max-width: 760px) { .figs { grid-template-columns: 1fr; } .fig .v { font-size: 48px; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .figs .fig { animation: enter 520ms var(--ease-out) both; }
+    .figs .fig:nth-child(2) { animation-delay: 70ms; } .figs .fig:nth-child(3) { animation-delay: 140ms; }
+    .figs .reg { animation: enter 520ms var(--ease-out) 210ms both; }
+    main > .batches { animation-delay: 120ms; } main > .events { animation-delay: 200ms; }
+    main > .inbox { animation-delay: 280ms; } main > .side { animation-delay: 360ms; }
+    .tabs #t-dash::before { animation: live-dot 2.2s ease-out infinite; }
+    #batches tr:first-child td { animation: row-new 1800ms ease-out 200ms both; }
+  }
+  @keyframes live-dot { 0% { box-shadow: 0 0 0 0 rgba(255,255,255,.55); } 100% { box-shadow: 0 0 0 9px rgba(255,255,255,0); } }
+  @keyframes row-new { from { background-color: rgba(210,210,225,.2); } to { background-color: transparent; } }
+  /* ── #315 hero: monochrome photo, halftone grain, light trail, measurement layer ── */
+  .strip { filter: none; background: var(--night); isolation: isolate; }
+  .strip::after { content: ""; position: absolute; inset: 0; z-index: -1; background: url(ridge-strip.jpg) right bottom / cover no-repeat;
+    filter: grayscale(1) contrast(1.15) brightness(.8); }
+  .strip::before { background: radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.3px) 0 0 / 4px 4px,
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 1px, transparent 1px 7px) right top / 14% 100% no-repeat,
+    linear-gradient(90deg, rgba(2,2,3,.9) 0%, rgba(2,2,3,.65) 30%, rgba(2,2,3,0) 55%), linear-gradient(0deg, rgba(2,2,3,1) 0%, rgba(2,2,3,0) 42%); }
+  .strip::before { z-index: 0; } .hud { z-index: 1; }
+  .trail { opacity: .7; }
+  .spin { transform-box: view-box; }
+  @media (prefers-reduced-motion: no-preference) {
+    .trail .tl { animation: trail 9s linear infinite; }
+    .rings .spin { transform-origin: 0 0; transform-box: fill-box; animation: spin 60s linear infinite; }
+    .rings .spin.r { animation-direction: reverse; animation-duration: 90s; }
+  }
+  @keyframes trail { to { stroke-dashoffset: -390; } }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  /* #315 final overrides: dense hairline stats row, no gap under the drawing */
+  main { gap: 14px; }
+  .figs { display: block; padding: 0; margin-top: -6px; gap: 0; border-bottom: 0; }
+  .figs .reg { display: flex; flex-wrap: wrap; grid-template-columns: none; gap: 4px 8px; margin: 0; padding: 8px 0; font: 400 10px/1.3 var(--mono); letter-spacing: .08em; }
+  .figs .reg b { font: 400 11px/1.3 var(--mono); margin-right: 26px; text-align: left; }
+  .batches { padding-top: 6px; } .batches h2 { font-size: 20px; margin-bottom: 8px; padding-bottom: 8px; }
 </style>
+<link rel="stylesheet" href="batch-stack.css">
+<link rel="stylesheet" href="tower.css">
 </head>
 <body>
 <script src="atmos.js"></script>
+<script src="waves.js"></script>
 <header class="strip">
   <svg class="hud" id="hud" viewBox="0 0 1920 300" preserveAspectRatio="xMaxYMax slice" fill="none" aria-hidden="true">
+    <defs><linearGradient id="trailg" gradientUnits="userSpaceOnUse" x1="350" y1="0" x2="1713" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".75" stop-color="#fff"/><stop offset="1" stop-color="#ff7ac8"/></linearGradient>
+      <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter></defs>
+    <g class="rings" transform="translate(1713 46)" stroke="#ffffff26" stroke-width="1">
+      <g class="spin"><path d="M41.3 -15.0A44 44 0 1 1 -44.0 0.0"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(-20)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(-10)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(0)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(10)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(20)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(30)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(40)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(50)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(60)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(70)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(80)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(90)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(100)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(110)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(120)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(130)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(140)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(150)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(160)"/><line x1="44" y1="0" x2="47" y2="0" transform="rotate(170)"/><line x1="44" y1="0" x2="50" y2="0" transform="rotate(180)"/><path d="M-10.8 61.1A62 62 0 1 1 31.0 -53.7"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(100)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(110)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(120)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(130)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(140)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(150)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(160)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(170)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(180)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(190)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(200)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(210)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(220)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(230)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(240)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(250)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(260)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(270)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(280)"/><line x1="62" y1="0" x2="65" y2="0" transform="rotate(290)"/><line x1="62" y1="0" x2="68" y2="0" transform="rotate(300)"/></g>
+      <g class="spin r"><path d="M-78.9 -28.7A84 84 0 0 1 78.9 28.7"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(200)"/><line x1="84" y1="0" x2="90" y2="0" transform="rotate(210)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(220)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(230)"/><line x1="84" y1="0" x2="90" y2="0" transform="rotate(240)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(250)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(260)"/><line x1="84" y1="0" x2="90" y2="0" transform="rotate(270)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(280)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(290)"/><line x1="84" y1="0" x2="90" y2="0" transform="rotate(300)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(310)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(320)"/><line x1="84" y1="0" x2="90" y2="0" transform="rotate(330)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(340)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(350)"/><line x1="84" y1="0" x2="90" y2="0" transform="rotate(360)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(370)"/><line x1="84" y1="0" x2="87" y2="0" transform="rotate(380)"/></g></g>
+    <g class="trail" fill="none" stroke="url(#trailg)" stroke-linecap="round" stroke-dasharray="1 38">
+      <g filter="url(#glow)" stroke-width="9"><polyline class="tl" points="350,270 632,211 1008,187 1288,133 1713,46"/></g>
+      <polyline class="tl" stroke-width="3" points="350,270 632,211 1008,187 1288,133 1713,46"/></g>
     <!-- the signal line, beacon to beacon: the fires sit at these points of web/ridge-strip.jpg -->
-    <g stroke="rgba(232,176,75,.5)" stroke-width="1.2" stroke-dasharray="2 8">
+    <g stroke="rgba(210,210,225,.5)" stroke-width="1.2" stroke-dasharray="2 8">
       <polyline class="far" points="350,270 632,211 1008,187 1288,133"/><polyline points="1288,133 1713,46"/>
     </g>
-    <g stroke="#E8B04B" stroke-width="1.3">
+    <g stroke="#d2d2e1" stroke-width="1.3">
       <circle class="far" cx="350" cy="270" r="10"/><circle class="far" cx="632" cy="211" r="10"/><circle class="far" cx="1008" cy="187" r="10"/><circle class="mid" cx="1288" cy="133" r="10"/>
       <circle cx="1713" cy="46" r="13"/>
       <circle class="pulse" cx="1713" cy="46" r="13" stroke-opacity=".8"/>
       <line x1="1696" y1="46" x2="1652" y2="46" stroke-opacity=".75"/>
     </g>
-    <text class="lbl" x="1640" y="42" text-anchor="end">the watch</text>
     <text class="val" x="1640" y="64" text-anchor="end">polled <tspan id="live">…</tspan></text>
   </svg>
   <div class="brand">
     <div class="kicker" id="status">…</div>
     <div class="title">
-      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="#ece6d8" stroke-width="1.6" stroke-linecap="square"/><circle cx="12.5" cy="7" r="3.6" fill="none" stroke="#E8B04B" stroke-width=".8" stroke-opacity=".55"/><circle cx="12.5" cy="7" r="1.7" fill="#E8B04B"/></svg>
+      <svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 26.5 L12.5 12.5 L17 19 L20.5 14.5 L29 26.5" fill="none" stroke="#f1f1f5" stroke-width="1.6" stroke-linecap="square"/><circle cx="12.5" cy="7" r="3.6" fill="none" stroke="#d2d2e1" stroke-width=".8" stroke-opacity=".55"/><circle cx="12.5" cy="7" r="1.7" fill="#d2d2e1"/></svg>
       <h1>Bergwacht</h1>
     </div>
-    <div class="sub">A post-quantum payment rollup on QoreChain. Payments settle in public; what they are for is sealed. A watchtower re-executes every batch, and anyone can run it.</div>
+    <div class="sub">Post-quantum payment rollup on QoreChain.</div>
     <div class="go"><a class="bracket primary" href="/video/bergwacht-demo.mp4">Watch the demo <span class="meta">2:50</span></a><a class="bracket" href="/judge.html">Judge guide</a><a class="bracket" href="/verify.html">Verify a receipt or proof</a><a class="bracket" href="https://github.com/M1hairu/Switzerland_hack">Code and evidence</a></div>
   </div>
 </header>
@@ -284,6 +357,7 @@
 <main id="main">
   <div class="err" id="err"></div>
   <nav class="tabs"><button id="t-dash" class="on">Rollup</button><button id="t-board">Network board</button></nav>
+  <section id="tower" class="dash" aria-label="Batches as rings on the watch tower"></section>
   <section class="card cell board">
     <h2>Network board <span class="cap" id="board-meta">…</span></h2>
     <div class="scroll"><table><thead><tr><th>rollup</th><th class="num">posts</th><th class="num">lag</th><th class="num">batches verified</th><th class="num">frauds</th><th class="num">last batch</th><th>state</th></tr></thead><tbody id="board"></tbody></table></div>
@@ -301,6 +375,7 @@
       <span>Stake-side pool, apart</span><b id="s-stake">–</b>
     </div>
   </section>
+
 
   <section class="dash card cell batches">
     <h2>Settlement batches</h2>
@@ -450,7 +525,7 @@ function stat(id, text, { unit = "", delay = 0, hold = false } = {}) {
   const n = box.querySelector(".n");
   const dur = plan === "reveal" ? 900 : 600, wait = plan === "reveal" ? delay : 0;
   if (plan === "reveal") box.animate([{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 700, delay: wait, easing: "cubic-bezier(.2,.8,.2,1)", fill: "backwards" });
-  else box.animate([{ textShadow: "0 0 0 rgba(232,176,75,0)" }, { textShadow: "0 0 16px rgba(232,176,75,.6)", offset: 0.25 }, { textShadow: "0 0 0 rgba(232,176,75,0)" }], { duration: 1100, easing: "ease-out" });
+  else box.animate([{ textShadow: "0 0 0 rgba(210,210,225,0)" }, { textShadow: "0 0 16px rgba(210,210,225,.6)", offset: 0.25 }, { textShadow: "0 0 0 rgba(210,210,225,0)" }], { duration: 1100, easing: "ease-out" });
   let t0;
   const frame = (ts) => {
     if (stats.get(box)?.token !== token) return;
@@ -611,5 +686,7 @@ for (const v of ["public", "auditor"]) {
 tick();
 setInterval(tick, 4000);
 </script>
+<script type="module" src="batch-stack.js"></script>
+<script type="module" src="tower.js"></script>
 </body>
 </html>

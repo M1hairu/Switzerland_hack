@@ -15,7 +15,7 @@
   html { background: var(--night); }
   body { margin: 0; color: var(--parchment-dim); font: 400 16px/1.55 var(--text); background: transparent; min-height: 100vh;
     -webkit-font-smoothing: antialiased; }
-  ::selection { background: rgba(232,176,75,.3); color: var(--parchment); }
+  ::selection { background: rgba(210,210,225,.3); color: var(--parchment); }
   a { color: inherit; text-decoration: none; border-bottom: 1px solid var(--hair); }
   a:hover { color: var(--parchment); border-bottom-color: var(--parchment-dim); }
   .wrap { max-width: var(--col); margin: 0 auto; padding: 0 var(--pad); }
@@ -24,7 +24,7 @@
   .strip { position: relative; height: 140px; overflow: hidden;
     background: url(ridge-strip.jpg) right 10% / cover no-repeat var(--night); }
   .strip::before { content: ""; position: absolute; inset: 0; background:
-    linear-gradient(90deg, rgba(3,5,10,.92) 0%, rgba(3,5,10,.72) 34%, rgba(3,5,10,.2) 70%, rgba(3,5,10,.35) 100%),
+    linear-gradient(90deg, rgba(2,2,3,.92) 0%, rgba(2,2,3,.72) 34%, rgba(2,2,3,.2) 70%, rgba(2,2,3,.35) 100%),
     linear-gradient(0deg, rgba(5,7,13,.75) 0%, rgba(5,7,13,0) 45%); }
   .strip .wrap { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 10px; }
   .kicker { font: 400 15px/1.3 var(--text); color: var(--silver); }
@@ -34,9 +34,9 @@
   .mark { width: 30px; height: 30px; flex: none; }
   .name { font: 500 34px/1 var(--serif); letter-spacing: -.01em; border-bottom: 1px solid transparent; padding-bottom: 2px; }
   .back { font: 400 14px/1 var(--text); color: var(--silver); margin-left: 6px; }
-  .ruler { height: 13px; border-top: 1px solid rgba(236,230,216,.22); background:
-    repeating-linear-gradient(90deg, rgba(236,230,216,.32) 0 1px, transparent 1px 240px) 0 0 / 100% 12px no-repeat,
-    repeating-linear-gradient(90deg, rgba(236,230,216,.2) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat; }
+  .ruler { height: 13px; border-top: 1px solid rgba(241,241,245,.22); background:
+    repeating-linear-gradient(90deg, rgba(241,241,245,.32) 0 1px, transparent 1px 240px) 0 0 / 100% 12px no-repeat,
+    repeating-linear-gradient(90deg, rgba(241,241,245,.2) 0 1px, transparent 1px 24px) 0 0 / 100% 6px no-repeat; }
   .rulerwrap { max-width: var(--col); margin: 0 auto; padding: 0 var(--pad); }
 
   /* ── page ───────────────────────────────────────────────────────────────────────────────── */
@@ -94,18 +94,17 @@
   .fields > span { padding: 7px 0; border-bottom: 1px solid var(--faint); min-width: 0; overflow-wrap: anywhere; }
   .fields > span:not(.label) { color: var(--parchment); }
   .fields .mono { word-break: break-all; color: var(--parchment-dim); font-size: 12.5px; line-height: 1.9; }
-  .flipped { background: rgba(255,122,102,.25); color: var(--parchment); outline: 1px solid var(--coral); padding: 0 2px; }
+  .flipped { background: rgba(255,122,200,.25); color: var(--parchment); outline: 1px solid var(--coral); padding: 0 2px; }
   table { width: 100%; border-collapse: collapse; }
   td, th { border-top: 1px solid var(--faint); padding: 10px 12px 10px 0; text-align: left; vertical-align: baseline; }
   th { font: 500 13px/1.2 var(--text); color: var(--silver); border-top: 0; padding-top: 0; }
   td.st { width: 132px; font: 600 16px/1 var(--text); letter-spacing: 0; text-transform: lowercase; white-space: nowrap; }
   td .key { display: block; font: 400 11.5px/1.6 var(--mono); color: var(--silver-dim); }
   td .what { font-size: 15.5px; color: var(--parchment-dim); }
-  #checks tr:first-child td { border-top: 1px solid var(--hair); }
   .reads td { font: 400 12px/1.4 var(--mono); padding: 6px 12px 6px 0; color: var(--parchment-dim); }
   .reads td.path { word-break: break-all; color: var(--silver); }
   .reads td.bad { color: var(--coral); }
-  .warn { border: 1px solid var(--coral); background: rgba(255,122,102,.06); padding: 10px 14px; margin: 0 0 18px; color: var(--coral); font: 400 13px/1.45 var(--mono); }
+  .warn { border: 1px solid var(--coral); background: rgba(255,122,200,.06); padding: 10px 14px; margin: 0 0 18px; color: var(--coral); font: 400 13px/1.45 var(--mono); }
   .warn p { margin: 2px 0; }
   #readwarn { font: 400 13px/1.45 var(--mono); }
   .reason { border-left: 1px solid var(--coral); padding: 2px 0 2px 14px; margin-top: 16px; color: var(--parchment-dim); }
@@ -118,10 +117,46 @@
   .checks-h { margin-top: 30px; }
   footer { border-top: 1px solid var(--hair); padding-top: 20px; color: var(--silver-dim); font-size: 14.5px; line-height: 1.55; }
   footer code { color: var(--silver); white-space: normal; }
+  /* issue 316: result card + checklist: green only for the pass, coral for the fail, 8px grid */
+  :root { --ok: var(--parchment); --ok-bg: rgba(255,255,255,.08); --bad-bg: rgba(255,122,200,.12); }
+  .result { display: flex; flex-wrap: nowrap; align-items: center; gap: 32px; padding: 32px 40px; margin-top: 8px; border-left: 4px solid var(--hair-strong); }
+  .result[data-state=valid] { border-left-color: var(--ok); background: var(--ok-bg); }
+  .result[data-state=bad] { border-left-color: var(--coral); background: var(--bad-bg); }
+  .result .ico { width: 88px; height: 88px; flex: none; fill: none; stroke-width: 3.5; stroke-linecap: square; stroke-linejoin: miter; }
+  .result[data-state=valid] .ico { color: var(--ok); } .result[data-state=bad] .ico { color: var(--coral); }
+  .result[data-state=busy] .ico, .result[data-state=skip] .ico { display: none; }
+  .result .ico circle { stroke: currentColor; stroke-width: 2; opacity: .5; }
+  .result .ico path { stroke: currentColor; }
+  .vtext { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+  .result .big { font-size: 72px; letter-spacing: .04em; }
+  .result .big.valid { color: var(--ok); }
+  .sum { font: 500 22px/1.35 var(--text); color: var(--parchment); }
+  .result #title { font-size: 15px; overflow-wrap: anywhere; }
+  .checklist { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 8px; }
+  .checklist li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: 16px; padding: 16px 24px 16px 16px;
+    border: 1px solid var(--faint); border-left: 4px solid var(--hair-strong); background: var(--field); }
+  .checklist li.valid { border-left-color: var(--ok); }
+  .checklist li.bad { border-left-color: var(--coral); background: var(--bad-bg); border-color: var(--coral); outline: 1px solid var(--coral); }
+  .checklist li.skip { border-left-color: var(--silver-dim); }
+  .checklist .ci { width: 32px; height: 32px; fill: none; stroke-width: 4; stroke-linecap: square; }
+  .checklist li.valid .ci { stroke: var(--ok); } .checklist li.bad .ci { stroke: var(--coral); } .checklist li.skip .ci { stroke: var(--silver-dim); }
+  .checklist .what { display: block; font-size: 18px; line-height: 1.35; color: var(--parchment); }
+  .checklist .key { display: block; margin-top: 4px; font: 400 12.5px/1.4 var(--mono); color: var(--silver); }
+  .checklist .val { font: 400 14px/1.3 var(--mono); color: var(--parchment-dim); text-align: right; white-space: nowrap; }
+  .checklist .stw { display: block; font: 600 14px/1.3 var(--text); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 4px; }
+  .checklist li.valid .stw { color: var(--ok); } .checklist li.bad .stw { color: var(--coral); } .checklist li.skip .stw { color: var(--silver); }
+  @media (prefers-reduced-motion: no-preference) {
+    .checklist li { animation: tick .32s var(--ease-out) both; animation-delay: calc(var(--i, 0) * 120ms); }
+    @keyframes tick { from { opacity: 0; transform: translateX(-16px); } to { opacity: 1; transform: none; } }
+  }
+  @media (max-width: 640px) {
+    .result { padding: 24px 16px; gap: 16px; } .result .ico { width: 56px; height: 56px; } .result .big { font-size: 40px; }
+    .checklist li { grid-template-columns: 24px 1fr; } .checklist .val { grid-column: 2; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+  }
   @media (max-width: 640px) {
     :root { --pad: 16px; }
     .strip { height: 112px; background-position: 80% 12%; }
-    .strip::before { background: linear-gradient(90deg, rgba(3,5,10,.9) 0%, rgba(3,5,10,.62) 60%, rgba(3,5,10,.3) 100%); }
+    .strip::before { background: linear-gradient(90deg, rgba(2,2,3,.9) 0%, rgba(2,2,3,.62) 60%, rgba(2,2,3,.3) 100%); }
     .name { font-size: 30px; } .mark { width: 26px; height: 26px; }
     .back { display: none; }
     main.wrap { padding-top: 36px; }
@@ -143,10 +178,15 @@
   footer { font-size: 15.5px; }
   @media (max-width: 640px) { .grp + .grp { margin-top: 32px; } }
   .atmos .grain { animation: none; }
+  .result { border-radius: 14px; -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); }
+  .result[data-state=valid] { background: linear-gradient(120deg, rgba(255,255,255,.12), rgba(255,255,255,.04)); }
+  .result[data-state=bad] { background: linear-gradient(120deg, rgba(255,122,200,.2), rgba(180,140,255,.08)); box-shadow: 0 0 40px -8px rgba(255,122,200,.4); }
+  .strip { filter: grayscale(1) contrast(1.15) brightness(.8); }
 </style>
 </head>
 <body>
 <script src="atmos.js"></script>
+<script src="waves.js"></script>
 <header class="strip">
   <div class="wrap">
     <div class="kicker">Receipt, ticket and proof verifier on the QoreChain testnet</div>
@@ -218,9 +258,13 @@
 
   <section id="out" class="hidden" aria-live="polite">
     <div id="warn" class="warn hidden" role="alert"></div>
-    <div class="verdict lens">
-      <span class="big" id="verdict"></span>
-      <span id="title" class="label"></span>
+    <div class="verdict lens result" id="card" data-state="busy">
+      <svg class="ico" id="ico" viewBox="0 0 48 48" aria-hidden="true"></svg>
+      <div class="vtext">
+        <span class="big" id="verdict"></span>
+        <span class="sum" id="summary"></span>
+        <span id="title" class="label"></span>
+      </div>
     </div>
     <div class="fields" id="fields"></div>
     <div class="actions">
@@ -230,7 +274,7 @@
     </div>
     <div id="reason" class="reason hidden"></div>
     <h2 class="checks-h">Checks</h2>
-    <table id="checks"><tbody></tbody></table>
+    <ol id="checks" class="checklist" aria-label="Checks"></ol>
     <div id="disclosed" class="disclosed hidden"></div>
   </section>
 
@@ -334,6 +378,26 @@ function showReads(reads) {
 
 const motion = matchMedia("(prefers-reduced-motion: no-preference)");
 
+const ICON = {
+  valid: '<circle cx="24" cy="24" r="21"/><path d="M13 25 L21 33 L36 15"/>',
+  bad: '<circle cx="24" cy="24" r="21"/><path d="M15 15 L33 33 M33 15 L15 33"/>',
+};
+const CI = { valid: '<path d="M6 17 L13 24 L26 8"/>', bad: '<path d="M8 8 L24 24 M24 8 L8 24"/>', skip: '<path d="M7 16 H25"/>' };
+const WORD = { valid: "passed", bad: "FAILED", skip: "not checked" };
+const pre = (v, n = 12) => (v ? `${String(v).slice(0, n)}…` : "");
+// the short value each check looked at, read from the file on screen (presentation only)
+function checkValue(key, f, r) {
+  const k = kindOf(f);
+  const v = k === "ticket" ? {
+    postOnChainMatches: pre(f.postSha256), keyMatchesCommitment: pre(f.contentKey),
+    boundToNextTx: pre(f.l2Tx), sameWallet: pre(f.issuer, 14), amountAndPayee: r.body ? qor(r.body.amount) : "",
+  } : k === "receipt" ? {
+    rollupLayerBinding: f.rollupId, batchStateRoot: pre(f.batchStateRoot ?? f.stateRoot), anchorOnChain: f.mainChainHeight != null ? `height ${f.mainChainHeight}` : "",
+    creatorAuthority: pre(f.creator, 14), chainBinding: f.chainId, anchorFinal: f.batchIndex != null ? `batch ${f.batchIndex}` : "",
+  } : {};
+  return v[key] ? `file claims ${v[key]}` : ""; // what the file states, not what the chain returned
+}
+
 function showResult(r) {
   const [word, cls] = r.valid ? ["VALID", "valid"] : r.verdict === "offline-only" ? ["OFFLINE CHECKS PASSED · CHAIN NOT CHECKED", "skip"] : ["NOT VALID", "bad"];
   $("verdict").textContent = r.headline ?? word;
@@ -344,10 +408,24 @@ function showResult(r) {
       { opacity: 1, transform: "translateY(0)" },
     ], { duration: 320, easing: "cubic-bezier(.2,.8,.2,1)" });
   }
+  const full = r.valid && (!r.headline || r.headline === "VALID"); // same rule as the headline above (#265)
+  const state = full ? "valid" : r.valid || cls === "skip" ? "skip" : "bad";
+  $("card").dataset.state = state;
+  $("ico").innerHTML = ICON[state] ?? "";
+  const failed = r.rows.filter((x) => x.status === "not-valid");
+  const total = r.rows.length;
+  const first = failed[0];
+  const passed = r.rows.filter((x) => x.status === "valid").length, unchecked = r.rows.filter((x) => x.status === "not-checked").length;
+  $("summary").textContent = passed === total && full ? `All ${total} of ${total} checks passed against QoreChain.`
+    : first ? `${passed} of ${total} passed, ${failed.length} failed: ${first.label}.`
+    : !r.valid && (r.reason ?? r.error) ? (r.reason ?? r.error)
+    : `${passed} of ${total} passed${unchecked ? `, ${unchecked} not checked` : ""}${r.headline ? `: ${r.headline}` : ""}.`;
   $("title").textContent = `${{ receipt: "settlement receipt", ticket: "disclosure ticket", bundle: "batch proof bundle" }[r.kind]} · ${r.title}${flip ? ` · one bit of ${flip.field} flipped (${flip.before} → ${flip.after})` : ""}`;
-  $("checks").tBodies[0].innerHTML = r.rows.map((row) => {
-    const [w, c] = STATUS[row.status];
-    return `<tr><td class="st ${c}">${w}</td><td><span class="what">${esc(row.label)}</span><span class="key">${esc(row.key)}</span></td></tr>`;
+  $("checks").innerHTML = r.rows.map((row, i) => {
+    const c = STATUS[row.status][1];
+    return `<li class="${c}" style="--i:${i}"><svg class="ci" viewBox="0 0 32 32" aria-hidden="true">${CI[c]}</svg>` +
+      `<div><span class="what">${esc(row.label)}</span><span class="key">${esc(row.key)}</span></div>` +
+      `<div class="val"><span class="stw">${WORD[c]}</span>${esc(checkValue(row.key, current, r))}</div></li>`;
   }).join("");
   const why = r.reason ?? r.error;
   $("reason").classList.toggle("hidden", !why || r.valid);
@@ -373,7 +451,8 @@ async function run(file) {
   // issue 247: the answer appears below the fold; take the reader to it
   $("out").scrollIntoView({ behavior: motion.matches ? "smooth" : "instant", block: "start" });
   $("verdict").textContent = "…"; $("verdict").className = "big skip";
-  $("checks").tBodies[0].innerHTML = "";
+  $("card").dataset.state = "busy"; $("summary").textContent = "";
+  $("checks").innerHTML = "";
   $("reason").classList.add("hidden");
   $("disclosed").classList.add("hidden");
   $("busy").textContent = kindOf(file) === "bundle" ? "re-executing the batch, then reading QoreChain…" : "reading QoreChain…";
@@ -387,6 +466,7 @@ async function run(file) {
     $("busy").textContent = "";
   } catch (e) {
     $("verdict").textContent = "NOT VALID"; $("verdict").className = "big bad";
+    $("card").dataset.state = "bad"; $("ico").innerHTML = ICON.bad; $("summary").textContent = e.message;
     $("reason").classList.remove("hidden");
     $("reason").innerHTML = `<span class="label">why:</span> ${esc(e.message)}`;
     $("busy").textContent = "";
@@ -400,8 +480,9 @@ async function run(file) {
 function load(json, name) {
   if (!kindOf(json)) {
     $("out").classList.remove("hidden");
-    $("fields").innerHTML = ""; $("checks").tBodies[0].innerHTML = "";
+    $("fields").innerHTML = ""; $("checks").innerHTML = "";
     $("verdict").textContent = "NOT VALID"; $("verdict").className = "big bad";
+    $("card").dataset.state = "bad"; $("ico").innerHTML = ICON.bad; $("summary").textContent = "not a receipt, ticket or proof bundle";
     $("title").textContent = name ?? "";
     $("reason").classList.remove("hidden");
     $("reason").innerHTML = `<span class="label">why:</span> this file is neither a settlement receipt, a disclosure ticket nor a proof bundle`;

@@ -14,9 +14,7 @@ function sortedEvents(evs, chainTimes) {
 
 // One table row for an event, or null for events that are not evidence (watch-start, verified, …).
 // `extra`: further cells appended after the Tx cell.
-// The three challengers that proved our wrong roots wrong; Wicketgate's README lists them (#263).
-const WICKETGATE = new Set(["qor1ua2dl0nuf3qxr5yfhr3x9ah5cdh9vw7qczvdj5", "qor1ratyegj6gxuvdaqjzh7f7x2ufs5f5rgmpu79vw", "qor1v5npuskzymj2xsjk7hc5ft3w5c7mtwhyzv8fwp"]);
-const challengerLabel = (a) => (WICKETGATE.has(a) ? "Wicketgate's watchtower, not run by us" : "a watchtower not run by us");
+const challengerLabel = () => "a watchtower not run by us";
 
 function rowOf({ e, iso, logged }, extra = "") {
   const when = iso.slice(0, 16).replace("T", " ") + (logged ? " (logged)" : "");
@@ -70,7 +68,7 @@ export function evidenceTables(evs, chainTimes = {}, rollups = {}, rollupId = "<
 
 /** The whole evidence/ONCHAIN.md. `accounts`: table rows; `tables`: from evidenceTables;
  *  `signedWith`: the hybrid signature's algorithms, named by the caller that signs (bin/bergwacht.mjs). */
-export function onchainMarkdown({ rollupId, shared = false, sinceSeq = 0, contract, deployTx, accounts = [], tables = "", signedWith = "classical + ML-DSA-87" }) {
+export function onchainMarkdown({ rollupId, shared = false, sinceSeq = 0, contract, deployTx, accounts = [], tables = "", signedWith = "classical + ML-DSA-87", extra = "" }) {
   const id = rollupId ?? "<rollup>";
   return `# On-chain evidence (testnet \`qorechain-diana\`)
 
@@ -89,7 +87,7 @@ ${accounts.join("\n")}
 
 ${tables}
 
-## Verify yourself
+${extra ? `${extra.trim()}\n\n` : ""}## Verify yourself
 
 No keys needed: an empty key directory is enough, nothing is signed or sent.
 

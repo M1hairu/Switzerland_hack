@@ -1,7 +1,7 @@
 # CLAUDE.md — how we build Bergwacht
 
 Bergwacht: a post-quantum payment rollup on QoreChain with ML-KEM-sealed payment instructions and
-an always-on watchtower. Entry to "Build Before Q-Day: The QoreChain Developer Fest", Protocol
+a watchtower that re-executes every batch. Entry to "Build Before Q-Day: The QoreChain Developer Fest", Protocol
 Builders track. Deadline: 2 Dec 2026, 23:59 UTC. Team: two students, each with Claude Code.
 
 What the product does and why — `README.md`. Security claims — `THREAT_MODEL.md`. How AI is

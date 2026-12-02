@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Bergwacht: a post-quantum payment rollup on QoreChain with ML-KEM-sealed payment instructions and an always-on watchtower",
+  "description": "Bergwacht: a post-quantum payment rollup on QoreChain with ML-KEM-sealed payment instructions and a watchtower that re-executes every batch",
   "license": "Apache-2.0",
   "bin": {
     "bergwacht": "bin/bergwacht.mjs"
@@ -22,6 +22,7 @@
     "evidence-check": "node scripts/evidence-check.mjs",
     "inbox-archive": "node scripts/inbox-archive.mjs",
     "bytecode-pin": "node scripts/bytecode-pin.mjs",
+    "fastexit-pilot:offline": "node scripts/fastexit-pilot-offline.mjs",
     "public-verify": "bash scripts/public-verify.sh",
     "demo:fraud": "node scripts/demo-fraud.mjs",
     "onchain-verify": "node scripts/onchain-verify.mjs"

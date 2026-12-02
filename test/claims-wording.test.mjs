@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 // #230: claims a judge can check in minutes. The docs must not promise more than the evidence holds:
 // no "always-on" watchtower, no "independent" challengers (they are watchtowers not run by us), our
 // own stolen-key exercise is not called a "Q-Day drill" (that is the organisers' event), and the
@@ -67,19 +68,11 @@ test("SUBMISSION opens with the pitch and states the network board snapshot it q
   assert.ok(flat.includes(`${fraud} fraud`), `${fraud} fraud found`);
 });
 
-test("the Qorva board excerpt is dated and README quotes it; README credits Wicketgate's challengers", () => {
-  const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
-  assert.match(ev.fetched_at_utc, /^2026-12-02T/);
-  assert.equal(ev.rollup.rollupId, "bergwacht-1");
-  assert.equal(ev.rollup.diverged, 0);
-  assert.equal(ev.rollup.matched, ev.rollup.batchCount);
-  const readme = read("README.md");
-  assert.ok(readme.includes(`${ev.rollup.matched}/${ev.rollup.batchCount} batches reproduced`));
-  assert.ok(readme.includes("evidence/qorva-board-bergwacht-1.json"));
-  assert.match(readme, /Wicketgate/);
-  assert.doesNotMatch(readme, /3 of 3/);
-  const submission = read("docs/SUBMISSION.md").replace(/\s+/g, " ");
-  assert.ok(submission.includes(`${ev.rollup.matched}/${ev.rollup.batchCount}`), "SUBMISSION quotes the same Qorva figure");
+test("no Qorva mention anywhere and no copy of its board in evidence/ (#311)", () => {
+  for (const f of ["README.md", "THREAT_MODEL.md", "docs/SUBMISSION.md", "evidence/ONCHAIN.md", "docs/VIDEO.md"]) {
+    assert.doesNotMatch(read(f), /qorva/i, f);
+  }
+  assert.ok(!existsSync(new URL("../evidence/qorva-board-bergwacht-1.json", import.meta.url)));
 });
 
 // #277: the network board re-executes the based rollups whose history the node still serves, not "every" one.
@@ -115,12 +108,23 @@ test("THREAT_MODEL has no source line numbers (they rot); AI_USAGE names #260 ne
 
 test("README: an unanchored batch that kept an anchored root has a valid receipt, and README says why; no dated test count", () => {
   const readme = read("README.md").replace(/\s+/g, " ");
-  const ev = JSON.parse(read("evidence/qorva-board-bergwacht-1.json"));
   const quoted = readme.match(/receipt for batch (\d+) valid/);
   if (quoted) {
-    assert.equal(Number(quoted[1]), Number(ev.rollup.receipt.batchIndex), "README quotes the batch the evidence shows");
     assert.match(readme, new RegExp(`batch ${quoted[1]} is a watchtower batch with no anchor of its own, but it changed no state`), "README explains why an unanchored batch has a valid receipt");
     assert.doesNotMatch(readme, /issues no settlement receipt for it/);
   }
   assert.doesNotMatch(readme, /\(\d{3,4} tests on /, "no test count that goes stale every PR");
+});
+
+test("no other team is named anywhere: the challengers are watchtowers not run by us (#301)", () => {
+  for (const f of ["README.md", "THREAT_MODEL.md", "docs/SUBMISSION.md", "evidence/ONCHAIN.md", "src/evidence.mjs", "docs/VIDEO.md"]) {
+    assert.doesNotMatch(read(f), /wicketgate|timix648/i, f);
+  }
+});
+
+test("the RDK finding is linked as published upstream, and the draft no longer says it was not submitted (#294)", () => {
+  assert.match(read("README.md"), /github\.com\/qorechain\/qorechain-rdk\/issues\/6/);
+  const draft = read("docs/upstream/qledger-generic-validator/README.md");
+  assert.doesNotMatch(draft, /NOT SUBMITTED/);
+  assert.match(draft, /qorechain-rdk\/issues\/6/);
 });

@@ -14,8 +14,8 @@
 :root{
   --night:#020203; --deep:#05070d; --field:rgba(4,6,12,.6); --panel:rgba(3,4,8,.78);
   --hair:rgba(255,255,255,.14); --hair-strong:rgba(255,255,255,.28);
-  --parchment:#ece6d8; --parchment-dim:#cfc8b8; --silver:#9aa3b2; --silver-dim:#8a92a1;
-  --gold:#E8B04B; --coral:#ff7a66;
+  --parchment:#f1f1f5; --parchment-dim:#c3c3cf; --silver:#aaaab5; --silver-dim:#9595a3; --blue:#6fb8ff; --pink:#ff7ac8; --grad:linear-gradient(120deg,#6fb8ff,#b48cff 50%,#ff7ac8); --mint:#76d5ad; --warn:#e5c18e;
+  --gold:#d2d2e1; --coral:#ff7ac8;
   --serif:"EB Garamond",Garamond,Georgia,serif; --mono:"JetBrains Mono",ui-monospace,monospace;
   --text:"Source Serif 4","Source Serif Pro",Georgia,serif;
   --ease-out:cubic-bezier(.2,.8,.2,1);
@@ -27,8 +27,8 @@
    .bracket a control drawn as brackets; .bracket.primary is filled gold with black text
    .lens    true glass, only on the two or three things that matter (refraction + dispersion) */
 .atmos{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden;
-  background:radial-gradient(ellipse 60% 50% at 86% 8%,rgba(232,176,75,.055),transparent 60%),
-    radial-gradient(ellipse 70% 60% at 8% -10%,rgba(36,44,70,.38),transparent 65%),var(--night)}
+  background:radial-gradient(ellipse 60% 50% at 86% 8%,rgba(210,210,225,.055),transparent 60%),
+    radial-gradient(ellipse 70% 60% at 8% -10%,rgba(60,60,90,.22),transparent 65%),var(--night)}
 .atmos .silk{position:absolute;inset:0;width:100%;height:100%;opacity:.62;
   -webkit-mask-image:linear-gradient(180deg,transparent 8%,#000 46%,#000 100%);mask-image:linear-gradient(180deg,transparent 8%,#000 46%,#000 100%)}
 .atmos .grain{position:absolute;inset:-50%;opacity:.085;mix-blend-mode:overlay;animation:bw-grain .9s steps(6) infinite;
@@ -36,22 +36,22 @@
 @keyframes bw-grain{0%{transform:translate(0,0)}25%{transform:translate(-5%,3%)}50%{transform:translate(4%,-4%)}75%{transform:translate(-3%,-5%)}100%{transform:translate(0,0)}}
 @media (prefers-reduced-motion:reduce){.atmos .grain{animation:none}}
 
-.cell{--c:rgba(236,230,216,.62);position:relative;border:1px solid var(--hair);background:
+.cell{--c:rgba(241,241,245,.62);position:relative;border:1px solid var(--hair);background:
   linear-gradient(var(--c),var(--c)) top left/10px 1px no-repeat,linear-gradient(var(--c),var(--c)) top left/1px 10px no-repeat,
   linear-gradient(var(--c),var(--c)) top right/10px 1px no-repeat,linear-gradient(var(--c),var(--c)) top right/1px 10px no-repeat,
   linear-gradient(var(--c),var(--c)) bottom left/10px 1px no-repeat,linear-gradient(var(--c),var(--c)) bottom left/1px 10px no-repeat,
   linear-gradient(var(--c),var(--c)) bottom right/10px 1px no-repeat,linear-gradient(var(--c),var(--c)) bottom right/1px 10px no-repeat,
   var(--panel)}
 
-.bracket{--b:rgba(236,230,216,.55);display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 16px;border:0;color:var(--parchment);
+.bracket{--b:rgba(241,241,245,.55);display:inline-flex;align-items:center;gap:10px;height:40px;padding:0 16px;border:0;color:var(--parchment);
   font:500 15px/1 var(--text);text-decoration:none;cursor:pointer;background:
   linear-gradient(var(--b),var(--b)) left top/1px 100% no-repeat,linear-gradient(var(--b),var(--b)) left top/7px 1px no-repeat,
   linear-gradient(var(--b),var(--b)) left bottom/7px 1px no-repeat,linear-gradient(var(--b),var(--b)) right top/1px 100% no-repeat,
   linear-gradient(var(--b),var(--b)) right top/7px 1px no-repeat,linear-gradient(var(--b),var(--b)) right bottom/7px 1px no-repeat,
   rgba(3,4,8,.55)}
 .bracket:hover{--b:var(--parchment);color:#fff}
-.bracket.primary{--b:var(--gold);background-color:var(--gold);color:#0b0906;font-weight:600}
-.bracket.primary:hover{background-color:var(--parchment);--b:var(--parchment);color:#0b0906}
+.bracket.primary{--b:#ffffff;background:linear-gradient(145deg,#f4f3fd,#cfcfdd);border-radius:2px;color:#1d1d28;font-weight:600;box-shadow:inset 0 1px #fff,0 8px 30px #0004}
+.bracket.primary:hover{--b:#fff;filter:brightness(1.12);color:#0a0a14}
 .bracket .meta{font:400 12px/1 var(--mono);opacity:.7}
 
 .lens{position:relative;isolation:isolate;overflow:hidden;
@@ -74,3 +74,16 @@
   .bracket:hover{transform:translateY(-2px)}
   .bracket:active{transform:translateY(0)}
 }
+
+/* #315 silk waves behind content (web/waves.js): white dots, low opacity, calm under the text column */
+.waves{position:fixed;inset:0;width:100vw;height:100vh;z-index:-1;pointer-events:none;opacity:.3;
+  -webkit-mask-image:linear-gradient(90deg,transparent 5%,#0000000a 36%,#00000024 52%,#000 65%);
+  mask-image:linear-gradient(90deg,transparent 5%,#0000000a 36%,#00000024 52%,#000 65%)}
+/* the ridge photo, cooled to the silver palette */
+
+/* frosted glass panel (#315): translucent silver, bright top edge; the ONE vivid object gets the gradient */
+.glass{background:rgba(255,255,255,.06);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  border:1px solid #ffffff1f;border-top-color:#ffffff40;border-radius:14px}
+.glass.vivid{background:linear-gradient(120deg,rgba(111,184,255,.16),rgba(180,140,255,.12) 50%,rgba(255,122,200,.18));
+  box-shadow:0 0 40px -6px rgba(255,122,200,.35),0 0 60px -10px rgba(111,184,255,.3)}
+.waves{opacity:.22}

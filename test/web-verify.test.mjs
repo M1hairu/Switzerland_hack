@@ -184,7 +184,7 @@ test("#201 verify.html uses web/brand.css: its palette and fonts, the mark linki
   assert.doesNotMatch(style, /--(gold|coral|serif|mono|bg|ink|sans)\s*:/, "no local redefinition of brand variables");
   assert.doesNotMatch(style, /#[0-9a-fA-F]{3,8}\b/, "no hard-coded hex colours");
   assert.doesNotMatch(style, /Inter|Helvetica|Arial|Palatino/, "no foreign fonts");
-  for (const m of style.matchAll(/border-radius\s*:\s*([^;}]+)/g)) assert.equal(m[1].trim(), "0", "square corners");
+  for (const m of style.matchAll(/border-radius\s*:\s*([^;}]+)/g)) assert.ok(["0", "14px"].includes(m[1].trim()), "square corners; 14px only on the frosted result panel (#315)");
   // header: the mark and the name, linking back to the dashboard
   const header = html.match(/<header\b[\s\S]*?<\/header>/)?.[0] ?? "";
   assert.match(header, /<a [^>]*href="\/"[^>]*>[\s\S]*<svg[^>]*class="mark"[\s\S]*Bergwacht[\s\S]*<\/a>/);
